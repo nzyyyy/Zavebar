@@ -13,7 +13,38 @@ final class NativeSettingsController: NSObject, SettingsWindowHost, NSWindowDele
 
     let controller: AppController
     let window: NSWindow
-    var page: SettingsPage = .general
+    let permissions = PermissionCenter()
+    @ObservationIgnored private var settingsFrame: NSRect?
+    var page: SettingsPage = .general {
+        didSet {
+            guard page != oldValue else { return }
+            if page == .permissionSetup {
+                settingsFrame = window.frame
+                window.setContentSize(window.contentMinSize)
+                if !window.isVisible { window.center() }
+            } else if let settingsFrame {
+                window.setFrame(settingsFrame, display: false)
+                self.settingsFrame = nil
+            }
+        }
+    }
+    var showingPermissions: Bool { page == .permissions || page == .permissionSetup }
+
+    func finishSetup(openPanel: Bool) {
+        window.close()
+        if openPanel { controller.showQuickPanel() }
+    }
+
+    func restartForPermissions() {
+        guard showingPermissions, window.isVisible else { return }
+        guard !controller.captureTools.isCapturing, controller.captureTools.playbacks.isEmpty else {
+            permissions.message = "请先结束录屏或选区，并关闭回放窗口，再重新打开。"
+            return
+        }
+        PermissionReturn.save(page, in: controller.settings.defaults)
+        controller.onPermissionRestart?()
+    }
+
     var selectedEngine: TranslationEngineID?
     var shortcutError: (action: HotKeyAction, message: String)?
     var recordingAction: HotKeyAction?
@@ -99,6 +130,7 @@ final class NativeSettingsController: NSObject, SettingsWindowHost, NSWindowDele
     func show(page target: SettingsPage? = nil, engine: TranslationEngineID? = nil) {
         if let engine { openEngine(engine) }
         else if let target, target != page { navigate(target) }
+        if showingPermissions { permissions.start(self) }
         controller.loginItems.refresh()
         if page == .history || page == .imageOCR, !window.isVisible {
             syncHistoryDrafts()
@@ -115,6 +147,7 @@ final class NativeSettingsController: NSObject, SettingsWindowHost, NSWindowDele
     }
 
     func close() {
+        permissions.stop()
         cancelFrontRequest()
         stopTrackingMenu()
         NotificationCenter.default.removeObserver(self)
@@ -147,7 +180,10 @@ final class NativeSettingsController: NSObject, SettingsWindowHost, NSWindowDele
     }
 
     @objc private func applicationActivated() {
-        if window.isVisible { controller.loginItems.refresh() }
+        if window.isVisible {
+            controller.loginItems.refresh()
+            if showingPermissions { permissions.refresh(returning: true) }
+        }
         guard pendingFront != nil, canRestoreFront, !window.isKeyWindow else { return }
         window.makeKeyAndOrderFront(nil)
     }
@@ -205,6 +241,11 @@ final class NativeSettingsController: NSObject, SettingsWindowHost, NSWindowDele
     }
 
     func windowWillClose(_ notification: Notification) {
+        if showingPermissions {
+            permissions.stop()
+            PermissionReturn.clear(controller.settings.defaults)
+            if page == .permissionSetup { page = .general }
+        }
         controller.windows.windowWillClose(window)
         cancelFrontRequest()
         stopTrackingMenu()
@@ -250,7 +291,12 @@ final class NativeSettingsController: NSObject, SettingsWindowHost, NSWindowDele
             selectedEngine = target == .engineDetail ? engine ?? selectedEngine : nil
             if page != target { recordingAction = nil }
             if target == .history || target == .imageOCR, page != .history, page != .imageOCR { syncHistoryDrafts() }
+            if showingPermissions && target != page {
+                permissions.stop()
+                PermissionReturn.clear(controller.settings.defaults)
+            }
             page = target
+            if showingPermissions && window.isVisible { permissions.start(self) }
             errorMessage = nil
             if target.parent == .annotation { refreshAnnotation() }
         }
@@ -695,6 +741,8 @@ final class NativeSettingsController: NSObject, SettingsWindowHost, NSWindowDele
 
     func title(for page: SettingsPage) -> String {
         switch page {
+        case .permissionSetup: "设置 Zavebar 权限"
+        case .permissions: "权限管理"
         case .general: "通用"
         case .history: "剪贴板历史"
         case .imageOCR: "图片文字识别"

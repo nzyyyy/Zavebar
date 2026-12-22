@@ -50,7 +50,7 @@ This produces an ad hoc signed app for local use. To launch at login, quit Zaveb
 
 ## Try it
 
-1. Click the menu bar icon. If prompted, select 开启记录 to enable history and allow clipboard access in macOS.
+1. Select 开启记录 on first launch or in 设置 → 权限管理, then allow clipboard access in macOS.
 2. Copy `Friday design review`, then copy `Meeting notes`.
 3. Press **⌃⌥Space**, type `Friday`, and click the time on the matching row. Switch to a text editor and press **⌘V**. You should get the first phrase.
 

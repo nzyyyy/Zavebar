@@ -65,7 +65,6 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
     let settings: AppSettings
     let loginItems: LoginItemSettings
     let hotKey = GlobalHotKey()
-    var showingWelcome = false
     let captureTools: CaptureTools
     let translation: TranslationController
     let temporaryContent: TemporaryContentStore
@@ -125,6 +124,7 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
     @ObservationIgnored private var cleanupTimer: Timer?
     @ObservationIgnored private var activationObserver: NSObjectProtocol?
     @ObservationIgnored var statusItem: NSStatusItem?
+    @ObservationIgnored var onPermissionRestart: (() -> Void)?
     @ObservationIgnored var onDockChange: (() -> Void)?
     @ObservationIgnored var onSelectionStart: (() -> Void)?
 
@@ -217,9 +217,9 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
         return host.finishEditing()
     }
 
-    func flushNoteEditors() async -> Bool {
-        guard await quickHost?.flushForTermination() != false,
-              await windows.libraryHost?.flushForTermination() != false,
+    func flushNoteEditors() -> Bool {
+        guard quickHost?.finishEditing() != false,
+              windows.libraryHost?.finishEditing() != false,
               windows.finishNoteEditorEditing(),
               desktopNotes.panels.values.allSatisfy({ $0.inputHost.finishEditing() }) else { return false }
         return store.flush()
@@ -293,10 +293,6 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
         if NSApp.keyWindow === windows.mainWindow, windows.libraryHost?.isEditingText == true { return event }
         if NSApp.keyWindow === panel, quickHost?.isEditingText == true { return event }
         if NSApp.keyWindow === panel {
-            if showingWelcome {
-                if event.keyCode == 53 { closeQuickPanel(); return nil }
-                return event
-            }
             let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
             if modifiers == .command, event.charactersIgnoringModifiers?.lowercased() == "c",
                !isEditingText, quickDetail == nil, let quickHost {
@@ -347,11 +343,6 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
     }
 
     func toggleQuickPanel() {
-        if showingWelcome {
-            showingWelcome = false
-            showQuickPanel()
-            return
-        }
         if panel?.isVisible == true { closeQuickPanel(); return }
         quickFilter = .all
         quickQuery = ""
@@ -435,7 +426,7 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
     }
 
     func finishQuickEditing() -> Bool {
-        (quickHost as? NativeQuickPanelController)?.finishEditing() ?? true
+        quickHost?.finishEditing() ?? true
     }
 
     @discardableResult

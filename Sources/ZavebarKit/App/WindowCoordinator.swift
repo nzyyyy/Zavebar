@@ -8,7 +8,7 @@ protocol LibraryWindowHost: AnyObject {
     func show(onPresented: ((Bool) -> Void)?)
     func close()
     func applyTheme(_ theme: WorkspaceTheme)
-    func flushForTermination() async -> Bool
+    func finishEditing() -> Bool
 }
 
 @MainActor

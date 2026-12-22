@@ -80,7 +80,7 @@ final class CaptureTools {
             recorder.explainScreenshotUnavailable()
             return
         }
-        guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
+        guard CGPreflightScreenCaptureAccess() else {
             trackingMenu?.cancelTrackingWithoutAnimation()
             showError(CaptureFailure.screenPermission, settings: true)
             return

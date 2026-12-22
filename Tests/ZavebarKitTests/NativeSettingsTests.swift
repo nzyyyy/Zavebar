@@ -7,6 +7,224 @@ import Testing
 
 @Suite(.serialized) @MainActor
 struct NativeSettingsTests {
+    @Test func permissionSetupCanSkipAndRefreshWithoutReadingClipboard() throws {
+        var policy = ClipboardMonitor.AccessPolicy.undetermined
+        let env = try TestEnvironment(clipboardAccess: { policy })
+        defer { env.cleanUp() }
+        env.controller.windows.showSettings(page: .permissionSetup)
+        let model = try #require(env.controller.windows.settingsHost as? NativeSettingsController)
+        let access = model.permissions
+        #expect(access.clipboard == .missing)
+        policy = .ask
+        access.refresh()
+        #expect(access.clipboard == .ask)
+        policy = .denied
+        access.refresh()
+        #expect(access.clipboard == .denied)
+        policy = .allowed
+        access.refresh()
+        #expect(access.clipboard == .granted)
+        model.finishSetup(openPanel: false)
+        #expect(!env.controller.isQuickPanelPresented && !model.window.isVisible)
+        #expect(env.store.records.isEmpty)
+        model.show(page: .permissions)
+        #expect(model.path(for: model.page) == [.permissions])
+    }
+
+    @Test func guideReturnsAfterSuccessUnlessUserSwitchesApps() {
+        var progress = PermissionGuide.Progress()
+        #expect(progress.step(settingsActive: false, completed: false) == .wait)
+        #expect(progress.step(settingsActive: true, completed: false) == .follow)
+        for _ in 0..<4 {
+            #expect(progress.step(settingsActive: true, completed: true) == .follow)
+        }
+        var switched = progress
+        #expect(switched.step(settingsActive: false, completed: true) == .dismiss)
+        #expect(progress.step(settingsActive: true, completed: true) == .returnToApp)
+    }
+
+    @Test func guideStaysOnScreenAndAvoidsSettingsWhenPossible() {
+        let visible = CGRect(x: -1440, y: 120, width: 1440, height: 900)
+        let size = CGSize(width: 268, height: 150)
+        for window in [CGRect(x: -1300, y: 210, width: 800, height: 700),
+                       CGRect(x: -900, y: 300, width: 800, height: 820),
+                       CGRect(x: -1340, y: 350, width: 1300, height: 620),
+                       CGRect(x: -1340, y: 120, width: 1300, height: 610)] {
+            let origin = PermissionGuide.origin(window: window, visible: visible, size: size)
+            let card = CGRect(origin: origin, size: size)
+            #expect(visible.contains(card))
+            #expect(!card.intersects(window))
+        }
+        for window in [visible, nil] {
+            let origin = PermissionGuide.origin(window: window, visible: visible, size: size)
+            #expect(origin == CGPoint(x: -1428, y: 132))
+        }
+    }
+
+    @Test func guideTracksOnlyRequestedPermissionAndClosesWithPage() throws {
+        var policy = ClipboardMonitor.AccessPolicy.ask
+        let env = try TestEnvironment(clipboardAccess: { policy })
+        defer { env.cleanUp() }
+        env.controller.showSettings()
+        let model = try #require(env.controller.windows.settingsHost as? NativeSettingsController)
+        let access = model.permissions
+        access.preflight = { false }
+        model.navigate(.permissions)
+        var link: URL?
+        access.openSettings = { link = $0; return true }
+        access.requestClipboard()
+        let card = try #require(access.guide)
+        #expect(link?.query == "Privacy_Pasteboard")
+        #expect(card.pane == .clipboard && !card.completed)
+        #expect(card.panel.styleMask.contains(.nonactivatingPanel))
+        policy = .allowed
+        access.refresh()
+        #expect(card.completed)
+        card.finish(returning: false)
+        #expect(access.guide == nil && card.panel.contentView == nil)
+        policy = .denied
+        access.refresh()
+        access.requestClipboard()
+        model.navigate(.general)
+        #expect(access.guide == nil)
+        model.navigate(.permissions)
+        access.openSettings = { _ in false }
+        access.requestClipboard()
+        #expect(access.guide == nil && access.message != nil)
+    }
+
+    @Test func permissionLinksDoNotRequestAccessTwice() throws {
+        let env = try TestEnvironment()
+        defer { env.cleanUp() }
+        env.controller.showSettings()
+        let model = try #require(env.controller.windows.settingsHost as? NativeSettingsController)
+        let access = model.permissions
+        access.preflight = { false }
+        var links: [String] = []
+        access.openSettings = { links.append($0.query ?? ""); return true }
+        env.controller.translation.requestSelectionAccess = { Issue.record("Unexpected system prompt"); return false }
+        model.navigate(.permissions)
+        access.requestScreen()
+        #expect(links == ["Privacy_ScreenCapture"])
+        access.requestAccessibility()
+        if access.accessibility == .missing { #expect(links.last == "Privacy_Accessibility") }
+    }
+
+    @Test func permissionGuideCopiesCurrentPathOnlyOnClickWithoutRecordingIt() throws {
+        let env = try TestEnvironment(clipboardAccess: { .allowed })
+        defer { env.cleanUp() }
+        env.controller.showSettings()
+        let model = try #require(env.controller.windows.settingsHost as? NativeSettingsController)
+        let access = model.permissions
+        access.preflight = { false }
+        access.openSettings = { _ in true }
+        model.navigate(.permissions)
+        let count = env.pasteboard.changeCount
+        access.requestScreen()
+        let card = try #require(access.guide)
+        #expect(card.offersPath && !card.pathCopied && env.pasteboard.changeCount == count)
+        card.copyPath()
+        #expect(card.pathCopied && card.instruction.contains("⇧⌘G"))
+        #expect(env.pasteboard.string(forType: .string) == Bundle.main.bundleURL.path)
+        env.controller.clipboard.poll()
+        #expect(env.store.records.isEmpty)
+        card.finish(returning: false)
+        #expect(!PermissionGuide.Pane.accessibility.instruction.contains("拖"))
+    }
+
+    @Test func screenGuideLeavesSystemRestartConfirmationInFront() async throws {
+        let env = try TestEnvironment()
+        defer { env.cleanUp() }
+        env.controller.showSettings()
+        let model = try #require(env.controller.windows.settingsHost as? NativeSettingsController)
+        let access = model.permissions
+        var allowed = false
+        var restarts = 0
+        access.openSettings = { $0.query == "Privacy_ScreenCapture" }
+        access.preflight = { allowed }
+        access.probe = { .restart }
+        env.controller.onPermissionRestart = { restarts += 1 }
+        model.navigate(.permissions)
+        access.requestScreen()
+        let card = try #require(access.guide)
+        allowed = true
+        access.refresh()
+        for _ in 0..<20 where !card.completed { await Task.yield() }
+        #expect(card.completed && !card.shouldReturn && restarts == 0)
+        #expect(card.instruction.contains("退出并重新打开"))
+        card.finish(returning: true)
+        #expect(access.guide == nil && access.screen == .restart && restarts == 0)
+        access.requestScreen()
+        #expect(restarts == 1)
+    }
+
+    @Test func staleScreenPermissionWaitsForSystemOrManualRestart() async throws {
+        let env = try TestEnvironment()
+        defer { env.cleanUp() }
+        env.controller.showSettings()
+        let model = try #require(env.controller.windows.settingsHost as? NativeSettingsController)
+        let access = model.permissions
+        var fresh = false
+        var restarts = 0
+        env.controller.onPermissionRestart = { restarts += 1 }
+        access.openSettings = { _ in true }
+        access.preflight = { false }
+        access.checkFresh = { fresh }
+        model.navigate(.permissions)
+        access.requestScreen()
+        let card = try #require(access.guide)
+        access.refresh()
+        await Task.yield()
+        #expect(access.screen == .missing && restarts == 0)
+        fresh = true
+        access.refresh()
+        for _ in 0..<20 where !card.completed { await Task.yield() }
+        #expect(card.status == .restart && access.screen == .restart && restarts == 0)
+        card.finish(returning: true)
+        #expect(restarts == 0 && access.screen == .restart)
+        access.requestScreen()
+        #expect(restarts == 1)
+        #expect(PermissionReturn.consume(env.defaults) == .permissions)
+        access.refresh(returning: true)
+        await Task.yield()
+        #expect(restarts == 1)
+    }
+
+    @Test(arguments: [PermissionCenter.Status.granted, .restart, .unknown])
+    func screenAccessChecksBeforeRestartAndResumesOnlyOnce(result: PermissionCenter.Status) async throws {
+        let env = try TestEnvironment()
+        defer { env.cleanUp() }
+        env.controller.showSettings()
+        let model = try #require(env.controller.windows.settingsHost as? NativeSettingsController)
+        var allowed = false
+        var restarts = 0
+        env.controller.onPermissionRestart = { restarts += 1 }
+        let access = model.permissions
+        access.preflight = { allowed }
+        access.openSettings = { _ in true }
+        access.probe = { result }
+        model.navigate(.permissionSetup)
+        #expect(access.screen == .missing)
+        access.requestScreen()
+        access.finishGuide(returning: true)
+        allowed = true
+        access.refresh()
+        for _ in 0..<20 where access.screen == .checking { await Task.yield() }
+        #expect(access.screen == result)
+        access.refresh(returning: true)
+        #expect(restarts == 0)
+        if result == .restart {
+            #expect(PermissionReturn.consume(env.defaults) == .permissionSetup)
+            #expect(PermissionReturn.consume(env.defaults) == nil)
+            model.navigate(.general)
+            model.navigate(.permissions)
+            for _ in 0..<20 where access.screen == .checking { await Task.yield() }
+            #expect(access.screen == .restart && restarts == 0)
+        }
+        model.window.close()
+        #expect(PermissionReturn.consume(env.defaults) == nil)
+    }
+
     @Test func engineGripPreviewsCancelsAndCommitsWithoutOpeningDetails() async throws {
         let env = try TestEnvironment()
         defer { env.cleanUp() }
@@ -666,7 +884,7 @@ struct NativeSettingsTests {
         let model = try #require(controller.windows.settingsHost as? NativeSettingsController)
 
         let pages: [SettingsPage] = [
-            .general, .history, .imageOCR, .capture, .translate, .appearance, .annotation,
+            .general, .permissions, .permissionSetup, .history, .imageOCR, .capture, .translate, .appearance, .annotation,
             .annotationGeneral, .tools, .style, .behavior, .palette, .shortcuts, .engines,
         ]
         for page in pages {

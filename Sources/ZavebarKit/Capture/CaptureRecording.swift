@@ -188,7 +188,7 @@ enum CaptureFailure: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .screenPermission: "请在系统设置中允许 Zavebar 录制屏幕与系统音频，然后重试。"
+        case .screenPermission: "请在系统设置中允许 Zavebar 录制屏幕与系统音频。若列表中没有 Zavebar，请点「+」添加。"
         case .noShareableWindows: "没有可用的来源窗口。请先打开其他应用的窗口，或将它从最小化状态恢复。"
         case .displayUnavailable: "当前显示器或选区已不可用。"
         case .emptyClipboard: "剪贴板没有可贴出的图片、文字或文件。"

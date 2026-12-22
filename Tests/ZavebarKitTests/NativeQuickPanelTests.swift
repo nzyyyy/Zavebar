@@ -5,28 +5,28 @@ import Testing
 
 @MainActor
 struct NativeQuickPanelTests {
-    @Test(arguments: [ClipboardMonitor.AccessPolicy.allowed, .ask, .denied])
-    func welcomeUsesRealShortcutAndDoesNotCaptureClipboard(policy: ClipboardMonitor.AccessPolicy) async throws {
+    @Test(arguments: [ClipboardMonitor.AccessPolicy.allowed, .ask, .denied, .undetermined])
+    func permissionSetupDoesNotCaptureClipboardAndOpensQuickPanel(policy: ClipboardMonitor.AccessPolicy) async throws {
         let env = try TestEnvironment(clipboardAccess: { policy })
         defer { env.cleanUp() }
         let controller = env.controller
         env.pasteboard.clearContents()
         try #require(env.pasteboard.setString("首次启动前的内容", forType: .string))
-        controller.showingWelcome = true
-        controller.showQuickPanel()
+        controller.windows.showSettings(page: .permissionSetup)
+        let setup = try #require(controller.windows.settingsHost as? NativeSettingsController)
+        setup.window.setFrameOrigin(NSPoint(x: -20000, y: -20000))
+        #expect(setup.page == .permissionSetup && setup.window.isVisible)
+        #expect(env.store.records.isEmpty)
+        setup.finishSetup(openPanel: true)
         let host = try #require(controller.quickHost as? NativeQuickPanelController)
         host.panel.setFrameOrigin(NSPoint(x: -20000, y: -20000))
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(host.isPresented && host.searchField == nil)
-        #expect(env.store.records.isEmpty)
-        controller.performShortcut(.quickPanel)
         try await Task.sleep(for: .milliseconds(240))
-        #expect(!controller.showingWelcome && host.isPresented)
+        #expect(!setup.window.isVisible && setup.page == .general)
         #expect(host.searchField != nil && env.store.records.isEmpty)
         controller.performShortcut(.quickPanel)
         #expect(!host.isPresented)
         controller.performShortcut(.quickPanel)
-        #expect(host.isPresented && !controller.showingWelcome)
+        #expect(host.isPresented)
         #expect(env.pasteboard.string(forType: .string) == "首次启动前的内容")
     }
 
@@ -226,7 +226,7 @@ extension NativeQuickPanelTests {
         title.stringValue = String(repeating: "字", count: 4000)
         title.dirty = true
         #expect(!c.closeQuickPanel(returnFocus: false))
-        #expect(await c.flushNoteEditors() == false)
+        #expect(c.flushNoteEditors() == false)
         let note = try #require(c.quickDetail)
         #expect(!env.store.delete(note))
         c.showQuickDetail(rows[0])
@@ -236,7 +236,7 @@ extension NativeQuickPanelTests {
         host.retry(stale)
         #expect(env.store.notice?.message == "新提示")
         title.stringValue = "已修复"
-        #expect(await c.flushNoteEditors())
+        #expect(c.flushNoteEditors())
         #expect(note.title == "已修复")
         #expect(env.store.delete(note))
         try await Task.sleep(for: .milliseconds(50))
@@ -316,17 +316,14 @@ extension NativeQuickPanelTests {
         c.changeWorkspaceTheme(.native)
         panel.setContentSize(QuickPanel.minimumSize)
         try await capture("minimum")
-        c.showingWelcome = true
-        try await capture("welcome")
         policy = .ask
         c.clipboard.poll()
-        try await capture("welcome-consent")
+        try await capture("clipboard-consent")
         policy = .denied
         c.clipboard.poll()
-        try await capture("welcome-denied")
+        try await capture("clipboard-denied")
         policy = .allowed
         c.clipboard.poll()
-        c.performShortcut(.quickPanel)
         try await Task.sleep(for: .milliseconds(200))
         c.showQuickDetail(records[2])
         try await capture("image-minimum")

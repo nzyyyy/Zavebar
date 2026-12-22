@@ -13,6 +13,31 @@ struct NativeSettingsEvidence {
         let themes: [WorkspaceTheme]
     }
 
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["ZAVEBAR_PERMISSION_GUIDE"] == "1"))
+    func renderPermissionGuide() async throws {
+        let output = repo.appendingPathComponent(".build/permission-guide")
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        let center = PermissionCenter()
+        for pane in PermissionGuide.Pane.allCases {
+            for theme in [WorkspaceTheme.light, .dark] {
+                let card = PermissionGuide(pane, theme: theme, center: center)
+                defer { card.stop() }
+                let root = try #require(card.panel.contentView)
+                card.panel.setFrameOrigin(NSPoint(x: -20000, y: -20000))
+                card.panel.orderFrontRegardless()
+                // Include the macOS restart confirmation state for screen recording.
+                let states: [PermissionCenter.Status] = pane == .screen ? [.missing, .restart, .granted] : [.missing, .granted]
+                for status in states {
+                    card.update(status)
+                    try await Task.sleep(for: .milliseconds(280))
+                    root.layoutSubtreeIfNeeded()
+                    let name = [pane.rawValue, theme.rawValue, status.rawValue].joined(separator: "-")
+                    _ = try captureNative(root, name: name, output: output)
+                }
+            }
+        }
+    }
+
     @Test(.enabled(if: ProcessInfo.processInfo.environment["ZAVEBAR_M3_COMPARE"] == "1"))
     func compareSettings() async throws {
         let output = repo.appendingPathComponent(".build/m6/m3-compare")
@@ -27,6 +52,8 @@ struct NativeSettingsEvidence {
         let nativeRoot = try #require(nativeWindow.contentView)
 
         let scenarios: [Scenario] = [
+            Scenario(label: "permission-setup", page: .permissionSetup, themes: [.light, .dark]),
+            Scenario(label: "permissions", page: .permissions, themes: [.light, .dark]),
             Scenario(label: "general", page: .general, themes: WorkspaceTheme.allCases),
             Scenario(label: "history", page: .history, themes: [.native, .dark]),
             Scenario(label: "image-ocr", page: .imageOCR, themes: [.native, .dark]),

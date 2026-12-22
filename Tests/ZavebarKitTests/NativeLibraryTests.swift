@@ -468,7 +468,7 @@ struct NativeLibraryTests {
         copyTitle.stringValue = "已修复"
         #expect(host.finishEditing())
         #expect(copy.title == "已修复")
-        #expect(await controller.flushNoteEditors())
+        #expect(controller.flushNoteEditors())
     }
 
     @Test func rowTargetReceivesClicks() async throws {
@@ -575,11 +575,11 @@ extension NativeLibraryTests {
         panel.performClose(nil)
         #expect(!panel.state.collapsed && panel.isVisible)
         #expect(!env.store.delete(note))
-        #expect(!(await c.flushNoteEditors()))
+        #expect(!(c.flushNoteEditors()))
         desktop.stringValue = "桌面"
         host.retry(try #require(env.store.notice))
         #expect(note.title == "桌面" && !desktop.dirty)
-        #expect(await c.flushNoteEditors())
+        #expect(c.flushNoteEditors())
         #expect(env.store.delete(note))
         #expect(c.desktopNotes.panels[note.id] == nil)
     }

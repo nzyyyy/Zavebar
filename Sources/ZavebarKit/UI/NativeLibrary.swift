@@ -140,8 +140,6 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
         theme.applyShell(to: window, glass: controller.settings.liquidGlassEnabled)
     }
 
-    func flushForTermination() async -> Bool { finishEditing() }
-
     // MARK: - Window delegate
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {

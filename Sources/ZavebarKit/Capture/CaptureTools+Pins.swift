@@ -43,7 +43,7 @@ extension CaptureTools {
 
     func chooseWindowPin(replacing preview: WindowPinView? = nil) {
         guard !isSelecting else { return }
-        guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
+        guard CGPreflightScreenCaptureAccess() else {
             showError(CaptureFailure.screenPermission, settings: true)
             return
         }

@@ -24,7 +24,8 @@ final class ClipboardMonitor {
     }
 
     enum State: Equatable { case running, needsConsent, denied }
-    enum AccessPolicy { case allowed, ask, denied }
+    enum AccessPolicy { case allowed, ask, denied, undetermined }
+    var currentPolicy: AccessPolicy { accessPolicy() }
     private(set) var state: State = .running
     @ObservationIgnored private let pasteboard: NSPasteboard
     @ObservationIgnored private let store: LibraryStore
@@ -41,7 +42,9 @@ final class ClipboardMonitor {
             switch pasteboard.accessBehavior {
             case .alwaysDeny: .denied
             case .ask: .ask
-            default: .allowed
+            case .alwaysAllow: .allowed
+            case .default: pasteboard.name == .general ? .undetermined : .allowed
+            @unknown default: .undetermined
             }
         }
     }
@@ -61,7 +64,7 @@ final class ClipboardMonitor {
     private func updateAccessState() {
         switch accessPolicy() {
         case .denied: state = .denied
-        case .ask: state = .needsConsent
+        case .ask, .undetermined: state = .needsConsent
         case .allowed: state = .running
         }
     }

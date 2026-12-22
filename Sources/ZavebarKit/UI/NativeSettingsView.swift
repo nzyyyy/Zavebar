@@ -25,6 +25,7 @@ struct NativeSettingsView: View {
         (.capture, "屏幕捕获", "crop"),
         (.translate, "翻译", "character.bubble"),
         (.appearance, "外观", "sun.max"),
+        (.permissions, "权限管理", "shield"),
     ]
 
     private let annotationPages: [(page: SettingsPage, title: String)] = [
@@ -39,7 +40,7 @@ struct NativeSettingsView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                sidebar.frame(width: 184)
+                if model.page != .permissionSetup { sidebar.frame(width: 184) }
                 rightPane
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .keyframeAnimator(initialValue: CGFloat.zero, trigger: navigationStep) { content, offset in
@@ -54,6 +55,8 @@ struct NativeSettingsView: View {
                     .clipped()
                     .background(theme.canvas, in: RoundedRectangle(cornerRadius: 15))
                     .padding([.vertical, .trailing], 7)
+                    .padding(.leading, model.page == .permissionSetup ? 7 : 0)
+                    .padding(.top, model.page == .permissionSetup ? 29 : 0)
             }
             if let notice = controller.store.notice(for: .settings), notice.level != .success {
                 WorkspaceFeedback(controller: controller, notice: notice).padding(6)
@@ -186,6 +189,7 @@ struct NativeSettingsView: View {
 
     @ViewBuilder private var pageContent: some View {
         switch model.page {
+        case .permissionSetup, .permissions: permissionContent
         case .general: generalContent
         case .history: historyContent
         case .imageOCR: imageOCRContent
@@ -197,6 +201,69 @@ struct NativeSettingsView: View {
         case .engines: enginesContent
         case .engineDetail: engineDetailContent
         case .addModel, .editModel, .credentials: EmptyView()
+        }
+    }
+
+    private var permissionContent: some View {
+        let access = model.permissions
+        return VStack(alignment: .leading, spacing: 0) {
+            if model.page == .permissionSetup {
+                Text("按需开启，稍后也可以在设置中管理权限。")
+                    .foregroundStyle(style.muted).padding(.bottom, 16)
+            }
+            settingGroup {
+                permissionRow("剪贴板访问", "开启记录会保存当前和之后复制的内容，包括密码或验证码。", "clipboard",
+                              access.clipboard, initial: "开启记录", action: access.requestClipboard)
+                permissionRow("屏幕与系统音频录制", access.screen == .restart ? "若已在系统中选择「稍后」，可在此重新打开 Zavebar。" : "截图、录屏和窗口画中画。", "crop",
+                              access.screen, action: access.requestScreen)
+                permissionRow("辅助功能", "识别界面控件，读取选中文字用于划词翻译。", "shield",
+                              access.accessibility, action: access.requestAccessibility)
+                permissionRow("麦克风", "录屏时录制你的声音。", "mic", access.microphone,
+                              last: true, action: access.requestMicrophone)
+            }
+            if let message = access.message {
+                Text(message).foregroundStyle(style.muted).padding(.bottom, 10)
+            }
+            if model.page == .permissionSetup {
+                HStack(spacing: 10) {
+                    if let shortcut = controller.hotKey.registeredShortcut(for: .quickPanel) {
+                        Text("快捷面板  \(shortcut.label)").foregroundStyle(style.muted)
+                    } else {
+                        Text("点击菜单栏图标打开快捷面板").foregroundStyle(style.muted)
+                    }
+                    Spacer()
+                    Button("稍后设置") { model.finishSetup(openPanel: false) }
+                        .buttonStyle(SettingsButtonStyle())
+                    Button("开始使用") { model.finishSetup(openPanel: true) }
+                        .buttonStyle(SettingsButtonStyle(prominent: true))
+                }
+            }
+        }
+    }
+
+    private func permissionRow(_ title: String, _ hint: String, _ symbol: String,
+                               _ status: PermissionCenter.Status, initial: String = "去授权",
+                               last: Bool = false, action: @escaping () -> Void) -> some View {
+        formRow(title, hint: hint, symbol: symbol, last: last) {
+            HStack(spacing: 6) {
+                if status == .granted {
+                    FoldIcon("checkmark.circle", size: 16).foregroundStyle(style.accent)
+                }
+                Text(status.rawValue).foregroundStyle(status == .granted ? style.ink : style.muted)
+                    .fixedSize()
+                    .accessibilityLabel("\(title)，\(status.rawValue)")
+                if status != .granted && status != .checking && status != .restricted {
+                    let label = switch status {
+                    case .restart: "重新打开"
+                    case .unknown: "重新检查"
+                    case .denied, .ask: "前往设置"
+                    default: initial
+                    }
+                    Button(label, action: action)
+                        .buttonStyle(SettingsButtonStyle())
+                        .accessibilityLabel("\(title)，\(label)")
+                }
+            }.padding(.vertical, 7)
         }
     }
 

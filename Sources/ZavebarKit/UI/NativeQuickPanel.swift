@@ -9,7 +9,7 @@ protocol QuickPanelHost: AnyObject {
     func hide()
     func close()
     func flushPendingNote()
-    func flushForTermination() async -> Bool
+    func finishEditing() -> Bool
     func withHoveredRecord(_ action: @escaping @MainActor (AppController, LibraryRecord) -> Void)
 }
 
@@ -115,7 +115,6 @@ final class NativeQuickPanelController: QuickPanelHost, NoteDetailHost, QuickSea
 
     func hide() {
         panel.orderOut(nil)
-        controller.showingWelcome = false
     }
     func close() {
         observation = nil
@@ -128,7 +127,6 @@ final class NativeQuickPanelController: QuickPanelHost, NoteDetailHost, QuickSea
     }
 
     func flushPendingNote() { panel.makeFirstResponder(nil) }
-    func flushForTermination() async -> Bool { finishEditing() }
 
     func withHoveredRecord(_ action: @escaping @MainActor (AppController, LibraryRecord) -> Void) {
         guard let id = hovered ?? keyboardID, let record = active(id),
@@ -168,22 +166,15 @@ struct NativeQuickPanel: View {
     var body: some View {
         let detail = controller.quickDetail
         VStack(spacing: 0) {
-            if controller.showingWelcome {
-                QuickWelcome(controller: controller)
-                    .transition(reduceMotion ? .identity : .offset(x: -16).combined(with: .opacity))
-            } else {
-                panelContent(detail: detail)
-                    .transition(reduceMotion ? .identity : .offset(x: 16).combined(with: .opacity))
-            }
-            if !controller.showingWelcome && controller.clipboard.state != .running {
+            panelContent(detail: detail)
+            if controller.clipboard.state != .running {
                 ClipboardStatus(clipboard: controller.clipboard)
             }
             if let notice = controller.store.notice(for: .quick), notice.level != .success {
                 WorkspaceFeedback(controller: controller, notice: notice).padding(6)
             }
-            if !controller.showingWelcome { footer }
+            footer
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: controller.showingWelcome)
         .font(.system(size: 13)).foregroundStyle(style.ink)
         .background(theme.canvas, in: RoundedRectangle(cornerRadius: 14))
         .padding(style.edge)
@@ -338,63 +329,5 @@ private struct NativeQuickRow: View {
                 let image = await RecordImageCache.shared.image(name: name, url: url, maximumPixelSize: 96)
                 if !Task.isCancelled, record.imageName == name { thumbnail = image?.image }
             }
-    }
-}
-
-private struct QuickWelcome: View {
-    let controller: AppController
-    @State private var skippedAccess = false
-    @Environment(\.workspaceTheme) private var theme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        let access = controller.clipboard.state
-        let needsAccess = access != .running && !skippedAccess
-        return VStack(spacing: 24) {
-            FoldBrand().gesture(WindowDragGesture())
-            if needsAccess {
-                VStack(spacing: 12) {
-                    Text("开启剪贴板记录").font(theme.titleFont(22))
-                    Text("开启后，本机会保存当前和之后复制的内容。")
-                    if access == .denied {
-                        Text("请在系统设置中允许 Zavebar 访问剪贴板。").foregroundStyle(theme.muted)
-                    }
-                }
-                HStack(spacing: 12) {
-                    Button("暂时跳过") { skippedAccess = true }
-                        .buttonStyle(WorkspaceControlStyle())
-                    Button(access == .denied ? "打开系统设置" : "开启记录") {
-                        if access == .denied {
-                            ClipboardMonitor.openClipboardSettings()
-                        } else {
-                            controller.clipboard.resumeByUser()
-                        }
-                    }
-                    .buttonStyle(WorkspaceControlStyle(primary: true))
-                }
-            } else {
-                VStack(spacing: 12) {
-                    Text(access == .running ? "剪贴板记录已开启" : "快捷面板").font(theme.titleFont(22))
-                    if access == .running { Text("新复制的内容会保存在这台 Mac 上。") }
-                }
-                if let shortcut = controller.hotKey.registeredShortcut(for: .quickPanel) {
-                    VStack(spacing: 8) {
-                        Text(shortcut.label).font(theme.titleFont(24))
-                            .padding(.horizontal, 16).padding(.vertical, 8)
-                            .background(theme.surface, in: FoldShape())
-                            .accessibilityLabel("快捷面板快捷键 \(shortcut.label)")
-                        Text("按下快捷键打开面板。").foregroundStyle(theme.muted)
-                    }
-                } else {
-                    Text("点击菜单栏的 Zavebar 图标，随时打开面板。").foregroundStyle(theme.muted)
-                }
-                Button("打开面板") { controller.toggleQuickPanel() }
-                    .buttonStyle(WorkspaceControlStyle(primary: true))
-            }
-        }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: needsAccess)
-        .multilineTextAlignment(.center)
-        .padding(.horizontal, 28)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

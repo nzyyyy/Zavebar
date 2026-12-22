@@ -33,7 +33,7 @@ final class TranslationController: NSObject, NSWindowDelegate {
     @ObservationIgnored private var hasPresented = false
 
     @ObservationIgnored var requestSelectionAccess: () -> Bool = {
-        AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+        AXIsProcessTrusted()
     }
 
     enum Issue {

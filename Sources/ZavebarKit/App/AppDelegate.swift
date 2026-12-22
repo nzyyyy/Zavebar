@@ -3,6 +3,7 @@ import AppKit
 @MainActor
 public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDraggingDestination, NSMenuItemValidation {
     private var controller: AppController?
+    private var restartingForPermissions = false
     private var statusItem: NSStatusItem?
     private var statusDropPanel: StatusDropPanel?
     private var dismissStatusDrop: Task<Void, Never>?
@@ -22,6 +23,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             let store = try LibraryStore(directory: directory, settings: settings)
             let controller = AppController(store: store, settings: settings)
             self.controller = controller
+            controller.onPermissionRestart = { [weak self] in self?.restartForPermissions() }
             let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
             item.button?.image = AppController.statusIcon
             item.button?.target = self
@@ -53,9 +55,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             }
             if !otherInstance {
                 TemporaryContentStore.cleanAbandoned(in: FileManager.default.temporaryDirectory)
-                if newLibrary {
-                    controller.showingWelcome = true
-                    controller.showQuickPanel()
+                if let page = PermissionReturn.consume(settings.defaults) {
+                    controller.windows.showSettings(page: page)
+                } else if newLibrary {
+                    controller.windows.showSettings(page: .permissionSetup)
                 }
                 controller.captureTools.recoverRecordings()
             }
@@ -401,24 +404,36 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     @objc private func showPins() { controller?.captureTools.setPinsVisible(true) }
     @objc private func hidePins() { controller?.captureTools.setPinsVisible(false) }
     @objc private func disablePinPassThrough() { controller?.captureTools.disablePinPassThrough() }
+    func restartForPermissions() {
+        guard !restartingForPermissions else { return }
+        restartingForPermissions = true
+        NSApp.terminate(nil)
+    }
+
     @objc private func quit() { NSApp.terminate(nil) }
 
     public func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
     public func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        defer { restartingForPermissions = false }
         guard controller?.captureTools.confirmQuit() != false else { return .terminateCancel }
         guard NSApp.keyWindow?.makeFirstResponder(nil) != false else { return .terminateCancel }
-        Task { @MainActor in
-            guard await controller?.flushNoteEditors() != false else {
-                controller?.showManager()
-                sender.reply(toApplicationShouldTerminate: false)
-                return
-            }
-            controller?.stop()
-            if let statusDragMonitor { NSEvent.removeMonitor(statusDragMonitor) }
-            finishStatusDrag()
-            sender.reply(toApplicationShouldTerminate: true)
+        // All editors commit synchronously. A main-actor task can stall inside AppKit's termination loop.
+        guard controller?.flushNoteEditors() != false else {
+            controller?.showManager()
+            return .terminateCancel
         }
-        return .terminateLater
+        if restartingForPermissions {
+            do { try PermissionReturn.scheduleReopen() }
+            catch {
+                (controller?.windows.settingsHost as? NativeSettingsController)?.permissions.message =
+                    "无法自动重新打开，请手动退出并重新打开 Zavebar。"
+                return .terminateCancel
+            }
+        }
+        controller?.stop()
+        if let statusDragMonitor { NSEvent.removeMonitor(statusDragMonitor) }
+        finishStatusDrag()
+        return .terminateNow
     }
     public func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         guard let controller else { return true }
