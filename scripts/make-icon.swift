@@ -1,0 +1,24 @@
+import AppKit
+
+guard CommandLine.arguments.count == 3 else { fatalError("Usage: make-icon.swift <source-png> <iconset-directory>") }
+let sourceURL = URL(fileURLWithPath: CommandLine.arguments[1])
+guard let source = NSBitmapImageRep(data: try Data(contentsOf: sourceURL))?.cgImage else {
+    fatalError("Cannot decode source icon")
+}
+let directory = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
+try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+for size in [16, 32, 128, 256, 512] {
+    for scale in [1, 2] {
+        let pixels = size * scale
+        guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels, bitsPerSample: 8,
+                                           samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+              let context = NSGraphicsContext(bitmapImageRep: bitmap) else { fatalError("Cannot create bitmap") }
+        context.cgContext.interpolationQuality = .high
+        context.cgContext.draw(source, in: CGRect(x: 0, y: 0, width: pixels, height: pixels))
+        let suffix = scale == 2 ? "@2x" : ""
+        let url = directory.appendingPathComponent("icon_\(size)x\(size)\(suffix).png")
+        guard let data = bitmap.representation(using: .png, properties: [:]) else { fatalError("Cannot encode icon") }
+        try data.write(to: url)
+    }
+}

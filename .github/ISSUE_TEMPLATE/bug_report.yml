@@ -1,0 +1,35 @@
+name: Bug report / 问题反馈
+description: Report a reproducible problem / 反馈可复现的问题
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use sample data. Remove clipboard contents, keys, personal paths and identifying screenshots.
+        请使用示例数据并脱敏。安全漏洞请按 [SECURITY.md](https://github.com/nzyyyy/Zavebar/blob/main/SECURITY.md) 私下反馈。
+  - type: input
+    id: environment
+    attributes:
+      label: Zavebar version or commit, macOS version and chip / 应用版本、系统版本与芯片
+      placeholder: "Commit abc1234, macOS 26.4, M3"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / 复现步骤
+      description: Include relevant settings, permissions and how you installed the app.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior / 预期结果
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior / 实际结果
+    validations:
+      required: true

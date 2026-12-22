@@ -1,0 +1,3 @@
+# Third-party libraries
+Sources/CWebP/src/** linguist-vendored
+Sources/CWebP/sharpyuv/** linguist-vendored

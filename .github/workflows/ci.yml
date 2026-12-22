@@ -1,0 +1,46 @@
+name: macOS CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Show toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+      - name: Run Swift tests
+        run: |
+          CLANG_MODULE_CACHE_PATH="$PWD/.build/ModuleCache" \
+          SWIFTPM_MODULECACHE_OVERRIDE="$PWD/.build/ModuleCache" \
+          swift test --disable-sandbox --no-parallel --cache-path .build/cache
+      - name: Build and verify the app
+        env:
+          ZAVEBAR_SIGNING_IDENTITY: "-"
+        run: |
+          bash scripts/build.sh
+          app=dist/Zavebar.app
+          codesign --verify --deep --strict "$app"
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" = com.nzyyyy.Zavebar
+          test -x "$app/Contents/MacOS/Zavebar"
+          test -s "$app/Contents/Resources/AppIcon.icns"
+          for file in AUTHORS COPYING PATENTS; do
+            cmp "Sources/CWebP/$file" "$app/Contents/Resources/libwebp/$file"
+          done
