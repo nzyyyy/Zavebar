@@ -4,7 +4,7 @@ import Security
 import Translation
 
 enum TranslationEngine: String, CaseIterable, Codable, Identifiable, Sendable {
-    case apple, online, youdao, deepL
+    case youdao, deepL, apple, online
 
     var id: Self { self }
     var title: String {

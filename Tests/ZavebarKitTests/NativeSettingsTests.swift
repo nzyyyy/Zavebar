@@ -370,6 +370,7 @@ struct NativeSettingsTests {
         #expect(!model.historyChanged)
         #expect(model.errorMessage == nil)
 
+        model.setAutomaticImageOCR(false)
         let image = try env.store.capture(.image(try samplePNG()))
         env.store.imageOCR.recognize = { _ in
             try await Task.sleep(for: .seconds(30))
@@ -421,9 +422,9 @@ struct NativeSettingsTests {
         let model = try #require(controller.windows.settingsHost as? NativeSettingsController)
         #expect(model.page == .engines)
         #expect(model.engineEntries.count == 3)
-        #expect(model.engineEntries.first?.engine == .apple)
-        #expect(model.engineTag(model.engineEntries[0]) == "A")
-        #expect(model.engineStatus(model.engineEntries[0]) == "设备端")
+        #expect(model.engineEntries.first?.engine == .youdao)
+        #expect(model.engineTag(model.engineEntries[0]) == "有")
+        #expect(model.engineStatus(model.engineEntries[0]) == "免密钥")
 
         let firstID = model.engineEntries[0].id
         let unknown = TranslationEngineID.model(UUID())

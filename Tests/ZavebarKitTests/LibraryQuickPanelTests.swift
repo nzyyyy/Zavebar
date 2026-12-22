@@ -175,7 +175,7 @@ struct LibraryQuickPanelTests {
         }
         controller.newNote()
         let note = try #require(controller.quickDetail)
-        #expect(controller.isPinned)
+        #expect(!controller.isPinned)
         let panel = try #require(application.windows.first {
             $0 is QuickPanel && $0.delegate === controller && !existingWindows.contains(ObjectIdentifier($0))
         })

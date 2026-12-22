@@ -158,11 +158,11 @@ struct SettingsPreferenceTests {
     @Test func translationEngineOrderAndVisibilityPersist() {
         let defaults = MemoryDefaults()
         let settings = AppSettings(defaults: defaults)
-        #expect(settings.enabledTranslationEngines == [.apple, .youdao, .deepL])
-        settings.moveTranslationEngines(from: [2], to: 0)
+        #expect(settings.enabledTranslationEngines == [.youdao, .deepL, .apple])
+        settings.moveTranslationEngines(from: [1], to: 0)
         settings.setTranslationEntry(.builtIn(.apple), enabled: false)
         let reloaded = AppSettings(defaults: defaults)
-        #expect(reloaded.translationEnginePreferences.map(\.engine) == [.deepL, .apple, .youdao])
+        #expect(reloaded.translationEnginePreferences.map(\.engine) == [.deepL, .youdao, .apple])
         #expect(reloaded.enabledTranslationEngines == [.deepL, .youdao])
     }
 
@@ -170,8 +170,8 @@ struct SettingsPreferenceTests {
         let defaults = MemoryDefaults()
         defaults.set("deepL", forKey: "translationEngine")
         let settings = AppSettings(defaults: defaults)
-        #expect(settings.translationEnginePreferences.map(\.engine) == [.apple, .youdao, .deepL])
-        #expect(settings.enabledTranslationEngines == [.apple, .youdao, .deepL])
+        #expect(settings.translationEnginePreferences.map(\.engine) == [.youdao, .deepL, .apple])
+        #expect(settings.enabledTranslationEngines == [.youdao, .deepL, .apple])
     }
 
     @Test func translationProviderSetupIsIndependentOfModelConfiguration() {
@@ -241,7 +241,7 @@ struct SettingsPreferenceTests {
         settings.moveTranslationEngines(from: [4], to: 2)
         #expect(settings.firstAvailableTranslationEntry?.id == .model(second.id))
         settings.setTranslationEntry(.model(second.id), enabled: false)
-        #expect(settings.firstAvailableTranslationEntry?.id == .builtIn(.apple))
+        #expect(settings.firstAvailableTranslationEntry?.id == .builtIn(.youdao))
         second.apiProtocol = .messages
         #expect(throws: OnlineTranslationError.missingKey) { try settings.saveTranslationModel(second, key: "") }
         #expect(try oldSecondService.readKey() == "second-test-key")
@@ -249,7 +249,7 @@ struct SettingsPreferenceTests {
         #expect(try settings.saveTranslationModel(second, key: "messages-test-key"))
         let reloaded = AppSettings(defaults: defaults)
         #expect(reloaded.translationEnginePreferences.map(\.id) == [
-            .model(second.id), .builtIn(.apple), .model(first.id), .builtIn(.youdao), .builtIn(.deepL),
+            .model(second.id), .builtIn(.youdao), .model(first.id), .builtIn(.deepL), .builtIn(.apple),
         ])
         #expect(!reloaded.translationEnginePreferences[0].enabled)
         let messagesService = try #require(reloaded.translationEnginePreferences[0].configuration?.service)
@@ -347,12 +347,19 @@ struct SettingsPreferenceTests {
         #expect(model.copiedEngines.isEmpty)
     }
 
-    @Test func smartSelectionDefaultsOnAndPersistsWhenTurnedOff() {
+    @Test func notePinningImageOCRAndSmartSelectionDefaultsAndOverrides() {
         let defaults = MemoryDefaults()
         let settings = AppSettings(defaults: defaults)
-        #expect(settings.smartSelectionEnabled)
-        settings.smartSelectionEnabled = false
-        #expect(!AppSettings(defaults: defaults).smartSelectionEnabled)
+        #expect(!settings.autoPinNotes)
+        #expect(settings.automaticImageOCR)
+        #expect(!settings.smartSelectionEnabled)
+        settings.autoPinNotes = true
+        settings.automaticImageOCR = false
+        settings.smartSelectionEnabled = true
+        let reloaded = AppSettings(defaults: defaults)
+        #expect(reloaded.autoPinNotes)
+        #expect(!reloaded.automaticImageOCR)
+        #expect(reloaded.smartSelectionEnabled)
     }
 
     @Test func workspacePresetsKeepModeAndHaveDistinctAccents() {

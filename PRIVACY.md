@@ -10,7 +10,7 @@ Zavebar stores its library on your Mac. It has no sign-in, cloud library sync or
 | --- | --- |
 | Clipboard history | When macOS allows access, Zavebar monitors changes while running. Enabling or retrying access can also capture the current item. Saved items can include plain text, images and file references. Passwords and verification codes are not automatically excluded. Quit Zavebar before copying sensitive information if you want to prevent recording. |
 | Files, notes and pins | File entries store paths and bookmarks. Deleting a reference leaves the original file in place. The library may also contain note attachments, pinned content, window positions and temporary copies used for previews and dragging. |
-| Image search | Automatic OCR is off by default. Recognition runs locally. Text and match positions can remain searchable after disabling automatic recognition. To remove the index, use 设置 → 剪贴板历史 → 管理图片文字识别 → 清除识别结果…. Original images are kept. |
+| Image search | Automatic OCR is on by default for new images. Recognition runs locally. Text and match positions can remain searchable after disabling automatic recognition. To remove the index, use 设置 → 剪贴板历史 → 管理图片文字识别 → 清除识别结果…. Original images are kept. |
 | Capture and audio | Screen recording permission enables screenshots, picture-in-picture and recording. A recording can include system sound or microphone audio when selected. Fixed regions can include other windows. Recordings may remain locally for recovery. Check the full recording before sharing an export. |
 | Selected text | Accessibility supports smart selection and reading highlighted text. If an app does not expose the selection, Zavebar may invoke Copy, pause its own history capture and try to restore the clipboard. Other clipboard tools can observe this temporary change. |
 
@@ -35,7 +35,7 @@ For local translation, enable only Apple Translation in 设置 → 翻译 → �
 资料库保存在 `~/Library/Application Support/Zavebar/`，无需注册，没有资料库云同步或内置使用统计。应用没有独立密码锁。
 
 - 系统允许访问后，应用运行时会监测剪贴板变化。开启或重试授权时也可能保存当前内容。密码和验证码不会自动排除。若不希望记录，复制敏感信息前请先退出应用。
-- 文件记录保存路径和书签，删除引用不会删除原件。图片识别在本机进行，关闭自动识别会保留已有结果。请通过「管理图片文字识别」清除索引。
+- 文件记录保存路径和书签，删除引用不会删除原件。新增图片默认在本机自动识别文字，关闭自动识别会保留已有结果。请通过「管理图片文字识别」清除索引。
 - 普通历史默认保留 30 天，最多 1,000 条、1,000 MB，达到任一上限时可能提前清理。手动删除普通历史不可恢复。收藏、便签和手动添加的文件引用删除后通常可在 7 天内恢复。导出文件、独立贴图、系统剪贴板和备份需分别处理。
 - 截图、画中画和录屏需要屏幕录制权限。录屏可按选择包含系统声音和麦克风声音，原片可能留在本机用于恢复。划词时若无法直接读取选区，应用可能临时执行复制并尝试恢复剪贴板，其他剪贴板工具可能看到该内容。
 - 填入原文后可先检查。发起翻译、刷新或展开已过期的成功结果时，原文可能发送给所选服务。批量更新会涉及多个服务。有道可能同时查词和翻译。DeepL 免密钥请求包含本地生成的持久实例标识和会话标识，也可能向 Apple 查询版本，版本查询不含原文。

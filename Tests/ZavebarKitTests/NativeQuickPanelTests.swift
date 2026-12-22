@@ -219,7 +219,7 @@ extension NativeQuickPanelTests {
         env.store.restore(rows[3])
         #expect(host.active(rows[3].id) === rows[3])
         host.perform(.convert, id: rows[0].id)
-        #expect(c.quickDetail?.kind == .note && c.isPinned)
+        #expect(c.quickDetail?.kind == .note && !c.isPinned)
         #expect(host.active(rows[0].id) === rows[0])
         try await Task.sleep(for: .milliseconds(100))
         let title = try #require(host.titleField)

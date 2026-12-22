@@ -25,7 +25,7 @@ Copied over a link? Press **⌃⌥Space**, search for part of it and click the t
 
 | Task | How it works |
 | --- | --- |
-| [Find a screenshot by its text](docs/guide.md#图片文字搜索) | Enable on-device OCR for new images or index older ones on demand. Search for an error message and copy the matching line. |
+| [Find a screenshot by its text](docs/guide.md#图片文字搜索) | New images are indexed on device by default. Index older images on demand. Search for an error message and copy the matching line. |
 | [Keep a reference nearby](docs/guide.md#桌面贴图) | Pin text, images or files above other windows. Stack pins along a screen edge and hold **⌥7** to see them together. |
 | [Turn a snippet into a note](docs/guide.md#便签) | Keep the original, add images to the note and dock it at the edge of the desktop. |
 | [Watch a live window](docs/guide.md#窗口画中画) | Right-click the menu bar icon and choose 窗口画中画… to follow a window in picture-in-picture. Freeze a frame to keep it. |

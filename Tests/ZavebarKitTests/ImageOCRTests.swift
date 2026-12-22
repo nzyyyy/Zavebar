@@ -79,6 +79,7 @@ struct ImageOCRTests {
         defer { env.cleanUp() }
         let store = env.store, controller = env.controller
         let data = try samplePNG()
+        store.settings.automaticImageOCR = false
         let image = try store.capture(.image(data), favorite: true)
         let date = image.touchedAt
         #expect(store.imageOCR.pending == 0 && image.ocrText == nil)
@@ -169,6 +170,7 @@ struct ImageOCRTests {
         let env = try TestEnvironment()
         defer { env.cleanUp() }
         let store = env.store
+        store.settings.automaticImageOCR = false
         let image = try store.capture(.image(samplePNG()))
         let gate = RecognitionGate()
         store.imageOCR.recognize = { _ in await gate.wait() }

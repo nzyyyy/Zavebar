@@ -401,10 +401,10 @@ final class AppSettings {
         self.defaults = defaults
         dockMode = defaults.string(forKey: "dockMode").flatMap(DockMode.init(rawValue:))
             ?? (defaults.object(forKey: "showInDock") as? Bool == true ? .always : .automatic)
-        automaticImageOCR = defaults.object(forKey: "automaticImageOCR") as? Bool ?? false
-        autoPinNotes = defaults.object(forKey: "autoPinNotes") as? Bool ?? true
+        automaticImageOCR = defaults.object(forKey: "automaticImageOCR") as? Bool ?? true
+        autoPinNotes = defaults.object(forKey: "autoPinNotes") as? Bool ?? false
         desktopFloatingBallEnabled = defaults.bool(forKey: "desktopFloatingBallEnabled")
-        smartSelectionEnabled = defaults.object(forKey: "smartSelectionEnabled") as? Bool ?? true
+        smartSelectionEnabled = defaults.object(forKey: "smartSelectionEnabled") as? Bool ?? false
         translationTarget = defaults.string(forKey: "translationTarget") ?? "auto"
         translationEnginePreferences = Self.loadTranslationEnginePreferences(defaults)
         youdaoTranslationConfigured = defaults.bool(forKey: "youdaoTranslationConfigured")
