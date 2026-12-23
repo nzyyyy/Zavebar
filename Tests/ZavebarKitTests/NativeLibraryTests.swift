@@ -170,7 +170,15 @@ struct NativeLibraryTests {
         controller.setLiquidGlass(false)
         #expect(window.isOpaque)
         controller.setLiquidGlass(true)
-        #expect(!window.isOpaque)
+        let useGlass = WorkspaceTheme.supportsLiquidGlass
+            && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        #expect(window.isOpaque == !useGlass)
+
+        // Simulate stale window state without changing system accessibility settings.
+        window.isOpaque = useGlass
+        NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+        #expect(window.isOpaque == !useGlass)
+        #expect(controller.settings.liquidGlassEnabled)
         controller.setSidebarVisible(false)
         #expect(!controller.settings.sidebarVisible)
         window.setContentSize(NSSize(width: 900, height: 520))

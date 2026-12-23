@@ -4,7 +4,7 @@ English and Chinese reports are welcome. Search existing issues first. For priva
 
 ## Build and test
 
-Use macOS 26 or later and full Xcode 26 or later. Open [Package.swift](Package.swift) in Xcode or run these commands from the repository root.
+Use full Xcode 26 or later on a Mac that meets its macOS requirement. The app and tests target macOS 15.4 and later. Open [Package.swift](Package.swift) in Xcode or run these commands from the repository root.
 
 ```sh
 xcodebuild -version

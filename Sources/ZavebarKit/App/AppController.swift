@@ -169,6 +169,8 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
         nextResponder = NSApp
         NotificationCenter.default.addObserver(self, selector: #selector(configureFieldEditor(_:)),
             name: NSTextView.didChangeSelectionNotification, object: nil)
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(refreshLiquidGlass),
+            name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
         translation.onManageEngines = { [weak self] engine in self?.openTranslationSettings(engine: engine) }
         captureTools.onCaptureActivityChanged = { [weak self] in
             guard let self else { return }
@@ -246,6 +248,8 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
 
     func stop() {
         NotificationCenter.default.removeObserver(self, name: NSTextView.didChangeSelectionNotification, object: nil)
+        NSWorkspace.shared.notificationCenter.removeObserver(self,
+            name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
         desktopNotes.stop()
         store.imageOCR.cancelAll()
         savePanelFrame()
@@ -384,10 +388,14 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
 
     func setLiquidGlass(_ enabled: Bool) {
         settings.liquidGlassEnabled = enabled
+        refreshLiquidGlass()
+    }
+
+    @objc private func refreshLiquidGlass() {
         captureTools.applyWorkspaceTheme()
         windows.libraryHost?.applyTheme(settings.workspaceTheme)
         windows.settingsHost?.applyTheme(settings.workspaceTheme)
-        floatingBall?.applyWorkspaceTheme(settings.workspaceTheme, glass: enabled)
+        floatingBall?.applyWorkspaceTheme(settings.workspaceTheme, glass: settings.liquidGlassEnabled)
     }
 
     func changeWorkspaceTheme(_ theme: WorkspaceTheme) {

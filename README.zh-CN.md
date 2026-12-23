@@ -5,7 +5,7 @@
 <h1 align="center">Zavebar</h1>
 
 <p align="center"><strong>找回复制过的内容，把需要的资料留在眼前。</strong></p>
-<p align="center">macOS 26+ · Swift 6 · AppKit &amp; SwiftUI · MIT</p>
+<p align="center">macOS 15.4+ · Swift 6 · AppKit &amp; SwiftUI · MIT</p>
 
 <p align="center">
   <a href="README.md">English</a> ·
@@ -37,7 +37,18 @@ Zavebar 是一款原生 macOS 菜单栏工具，集剪贴板历史、桌面贴�
 
 ## 安装
 
-从源码构建需要 **macOS 26 或更高版本**及完整的 **Xcode 26 或更高版本**。项目在 Apple 芯片 Mac 上开发，Intel Mac 尚未验证。
+Zavebar 最低支持 **macOS 15.4**，但尚未在该版本上进行实机验证。如果遇到兼容性问题，欢迎[提交 Issue](https://github.com/nzyyyy/Zavebar/issues/new/choose)。
+
+### 下载安装（Apple 芯片）
+
+从 [GitHub Releases](https://github.com/nzyyyy/Zavebar/releases/latest) 下载并打开 DMG，将 Zavebar 拖入「应用程序」，再从那里打开。
+
+> [!IMPORTANT]
+> **Zavebar 使用临时签名，未经 Apple 公证。** 首次打开时，macOS 可能因无法验证开发者而拦截应用。仅在确认下载来源可信、文件未被篡改后，前往「系统设置 → 隐私与安全性」，向下滚动找到 Zavebar，点按「仍要打开」，再点按「打开」。如果系统提示应用已损坏或会损害电脑，请停止安装。详见 [Apple 官方说明](https://support.apple.com/zh-cn/102445)。
+
+### 从源码构建
+
+从源码构建需要完整的 **Xcode 26 或更高版本**。项目在 Apple 芯片 Mac 上开发，Intel Mac 尚未验证。
 
 在终端运行以下命令即可使用临时签名在本机启动，无需 Apple 开发证书。
 

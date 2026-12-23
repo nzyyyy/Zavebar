@@ -2,7 +2,7 @@ import AppKit
 
 @MainActor
 final class CaptureToolbarSurface: NSView {
-    private let glass = NSGlassEffectView()
+    private let glass: NSView?
     private let radius: CGFloat
     private var theme: WorkspaceTheme = .native
     var liquidGlassEnabled: Bool {
@@ -12,12 +12,18 @@ final class CaptureToolbarSurface: NSView {
     init(radius: CGFloat, glass enabled: Bool = false) {
         self.radius = radius
         liquidGlassEnabled = enabled
+        if #available(macOS 26.0, *) {
+            let view = NSGlassEffectView()
+            view.cornerRadius = radius
+            view.autoresizingMask = [.width, .height]
+            glass = view
+        } else {
+            glass = nil
+        }
         super.init(frame: .zero)
         wantsLayer = true
         layer?.masksToBounds = true
-        glass.cornerRadius = radius
-        glass.autoresizingMask = [.width, .height]
-        addSubview(glass)
+        if let glass { addSubview(glass) }
         applyTheme(.native)
     }
 
@@ -25,11 +31,13 @@ final class CaptureToolbarSurface: NSView {
 
     func applyTheme(_ theme: WorkspaceTheme) {
         self.theme = theme
-        glass.isHidden = !liquidGlassEnabled || NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        let useGlass = liquidGlassEnabled && WorkspaceTheme.supportsLiquidGlass
+            && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        glass?.isHidden = !useGlass
         layer?.cornerRadius = radius
         layer?.borderWidth = 1
         layer?.borderColor = theme.nsLine.cgColor
-        layer?.backgroundColor = theme.nsCanvas.withAlphaComponent(glass.isHidden ? 1 : 0.68).cgColor
+        layer?.backgroundColor = theme.nsCanvas.withAlphaComponent(useGlass ? 0.68 : 1).cgColor
     }
 
     override func viewDidChangeEffectiveAppearance() {

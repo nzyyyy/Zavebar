@@ -523,7 +523,7 @@ struct NativeTranslationPanel: View {
         } else {
             let expanded = Set(model.runs.filter { translation.isExpanded($0) }.map(\.id))
             VStack(spacing: 0) {
-                ForEach(entries.enumerated(), id: \.element.id) { index, entry in
+                ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
                     let isCard = expanded.contains(entry.id)
                     if !isCard && (index == 0 || !expanded.contains(entries[index - 1].id)) {
                         WorkspaceDivider()
@@ -671,7 +671,7 @@ private struct NativeTranslationEngineRow: View {
                 dictionaryHeader(dictionary, stacked: false).fixedSize(horizontal: true, vertical: false)
                 dictionaryHeader(dictionary, stacked: true)
             }
-            ForEach(dictionary.definitions.enumerated(), id: \.offset) { index, definition in
+            ForEach(Array(dictionary.definitions.enumerated()), id: \.offset) { index, definition in
                 Text(definition)
                     .font(.system(size: 13))
                     .lineSpacing(4)
@@ -679,7 +679,7 @@ private struct NativeTranslationEngineRow: View {
                     .textSelection(.enabled)
                     .padding(.top, index == 0 ? 4 : 0)
             }
-            ForEach((dictionary.forms + dictionary.phrases).enumerated(), id: \.offset) { index, item in
+            ForEach(Array((dictionary.forms + dictionary.phrases).enumerated()), id: \.offset) { index, item in
                 dictionaryDetail(item)
                     .padding(.top, index == 0 ? 4 : 0)
             }

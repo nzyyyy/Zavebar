@@ -517,16 +517,18 @@ struct NativeSettingsView: View {
                     }
                 }
             }
-            WorkspaceDivider()
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(uiText("使用液态玻璃效果", "Use Liquid Glass")).font(.headline)
-                    Text(reduceTransparency ? uiText("系统已开启“降低透明度”", "Reduce Transparency is on") : uiText("边栏和浮动面板使用半透明背景。", "Use translucent sidebars and floating panels."))
-                        .font(.system(size: 12)).foregroundStyle(theme.muted)
+            if #available(macOS 26.0, *) {
+                WorkspaceDivider()
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(uiText("使用液态玻璃效果", "Use Liquid Glass")).font(.headline)
+                        Text(reduceTransparency ? uiText("系统已开启“降低透明度”", "Reduce Transparency is on") : uiText("边栏和浮动面板使用半透明背景。", "Use translucent sidebars and floating panels."))
+                            .font(.system(size: 12)).foregroundStyle(theme.muted)
+                    }
+                    Spacer()
+                    toggleControl(title: uiText("使用液态玻璃效果", "Use Liquid Glass"), value: controller.settings.liquidGlassEnabled,
+                                  action: controller.setLiquidGlass)
                 }
-                Spacer()
-                toggleControl(title: uiText("使用液态玻璃效果", "Use Liquid Glass"), value: controller.settings.liquidGlassEnabled,
-                              action: controller.setLiquidGlass)
             }
         }.padding(.top, 12)
     }

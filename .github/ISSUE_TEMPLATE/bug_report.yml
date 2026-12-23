@@ -11,7 +11,7 @@ body:
     id: environment
     attributes:
       label: Zavebar version or commit, macOS version and chip / 应用版本、系统版本与芯片
-      placeholder: "Commit abc1234, macOS 26.4, M3"
+      placeholder: "Commit abc1234, macOS 15.4, M3"
     validations:
       required: true
   - type: textarea

@@ -156,10 +156,17 @@ struct WorkspaceTheme: Hashable, CaseIterable {
 
     func titleFont(_ size: CGFloat) -> Font { .custom("AvenirNext-DemiBold", size: size) }
 
+    static var supportsLiquidGlass: Bool {
+        if #available(macOS 26.0, *) { return true }
+        return false
+    }
+
     @MainActor func applyShell(to window: NSWindow, glass: Bool) {
         apply(to: window)
-        window.isOpaque = !glass
-        window.backgroundColor = glass ? .clear : palette?.rail ?? .windowBackgroundColor
+        let useGlass = glass && Self.supportsLiquidGlass
+            && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        window.isOpaque = !useGlass
+        window.backgroundColor = useGlass ? .clear : palette?.rail ?? .windowBackgroundColor
     }
 
     @MainActor func apply(to window: NSWindow?, opaque: Bool = false) {
@@ -233,7 +240,7 @@ extension View {
     func foldShell(_ theme: WorkspaceTheme, glass: Bool) -> some View {
         background {
             let shape = RoundedRectangle(cornerRadius: theme.panelRadius)
-            if glass {
+            if #available(macOS 26.0, *), glass {
                 shape.fill(theme.rail.opacity(0.68)).glassEffect(.regular, in: shape)
             } else {
                 shape.fill(theme.rail)

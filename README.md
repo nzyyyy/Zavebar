@@ -5,7 +5,7 @@
 <h1 align="center">Zavebar</h1>
 
 <p align="center"><strong>Find what you copied. Keep what you need in sight.</strong></p>
-<p align="center">macOS 26+ · Swift 6 · AppKit &amp; SwiftUI · MIT</p>
+<p align="center">macOS 15.4+ · Swift 6 · AppKit &amp; SwiftUI · MIT</p>
 
 <p align="center">
   <a href="README.zh-CN.md">简体中文</a> ·
@@ -36,7 +36,18 @@ Copied something else and lost a link? Press **⌃⌥Space**, search for part of
 
 ## Install
 
-Build from source on macOS 26 or later with the full Xcode 26 or later installed. Development and testing target Apple silicon. Intel Macs are unverified.
+The minimum supported version is **macOS 15.4**, but we haven’t tested Zavebar on a Mac running that version yet. If you encounter compatibility problems, please [open an issue](https://github.com/nzyyyy/Zavebar/issues/new/choose).
+
+### Download for Apple silicon
+
+Download the DMG from [GitHub Releases](https://github.com/nzyyyy/Zavebar/releases/latest), open it, drag Zavebar to Applications, then launch it from there.
+
+> [!IMPORTANT]
+> **Zavebar is ad hoc signed and has not been notarized by Apple.** macOS may block the first launch because it cannot verify the developer. Only if you trust the source and have verified the download’s integrity, go to **System Settings → Privacy & Security**, scroll down to Zavebar, click **Open Anyway**, then **Open**. If macOS says the app is damaged or will harm your Mac, stop the installation. See [Apple’s guidance](https://support.apple.com/en-us/102445).
+
+### Build from source
+
+Building from source requires a full installation of Xcode 26 or later. Development and testing target Apple silicon. Intel Macs are unverified.
 
 ```sh
 git clone https://github.com/nzyyyy/Zavebar.git

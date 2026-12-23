@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## [0.1.0](https://github.com/nzyyyy/Zavebar/releases/tag/v0.1.0)
 
-Initial public source snapshot. No release tag has been published from this repository yet.
+First public release. The Apple silicon DMG contains an ad hoc signed app without Apple notarization. See the [installation instructions](README.md#install).
 
 ### Included
 
@@ -14,4 +14,4 @@ Initial public source snapshot. No release tag has been published from this repo
 
 ### Before installing
 
-Requires macOS 26 or later. Zavebar uses its own library and preferences. It does not automatically import another app's data or credentials. Review [privacy and retention](PRIVACY.md) before enabling clipboard history.
+Requires macOS 15.4 or later. Zavebar uses its own library and preferences. It does not automatically import another app's data or credentials. Review [privacy and retention](PRIVACY.md) before enabling clipboard history.

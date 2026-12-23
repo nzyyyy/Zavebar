@@ -399,20 +399,27 @@ final class TranslationModel {
     }
 
     private static func message(for error: any Error) -> String? {
+        if error is CancellationError { return nil }
+        if #available(macOS 26.0, *) {
+            switch error {
+            case TranslationError.alreadyCancelled:
+                return nil
+            case TranslationError.notInstalled:
+                return uiText("语言包尚未下载。请重试并完成系统的下载提示。", "Language pack missing. Retry and follow the download prompt.")
+            default:
+                break
+            }
+        }
         switch error {
-        case is CancellationError, TranslationError.alreadyCancelled:
-            nil
         case TranslationError.unableToIdentifyLanguage, TranslationError.unsupportedSourceLanguage,
              TranslationError.unsupportedTargetLanguage, TranslationError.unsupportedLanguagePairing:
-            uiText("无法翻译这组语言，请手动选择源语言或目标语言。", "Unsupported language pair. Select a source or target language.")
-        case TranslationError.notInstalled:
-            uiText("语言包尚未下载。请重试并完成系统的下载提示。", "Language pack missing. Retry and follow the download prompt.")
+            return uiText("无法翻译这组语言，请手动选择源语言或目标语言。", "Unsupported language pair. Select a source or target language.")
         case let failure as OnlineTranslationError:
-            failure.errorDescription
+            return failure.errorDescription
         case let networkError as URLError:
-            networkError.code == .timedOut ? uiText("在线翻译超时，请重试。", "Translation timed out. Try again.") : uiText("无法连接在线服务，请检查网络和服务地址。", "Couldn’t connect. Check your network and service URL.")
+            return networkError.code == .timedOut ? uiText("在线翻译超时，请重试。", "Translation timed out. Try again.") : uiText("无法连接在线服务，请检查网络和服务地址。", "Couldn’t connect. Check your network and service URL.")
         default:
-            uiText("翻译失败，请重试。", "Translation failed. Try again.")
+            return uiText("翻译失败，请重试。", "Translation failed. Try again.")
         }
     }
 }

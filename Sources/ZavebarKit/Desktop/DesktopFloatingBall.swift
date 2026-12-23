@@ -20,7 +20,7 @@ final class DesktopFloatingBall: NSPanel {
     private let handle = BallButton(frame: .zero)
     private let countdown = Button()
     private let dropLabel = NSTextField(labelWithString: uiText("松手贴到桌面", "Release to pin"))
-    private let toolbarGlass = NSGlassEffectView()
+    private let toolbarGlass: NSView?
     private var useGlass = true
     private var toolbarColor: NSColor?
     private var tools: [Button] = []
@@ -38,7 +38,8 @@ final class DesktopFloatingBall: NSPanel {
     func applyWorkspaceTheme(_ theme: WorkspaceTheme, glass: Bool = true) {
         theme.apply(to: self)
         let palette = theme.palette
-        useGlass = glass && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        useGlass = glass && WorkspaceTheme.supportsLiquidGlass
+            && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
         toolbarColor = palette?.rail
         surface.layer?.borderColor = palette?.line.cgColor
         countdown.contentTintColor = palette?.ink
@@ -49,6 +50,14 @@ final class DesktopFloatingBall: NSPanel {
 
     init(defaults: UserDefaults) {
         self.defaults = defaults
+        if #available(macOS 26.0, *) {
+            let view = NSGlassEffectView()
+            view.cornerRadius = Self.diameter / 2
+            view.autoresizingMask = [.width, .height]
+            toolbarGlass = view
+        } else {
+            toolbarGlass = nil
+        }
         if let value = defaults.string(forKey: Self.positionKey) {
             let point = NSPointFromString(value)
             if point.x.isFinite, point.y.isFinite { center = point }
@@ -68,10 +77,10 @@ final class DesktopFloatingBall: NSPanel {
         surface.layer?.cornerRadius = Self.diameter / 2
         surface.layer?.masksToBounds = true
         contentView = surface
-        toolbarGlass.frame = surface.bounds
-        toolbarGlass.autoresizingMask = [.width, .height]
-        toolbarGlass.cornerRadius = Self.diameter / 2
-        surface.addSubview(toolbarGlass)
+        if let toolbarGlass {
+            toolbarGlass.frame = surface.bounds
+            surface.addSubview(toolbarGlass)
+        }
         configure(handle, symbol: nil, label: uiText("展开桌面工具", "Show desktop tools"), action: #selector(toggleTools))
         handle.toolTip = uiText("Zavebar · 单击展开，双击截图", "Zavebar · Click to expand, double-click to capture")
         configure(countdown, symbol: "xmark", label: uiText("取消延时截图", "Cancel Timed Capture"), action: #selector(toggleCountdown))
@@ -203,7 +212,7 @@ final class DesktopFloatingBall: NSPanel {
         let showingTools = expanded && secondsRemaining == 0 && !dropTargeted
         let wide = expanded || secondsRemaining > 0 || dropTargeted
         let width = wide ? Self.toolbarWidth : diameter
-        toolbarGlass.isHidden = !wide || !useGlass
+        toolbarGlass?.isHidden = !wide || !useGlass
         surface.layer?.backgroundColor = wide && !useGlass ? toolbarColor?.cgColor : nil
         surface.layer?.borderWidth = wide && !useGlass ? 1 : 0
         handle.dropTargeted = dropTargeted

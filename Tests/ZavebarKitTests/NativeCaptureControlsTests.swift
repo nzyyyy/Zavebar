@@ -132,9 +132,15 @@ struct NativeCaptureControlsTests {
         ball.applyWorkspaceTheme(theme)
         ball.show()
         ball.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
-        let glass = try #require(ball.contentView?.subviews.first { $0 is NSGlassEffectView } as? NSGlassEffectView)
-        #expect(glass.isHidden)
-        #expect(glass.cornerRadius == 21)
+        let glass: NSView?
+        if #available(macOS 26.0, *) {
+            let view = try #require(ball.contentView?.subviews.first { $0 is NSGlassEffectView } as? NSGlassEffectView)
+            #expect(view.isHidden)
+            #expect(view.cornerRadius == 21)
+            glass = view
+        } else {
+            glass = nil
+        }
         #expect(ball.frame.size == CGSize(width: 42, height: 42))
         let buttons = descendants(ball.contentView).compactMap { $0 as? NSButton }
         let handle = try #require(buttons.first { $0.accessibilityLabel() == uiText("展开桌面工具", "Show desktop tools") })
@@ -155,7 +161,11 @@ struct NativeCaptureControlsTests {
         _ = ball.perform(NSSelectorFromString("toggleTools"))
         #expect(ball.frame.size == CGSize(width: 186, height: 42))
         #expect(tools.allSatisfy { !$0.isHidden && $0.frame.size == CGSize(width: 34, height: 34) })
-        #expect(glass.isHidden == NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)
+        if let glass {
+            #expect(glass.isHidden == NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)
+        } else {
+            #expect(ball.contentView?.layer?.backgroundColor != nil)
+        }
         #expect(handle.accessibilityLabel() == uiText("收起桌面工具", "Hide desktop tools"))
         let tool = tools[0]
         let point = tool.convert(CGPoint(x: tool.bounds.midX, y: tool.bounds.midY), to: ball.contentView)
@@ -170,10 +180,11 @@ struct NativeCaptureControlsTests {
         #expect(countdown.title.contains(uiText("秒", "s · Cancel")))
         countdown.sendAction(countdown.action, to: countdown.target)
         #expect(countdown.isHidden)
-        #expect(glass.isHidden)
+        if let glass { #expect(glass.isHidden) }
         ball.applyWorkspaceTheme(theme, glass: false)
         _ = ball.perform(NSSelectorFromString("toggleTools"))
-        #expect(glass.isHidden && ball.contentView?.layer?.backgroundColor != nil)
+        if let glass { #expect(glass.isHidden) }
+        #expect(ball.contentView?.layer?.backgroundColor != nil)
         ball.hide()
         ball.show()
         #expect(ball.frame.width == 42 && tools.allSatisfy { $0.isHidden })
@@ -739,11 +750,17 @@ struct NativeCaptureControlsTests {
         for theme in WorkspaceTheme.allCases {
             selection.workspaceTheme = theme
             #expect((surface.layer?.backgroundColor?.alpha ?? 0) > 0)
-            let glass = try #require(surface.subviews.compactMap { $0 as? NSGlassEffectView }.first)
             selection.liquidGlassEnabled = false
-            #expect(glass.isHidden)
-            selection.liquidGlassEnabled = true
-            #expect(glass.isHidden == NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)
+            #expect((surface.layer?.backgroundColor?.alpha ?? 0) == 1)
+            if #available(macOS 26.0, *) {
+                let glass = try #require(surface.subviews.compactMap { $0 as? NSGlassEffectView }.first)
+                #expect(glass.isHidden)
+                selection.liquidGlassEnabled = true
+                #expect(glass.isHidden == NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)
+            } else {
+                selection.liquidGlassEnabled = true
+                #expect((surface.layer?.backgroundColor?.alpha ?? 0) == 1)
+            }
         }
         selection.workspaceTheme = .native
         #expect(copy.contentTintColor == WorkspaceTheme.native.nsOnAccent)
