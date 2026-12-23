@@ -299,10 +299,28 @@ struct NativeSettingsView: View {
             formRow(uiText("打开便签时固定快捷面板", "Keep Quick Panel open with notes"), last: false) {
                 toggleControl(title: uiText("打开便签时固定快捷面板", "Keep Quick Panel open with notes"), value: controller.settings.autoPinNotes) { model.setAutoPinNotes($0) }
             }
-            formRow(uiText("内容库位置", "Library Location"), last: true) {
+            formRow(uiText("内容库位置", "Library Location"), last: false) {
                 Button(uiText("在 Finder 中显示", "Show in Finder")) { model.revealLibrary() }
                     .help(controller.store.directory.path)
                     .buttonStyle(SettingsButtonStyle())
+            }
+            let canUndo = LibraryRestore(root: controller.store.directory).canUndo
+            formRow(uiText("备份与恢复", "Backup & Restore"), last: !canUndo) {
+                if let activity = model.backupActivity {
+                    ProgressView().controlSize(.small)
+                    Text(activity).font(.system(size: 12))
+                } else {
+                    Button(uiText("备份内容库…", "Back Up…")) { Task { await model.backupLibrary() } }
+                        .buttonStyle(SettingsButtonStyle())
+                    Button(uiText("恢复备份…", "Restore…")) { Task { await model.restoreLibrary() } }
+                        .buttonStyle(SettingsButtonStyle())
+                }
+            }
+            if canUndo {
+                formRow(uiText("上次恢复前的内容库", "Previous Library")) {
+                    Button(uiText("换回原内容库…", "Revert…")) { Task { await model.restoreLibrary(previous: true) } }
+                        .buttonStyle(SettingsButtonStyle()).disabled(model.backupActivity != nil)
+                }
             }
         }
     }
@@ -312,7 +330,11 @@ struct NativeSettingsView: View {
         let stats = controller.store.imageOCR.stats
         return settingGroup {
             formRow(uiText("剪贴板访问", "Clipboard Access"), last: false) {
-                if clipboard == .running {
+                if let label = controller.clipboard.pauseLabel {
+                    chip(label)
+                    Button(uiText("恢复记录", "Resume Recording")) { controller.clipboard.setPause(.none) }
+                        .buttonStyle(SettingsButtonStyle())
+                } else if clipboard == .running {
                     chip(uiText("记录中", "Recording"))
                 } else {
                     HStack(spacing: 7) {
@@ -335,7 +357,9 @@ struct NativeSettingsView: View {
                 themedField(text: Binding(get: { model.historyMegabytesDraft }, set: { model.historyMegabytesDraft = $0 }),
                             width: 70, label: uiText("容量上限（MB）", "Capacity (MB)"))
             }
-            formRow(uiText("保留规则", "Retention"), hint: uiText("收藏和手动保存的记录长期保留。", "Favorites and manually saved records are kept indefinitely."), last: false) {
+            formRow(uiText("保留规则", "Retention"), hint: controller.store.reviewingRetention
+                        ? uiText("已暂停自动清理。应用保留规则后恢复。", "Automatic cleanup is paused until you apply retention limits.")
+                        : uiText("收藏和手动保存的记录长期保留。", "Favorites and manually saved records are kept indefinitely."), last: false) {
                 Button(uiText("应用", "Apply")) { Task { await model.applyHistoryDrafts() } }
                     .buttonStyle(SettingsButtonStyle(prominent: model.historyChanged))
                     .disabled(!model.historyChanged)

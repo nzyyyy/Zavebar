@@ -74,11 +74,18 @@ struct ClipboardStatus: View {
     var body: some View {
         let denied = clipboard.state == .denied
         HStack(spacing: 8) {
-            FoldIcon("shield", size: 16)
-            Text(denied ? uiText("剪贴板访问被拒绝", "Clipboard access denied") : uiText("等待剪贴板授权", "Waiting for clipboard access"))
-            Spacer(minLength: 0)
-            Button(denied ? uiText("重试", "Retry") : uiText("开启记录", "Enable History")) { clipboard.resumeByUser() }
-            Button(uiText("系统设置", "System Settings"), action: ClipboardMonitor.openClipboardSettings)
+            if let label = clipboard.pauseLabel {
+                FoldIcon("pause.fill", size: 16)
+                Text(label)
+                Spacer(minLength: 0)
+                Button(uiText("恢复记录", "Resume Recording")) { clipboard.setPause(.none) }
+            } else {
+                FoldIcon("shield", size: 16)
+                Text(denied ? uiText("剪贴板访问被拒绝", "Clipboard access denied") : uiText("等待剪贴板授权", "Waiting for clipboard access"))
+                Spacer(minLength: 0)
+                Button(denied ? uiText("重试", "Retry") : uiText("开启记录", "Enable History")) { clipboard.resumeByUser() }
+                Button(uiText("系统设置", "System Settings"), action: ClipboardMonitor.openClipboardSettings)
+            }
         }
         .font(.system(size: 12)).foregroundStyle(theme.ink)
         .buttonStyle(.borderless)

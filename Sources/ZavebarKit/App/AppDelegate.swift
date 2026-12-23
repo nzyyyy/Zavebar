@@ -4,6 +4,8 @@ import AppKit
 public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDraggingDestination, NSMenuItemValidation {
     private var controller: AppController?
     private var restartingForPermissions = false
+    private var restoreRequest: (URL, Int)?
+    private var libraryLock: FileHandle?
     private var statusItem: NSStatusItem?
     private var statusDropPanel: StatusDropPanel?
     private var dismissStatusDrop: Task<Void, Never>?
@@ -21,18 +23,31 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             AppLanguage.current.preference = settings.interfaceLanguage
             let directory = try LibraryStore.applicationDirectory()
             let newLibrary = !FileManager.default.fileExists(atPath: directory.path)
-            let store = try LibraryStore(directory: directory, settings: settings)
+            let restore = LibraryRestore(root: directory)
+            try BackupArchive.makeFolder(directory)
+            let descriptor = open(directory.appendingPathComponent(".library-lock").path,
+                                  O_CREAT | O_RDWR | O_CLOEXEC | O_NONBLOCK | O_NOFOLLOW | O_EXLOCK, 0o600)
+            guard descriptor >= 0 else { throw BackupError.busy }
+            libraryLock = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+            let restoring = restore.isPending
+            let (store, rolledBack) = try restore.open(settings: settings)
+            let work = directory.appendingPathComponent(".backup-work")
+            if work.isLocalItem(.typeDirectory) { try? FileManager.default.removeItem(at: work) }
             let controller = AppController(store: store, settings: settings)
             self.controller = controller
+            controller.onRestore = { [weak self] stage, count in
+                self?.restoreRequest = (stage, count)
+                NSApp.terminate(nil)
+            }
             controller.onPermissionRestart = { [weak self] in self?.restartForPermissions() }
             let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-            item.button?.image = AppController.statusIcon
             item.button?.target = self
             item.button?.action = #selector(statusClicked)
             item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
-            item.button?.toolTip = uiText("打开快捷面板 · \(settings.hotKeyLabel)", "Open Quick Panel · \(settings.hotKeyLabel)")
             statusItem = item
             controller.statusItem = item
+            controller.clipboard.onPauseChange = { [weak controller] in controller?.refreshStatusIcon() }
+            controller.refreshStatusIcon()
             controller.onSelectionStart = { [weak self] in
                 self?.statusDragTracking?.cancel()
                 self?.hideStatusDropPanel()
@@ -57,7 +72,17 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             }
             if !otherInstance {
                 TemporaryContentStore.cleanAbandoned(in: FileManager.default.temporaryDirectory)
-                if let page = PermissionReturn.consume(settings.defaults) {
+                if rolledBack {
+                    let alert = NSAlert()
+                    alert.messageText = uiText("恢复未完成，已回到原内容库", "Restore interrupted. Your previous library is back.")
+                    alert.runModal()
+                }
+                if store.reviewingRetention {
+                    controller.windows.showSettings(page: .history)
+                    if restoring && !rolledBack {
+                        store.notify(uiText("已恢复内容库", "Library restored"), level: .success, surface: .settings)
+                    }
+                } else if let page = PermissionReturn.consume(settings.defaults) {
                     controller.windows.showSettings(page: page)
                 } else if newLibrary {
                     controller.windows.showSettings(page: .permissionSetup)
@@ -224,6 +249,14 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         add(uiText("打开内容库", "Open Library"), #selector(showManager), key: "0")
         add(uiText("新建桌面便签", "New Desktop Note"), #selector(newDesktopNote))
         menu.addItem(.separator())
+        if let label = controller?.clipboard.pauseLabel {
+            menu.addItem(.sectionHeader(title: label))
+            add(uiText("恢复记录", "Resume Recording"), #selector(resumeRecording))
+        } else {
+            add(uiText("暂停记录 15 分钟", "Pause Recording for 15 Minutes"), #selector(pauseBriefly))
+            add(uiText("暂停至手动恢复", "Pause Until Resumed"), #selector(pauseIndefinitely))
+        }
+        menu.addItem(.separator())
         addShortcut(.screenshot, to: menu)
         addShortcut(.pinClipboard, to: menu)
 
@@ -325,6 +358,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         return true
     }
 
+    @objc private func pauseBriefly() { controller?.clipboard.setPause(.until(.now.addingTimeInterval(900))) }
+    @objc private func pauseIndefinitely() { controller?.clipboard.setPause(.indefinite) }
+    @objc private func resumeRecording() { controller?.clipboard.setPause(.none) }
+
     @objc private func statusClicked() {
         if let event = NSApp.currentEvent, event.type == .rightMouseUp, let button = statusItem?.button,
            let pins = controller?.captureTools.pins, let menu = NSApp.mainMenu?.items.first?.submenu {
@@ -416,7 +453,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
 
     public func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
     public func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        defer { restartingForPermissions = false }
+        defer { restartingForPermissions = false; restoreRequest = nil }
         guard controller?.captureTools.confirmQuit() != false else { return .terminateCancel }
         guard NSApp.keyWindow?.makeFirstResponder(nil) != false else { return .terminateCancel }
         // All editors commit synchronously. A main-actor task can stall inside AppKit's termination loop.
@@ -424,7 +461,15 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             controller?.showManager()
             return .terminateCancel
         }
-        if restartingForPermissions {
+        if let (stage, count) = restoreRequest, let controller {
+            do {
+                try PermissionReturn.scheduleReopen()
+                try LibraryRestore(root: controller.store.directory).schedule(stage, count: count)
+            } catch {
+                (controller.windows.settingsHost as? NativeSettingsController)?.errorMessage = error.localizedDescription
+                return .terminateCancel
+            }
+        } else if restartingForPermissions {
             do { try PermissionReturn.scheduleReopen() }
             catch {
                 (controller?.windows.settingsHost as? NativeSettingsController)?.permissions.message =

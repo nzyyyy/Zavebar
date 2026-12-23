@@ -68,15 +68,21 @@ final class LibraryStore {
         self.writeImage = writeImage
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         try FileManager.default.createDirectory(at: directory.appendingPathComponent("Images"), withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        let configuration = ModelConfiguration(url: directory.appendingPathComponent("Library.store"), allowsSave: true, cloudKitDatabase: .none)
+        let configuration = Self.configuration(in: directory)
         container = try ModelContainer(for: LibraryRecord.self, configurations: inMemory
             ? ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none) : configuration)
         context = ModelContext(container)
         context.autosaveEnabled = false
         try reload()
+        reviewingRetention = directory.appendingPathComponent(".review-retention").isLocalItem(.typeRegular)
+        if reviewingRetention { return }
         cleanup()
         removeOrphanedImages()
         removeOrphanedNoteAttachments()
+    }
+
+    nonisolated static func configuration(in directory: URL) -> ModelConfiguration {
+        ModelConfiguration(url: directory.appendingPathComponent("Library.store"), allowsSave: true, cloudKitDatabase: .none)
     }
 
     static func applicationDirectory() throws -> URL {
@@ -692,7 +698,18 @@ final class LibraryStore {
         } catch { notify(uiText("便签图片清理未完成：\(error.localizedDescription)", "Note image cleanup incomplete: \(error.localizedDescription)"), level: .warning) }
     }
 
+    private(set) var reviewingRetention = false
+
+    func confirmRetention() throws {
+        guard reviewingRetention else { return }
+        try FileManager.default.removeItem(at: directory.appendingPathComponent(".review-retention"))
+        reviewingRetention = false
+        removeOrphanedImages()
+        removeOrphanedNoteAttachments()
+    }
+
     func cleanup(now: Date = .now) {
+        guard !reviewingRetention else { return }
         let ids = RetentionPolicy.removals(in: records, limits: settings.limits, now: now)
         if !ids.isEmpty { permanentlyDelete(records.filter { ids.contains($0.id) }) }
     }

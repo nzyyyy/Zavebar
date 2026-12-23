@@ -8,7 +8,8 @@ Zavebar stores its library on your Mac. It has no sign-in, cloud library sync or
 
 | Feature | Data and controls |
 | --- | --- |
-| Clipboard history | When macOS allows access, Zavebar monitors changes while running. Enabling or retrying access can also capture the current item. Saved items can include plain text, images and file references. Passwords and verification codes are not automatically excluded. Quit Zavebar before copying sensitive information if you want to prevent recording. |
+| Clipboard history | When macOS allows access, Zavebar monitors changes while running. Enabling or retrying access can also capture the current item. Saved items can include plain text, images and file references. Passwords and verification codes are not automatically excluded. Right-click the menu bar icon to pause recording. Resuming skips the current clipboard. Explicit actions such as clipboard translation can still read it. |
+| Backups | Settings → General exports local history, OCR, notes, attachments, desktop note layout and file references. External files, independent pins, recordings and credentials are excluded. A blank password produces an unencrypted ZIP. Restore keeps one local, unencrypted pre-restore copy. |
 | Files, notes and pins | File entries store paths and bookmarks. Deleting a reference leaves the original file in place. The library may also contain note attachments, pinned content, window positions and temporary copies used for previews and dragging. |
 | Image search | Automatic OCR is on by default for new images. Recognition runs locally. Text and match positions can remain searchable after disabling automatic recognition. To remove the index, use **Settings → Clipboard History → Manage Image Text Recognition → Clear Results…**. Original images are kept. |
 | Capture and audio | Screen recording permission enables screenshots, picture-in-picture and recording. A recording can include system sound or microphone audio when selected. **Window Only limits the captured video, not audio:** with System Audio on, audio from other windows of the same app may also be recorded. Turn System Audio off if you don’t need app audio. Microphone audio is controlled separately. Fixed regions can include other windows. Recordings may remain locally for recovery. Check the full recording with sound before sharing or exporting. |
@@ -34,7 +35,8 @@ For local translation, enable only Apple Translation in **Settings → Translati
 
 资料库保存在 `~/Library/Application Support/Zavebar/`，无需注册，没有资料库云同步或内置使用统计。应用没有独立密码锁。
 
-- 系统允许访问后，应用运行时会监测剪贴板变化。开启或重试授权时也可能保存当前内容。密码和验证码不会自动排除。若不希望记录，复制敏感信息前请先退出应用。
+- 系统允许访问后，应用运行时会监测剪贴板变化。开启或重试授权时也可能保存当前内容。密码和验证码不会自动排除。复制敏感信息前可右键菜单栏图标暂停记录，恢复时会跳过当前剪贴板。主动使用剪贴板翻译等操作仍会读取内容。
+- 「设置 → 通用」可备份历史记录、OCR、便签、附件、桌面便签布局和文件引用。外部文件、独立贴图、录屏和服务密钥不在备份内。留空密码会生成未加密的 ZIP。恢复时会在本机保留一份未加密的恢复前副本。
 - 文件记录保存路径和书签，删除引用不会删除原件。新增图片默认在本机自动识别文字，关闭自动识别会保留已有结果。请通过「管理图片文字识别」清除索引。
 - 普通历史默认保留 30 天，最多 1,000 条、1,000 MB，达到任一上限时可能提前清理。手动删除普通历史不可恢复。收藏、便签和手动添加的文件引用删除后通常可在 7 天内恢复。导出文件、独立贴图、系统剪贴板和备份需分别处理。
 - 截图、画中画和录屏需要屏幕录制权限。录屏可按选择包含系统声音和麦克风声音。**「仅此窗口」只限制画面，不限制声音**：开启系统声音时，同一应用其他窗口的声音也可能被录入，不需要应用声音时请关闭系统声音。麦克风另行控制。原片可能留在本机用于恢复，分享前请带声音回放检查。划词时若无法直接读取选区，应用可能临时执行复制并尝试恢复剪贴板，其他剪贴板工具可能看到该内容。

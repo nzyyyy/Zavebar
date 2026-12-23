@@ -21,6 +21,51 @@ struct ClipboardMonitorTests {
         #expect(tracker.shouldCapture(changeCount: 4) == false)
     }
 
+    @Test func pauseSkipsSecretsAcrossRestartExpiryPermissionAndSelection() throws {
+        let library = try TestLibrary(); defer { library.clean() }
+        let store = try library.store()
+        let board = NSPasteboard(name: .init("ZavebarTests-" + UUID().uuidString))
+        defer { board.releaseGlobally() }
+        func monitor() -> ClipboardMonitor {
+            ClipboardMonitor(store: store, pasteboard: board, accessPolicy: { .allowed })
+        }
+        let first = monitor()
+        first.setPause(.indefinite)
+        board.clearContents()
+        #expect(board.setString("secret", forType: .string))
+        first.resumeByUser()
+        let second = monitor()
+        #expect(second.pause == .indefinite)
+        second.suspendCapture()
+        second.resumeCapture()
+        second.poll()
+        second.setPause(.none)
+        second.resumeByUser()
+        second.poll()
+        #expect(store.records.isEmpty)
+        second.setPause(.until(now))
+        board.clearContents()
+        #expect(board.setString("code", forType: .string))
+        let third = monitor()
+        third.poll(now: now)
+        #expect(third.pause == .none)
+        third.poll()
+        monitor().resumeByUser()
+        #expect(store.records.isEmpty)
+        board.clearContents()
+        #expect(board.setString("public", forType: .string))
+        third.poll()
+        #expect(store.records.map(\.body) == ["public"])
+        third.setPause(.until(.now.addingTimeInterval(-60)))
+        board.clearContents()
+        #expect(board.setString("skip on launch", forType: .string))
+        let relaunched = monitor()
+        #expect(relaunched.pause == .none)
+        relaunched.poll()
+        relaunched.resumeByUser()
+        #expect(store.records.map(\.body) == ["public"])
+    }
+
     @Test func suspendedClipboardCaptureIgnoresTemporaryCopies() throws {
         let library = try TestLibrary(); defer { library.clean() }
         let store = try library.store()

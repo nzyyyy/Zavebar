@@ -108,6 +108,10 @@ final class PermissionCenter {
     }
 
     func requestClipboard() {
+        if let label = host?.controller.clipboard.pauseLabel {
+            message = label
+            return
+        }
         message = nil
         if clipboard == .missing {
             host?.controller.clipboard.resumeByUser()

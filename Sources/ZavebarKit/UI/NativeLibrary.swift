@@ -925,7 +925,7 @@ struct NativeLibraryView: View {
     }
 
     @ViewBuilder private var statusBar: some View {
-        if controller.clipboard.state != .running { ClipboardStatus(clipboard: controller.clipboard) }
+        if controller.clipboard.pause != .none || controller.clipboard.state != .running { ClipboardStatus(clipboard: controller.clipboard) }
         if let notice = controller.store.notice(for: .library), notice.level != .success {
             WorkspaceFeedback(controller: controller, notice: notice).padding(6)
         }

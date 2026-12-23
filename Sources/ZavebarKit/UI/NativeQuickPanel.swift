@@ -167,7 +167,7 @@ struct NativeQuickPanel: View {
         let detail = controller.quickDetail
         VStack(spacing: 0) {
             panelContent(detail: detail)
-            if controller.clipboard.state != .running {
+            if controller.clipboard.pause != .none || controller.clipboard.state != .running {
                 ClipboardStatus(clipboard: controller.clipboard)
             }
             if let notice = controller.store.notice(for: .quick), notice.level != .success {
@@ -244,7 +244,7 @@ struct NativeQuickPanel: View {
                     LazyVStack(spacing: style.metrics.gap) {
                         if model.rows.isEmpty {
                             if controller.quickQuery.isEmpty {
-                                style.message(controller.clipboard.state == .running
+                                style.message(controller.clipboard.pause != .none ? uiText("暂无记录", "No records yet") : controller.clipboard.state == .running
                                               ? uiText("暂无记录，复制一段文字试试", "No records yet. Copy some text to get started.")
                                               : uiText("允许访问剪贴板后，复制的内容会显示在这里", "Allow clipboard access to see copied items here"),
                                               symbol: "square.stack.3d.up").padding(.top, 28)

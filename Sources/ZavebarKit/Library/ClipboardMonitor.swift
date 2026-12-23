@@ -23,6 +23,43 @@ final class ClipboardMonitor {
         }
     }
 
+    enum Pause: Codable, Equatable {
+        case none, until(Date), indefinite
+    }
+    private struct SavedPause: Codable {
+        let value: Pause
+        let skippedCount: Int
+    }
+
+    private static let pauseKey = "RecordingPause"
+    private(set) var pause: Pause = .none
+    @ObservationIgnored var onPauseChange: (() -> Void)?
+    @ObservationIgnored private var skippedCount: Int?
+    var pauseLabel: String? {
+        switch pause {
+        case .none: return nil
+        case .indefinite: return uiText("已暂停记录", "Recording paused")
+        case .until(let date):
+            let time = date.formatted(date: .omitted, time: .shortened)
+            return uiText("已暂停 · \(time) 恢复", "Paused until \(time)")
+        }
+    }
+
+    func setPause(_ value: Pause) {
+        pause = value
+        skipCurrentItem()
+        updateAccessState()
+        onPauseChange?()
+    }
+
+    private func skipCurrentItem() {
+        let count = pasteboard.changeCount
+        tracker = ClipboardChangeTracker(initialCount: count)
+        skippedCount = count
+        let saved = SavedPause(value: pause, skippedCount: count)
+        store.settings.defaults.set(try? JSONEncoder().encode(saved), forKey: Self.pauseKey)
+    }
+
     enum State: Equatable { case running, needsConsent, denied }
     enum AccessPolicy { case allowed, ask, denied, undetermined }
     var currentPolicy: AccessPolicy { accessPolicy() }
@@ -46,6 +83,12 @@ final class ClipboardMonitor {
             case .default: pasteboard.name == .general ? .undetermined : .allowed
             @unknown default: .undetermined
             }
+        }
+        if let data = store.settings.defaults.data(forKey: Self.pauseKey) {
+            let saved = try? JSONDecoder().decode(SavedPause.self, from: data)
+            pause = saved?.value ?? .indefinite
+            skippedCount = saved?.skippedCount
+            if case .until(let date) = pause, date <= .now { setPause(.none) }
         }
     }
 
@@ -71,13 +114,18 @@ final class ClipboardMonitor {
 
     func resumeByUser() {
         updateAccessState()
-        guard state != .denied else { return }
+        guard pause == .none, captureSuspensions == 0, state != .denied, skippedCount != pasteboard.changeCount else { return }
         captureCurrent()
         updateAccessState()
         tracker = ClipboardChangeTracker(initialCount: pasteboard.changeCount)
     }
 
-    func poll() {
+    func poll(now: Date = .now) {
+        if case .until(let deadline) = pause, deadline <= now {
+            setPause(.none)
+            return
+        }
+        guard pause == .none else { return }
         updateAccessState()
         guard captureSuspensions == 0, state == .running,
               tracker.shouldCapture(changeCount: pasteboard.changeCount) else { return }
@@ -91,12 +139,15 @@ final class ClipboardMonitor {
     func resumeCapture() {
         captureSuspensions = max(0, captureSuspensions - 1)
         guard captureSuspensions == 0 else { return }
-        tracker = ClipboardChangeTracker(initialCount: pasteboard.changeCount)
+        // Selection translation can put the skipped item back under a new change count.
+        if skippedCount != nil { skipCurrentItem() }
+        else { tracker = ClipboardChangeTracker(initialCount: pasteboard.changeCount) }
     }
 
     private func captureCurrent() {
         do {
             guard let payload = try Self.read(from: pasteboard) else { return }
+            guard pause == .none, captureSuspensions == 0 else { return }
             try store.capture(payload)
         } catch { store.notify(error.localizedDescription) }
         updateAccessState()

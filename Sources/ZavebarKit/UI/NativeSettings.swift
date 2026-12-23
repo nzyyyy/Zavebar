@@ -52,6 +52,7 @@ final class NativeSettingsController: NSObject, SettingsWindowHost, NSWindowDele
     var editorDirty = false
     var annotationRows: [CaptureAnnotationSettings.Row] = []
     var errorMessage: String?
+    var backupActivity: String?
     var historyDaysDraft: String
     var historyCountDraft: String
     var historyMegabytesDraft: String
@@ -369,7 +370,7 @@ final class NativeSettingsController: NSObject, SettingsWindowHost, NSWindowDele
 
     var historyChanged: Bool {
         let settings = controller.settings
-        return historyDaysDraft != String(settings.historyDays)
+        return controller.store.reviewingRetention || historyDaysDraft != String(settings.historyDays)
             || historyCountDraft != String(settings.historyCount)
             || historyMegabytesDraft != String(settings.historyMegabytes)
     }

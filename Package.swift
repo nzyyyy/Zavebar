@@ -8,7 +8,8 @@ let package = Package(
     targets: [
         .target(name: "CWebP", exclude: ["AUTHORS", "COPYING", "PATENTS", "src/demux"],
                 cSettings: [.headerSearchPath(".")]),
-        .target(name: "ZavebarKit", dependencies: ["CWebP"], resources: [.process("Resources")]),
+        .target(name: "CArchive", linkerSettings: [.linkedLibrary("archive")]),
+        .target(name: "ZavebarKit", dependencies: ["CWebP", "CArchive"], resources: [.process("Resources")]),
         .executableTarget(name: "Zavebar", dependencies: ["ZavebarKit"]),
         .testTarget(name: "ZavebarKitTests", dependencies: ["ZavebarKit"])
     ]

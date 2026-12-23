@@ -125,6 +125,7 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
     @ObservationIgnored private var activationObserver: NSObjectProtocol?
     @ObservationIgnored var statusItem: NSStatusItem?
     @ObservationIgnored var onLanguageChange: (() -> Void)?
+    @ObservationIgnored var onRestore: ((URL, Int) -> Void)?
     @ObservationIgnored var onPermissionRestart: (() -> Void)?
     @ObservationIgnored var onDockChange: (() -> Void)?
     @ObservationIgnored var onSelectionStart: (() -> Void)?
@@ -361,7 +362,7 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
         settings.interfaceLanguage = language
         AppLanguage.current.preference = language
         windows.settingsHost?.window.title = uiText("设置", "Settings")
-        statusItem?.button?.toolTip = uiText("打开快捷面板 · ", "Open Quick Panel · ") + settings.hotKeyLabel
+        refreshStatusIcon()
         translation.refreshLanguage()
         for tab in desktopNotes.tabs.values {
             tab.setStack(index: 0, count: 1, title: uiText("展开桌面便签", "Expand Desktop Note"))
@@ -510,7 +511,34 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
         }
     }
 
+    private static let pausedIcon: NSImage = {
+        let base = statusIcon
+        let image = NSImage(size: NSSize(width: 18, height: 16), flipped: false) { _ in
+            base?.draw(in: NSRect(x: 0, y: 1, width: 15, height: 15))
+            NSGraphicsContext.saveGraphicsState()
+            defer { NSGraphicsContext.restoreGraphicsState() }
+            NSBezierPath(roundedRect: NSRect(x: 9, y: -1, width: 10, height: 11), xRadius: 2, yRadius: 2).addClip()
+            NSRect(x: 9, y: 0, width: 9, height: 10).fill(using: .clear)
+            NSColor.black.setFill()
+            for x in [CGFloat(11), 15] {
+                NSBezierPath(roundedRect: NSRect(x: x, y: 0, width: 2, height: 8), xRadius: 0.6, yRadius: 0.6).fill()
+            }
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }()
+
+    func refreshStatusIcon() {
+        guard let button = statusItem?.button else { return }
+        let label = clipboard.pauseLabel
+        button.image = label == nil ? Self.statusIcon : Self.pausedIcon
+        button.toolTip = label ?? (uiText("打开快捷面板 · ", "Open Quick Panel · ") + settings.hotKeyLabel)
+        button.setAccessibilityLabel(label.map { "Zavebar · " + $0 } ?? "Zavebar")
+    }
+
     func flashCopyConfirmation() {
+        guard clipboard.pause == .none else { return }
         copyFeedbackTask?.cancel()
         guard let button = statusItem?.button else { return }
         button.image = FoldIcon.image("checkmark", size: 16)
@@ -518,7 +546,7 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
             do { try await Task.sleep(for: .milliseconds(900)) }
             catch { return }
             guard let self, !Task.isCancelled else { return }
-            statusItem?.button?.image = Self.statusIcon
+            refreshStatusIcon()
         }
     }
 
@@ -694,7 +722,7 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
             try hotKey.register(action, shortcut: combination)
             if action == .peekPins { captureTools.endPinPeek() }
             settings.setShortcut(combination, for: action)
-            if action == .quickPanel { statusItem?.button?.toolTip = uiText("打开快捷面板 · ", "Open Quick Panel · ") + combination.label }
+            if action == .quickPanel { refreshStatusIcon() }
             NSApp?.mainMenu?.items.first?.submenu?.update()
             return true
         } catch { return false }

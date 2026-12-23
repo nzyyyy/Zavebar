@@ -66,6 +66,7 @@ extension AppController {
         settings.historyDays = days
         settings.historyCount = count
         settings.historyMegabytes = megabytes
+        try store.confirmRetention()
         return true
     }
 
