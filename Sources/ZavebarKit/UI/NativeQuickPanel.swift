@@ -234,8 +234,8 @@ struct NativeQuickPanel: View {
     private var list: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
-                style.search(controller.quickFilter.searchPrompt, query: Binding(get: { controller.quickQuery }, set: model.search), host: model)
-                style.categories(LibraryFilter.quickFilters, selection: Binding(get: { controller.quickFilter }, set: model.setFilter))
+                style.search(controller.quickFilter.searchPrompt, query: Binding(get: { controller.quickQuery }, set: { model.search($0) }), host: model)
+                style.categories(LibraryFilter.quickFilters, selection: Binding(get: { controller.quickFilter }, set: { model.setFilter($0) }))
             }
             .padding(.horizontal, PanelScrollStyling.columnInset).padding(.top, 11)
             .frame(height: style.metrics.top - 52 - 2 * style.edge, alignment: .top)
