@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/nzyyyy/Zavebar/releases/tag/v0.1.1)
+
+- Press Enter in the translation input to translate or Shift+Enter to start a new line. Click × to clear the input.
+- Removed the redundant dictionary button. Youdao still looks up words automatically.
+- Drag the screenshot toolbar from any empty area.
+- Fixed Swift 6.3 build issues in the quick panel and library restore code.
+
 ## [0.1.0](https://github.com/nzyyyy/Zavebar/releases/tag/v0.1.0)
 
 First public release. The Apple silicon DMG contains an ad hoc signed app without Apple notarization. See the [installation instructions](README.md#install).
