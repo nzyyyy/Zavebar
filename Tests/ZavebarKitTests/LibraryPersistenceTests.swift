@@ -174,7 +174,9 @@ struct LibraryPersistenceTests {
         let copied = newer.lastCopiedAt
         try FileManager.default.removeItem(at: #require(store.imageURL(for: copy)))
         #expect(store.restore(ids))
-        #expect(Set(store.records.map(\.id)) == [active.id, copy.id, newer.id])
+        let restoredIDs = Set(store.records.map(\.id))
+        let expectedIDs = Set([active.id, copy.id, newer.id])
+        #expect(restoredIDs == expectedIDs)
         #expect(store.records.allSatisfy { $0.isFavorite && $0.deletedAt == nil })
         #expect(newer.lastCopiedAt == copied)
         #expect(try store.imageData(for: copy) == png)

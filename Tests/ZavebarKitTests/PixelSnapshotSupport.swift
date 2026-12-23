@@ -48,8 +48,8 @@ struct PixelImage {
     /// 负对照：把整张图向右移动 1 个设备像素，用于确认比较器能发现 1 像素回归。
     func shiftedByOnePixel() -> PixelImage {
         var bytes = Data(count: bytesPerRow * height)
-        bytes.withUnsafeMutableBytes { output in
-            data.withUnsafeBytes { source in
+        bytes.withUnsafeMutableBytes { (output: UnsafeMutableRawBufferPointer) in
+            data.withUnsafeBytes { (source: UnsafeRawBufferPointer) in
                 for y in 0..<height {
                     let row = y * bytesPerRow
                     for x in 0..<width {
@@ -117,8 +117,8 @@ struct PixelComparison {
         var count = 0
         var first: (x: Int, y: Int)?
         var minX = Int.max, minY = Int.max, maxX = -1, maxY = -1
-        reference.data.withUnsafeBytes { referenceBytes in
-            candidate.data.withUnsafeBytes { candidateBytes in
+        reference.data.withUnsafeBytes { (referenceBytes: UnsafeRawBufferPointer) in
+            candidate.data.withUnsafeBytes { (candidateBytes: UnsafeRawBufferPointer) in
                 for y in 0..<reference.height {
                     let row = y * reference.bytesPerRow
                     for x in 0..<reference.width {
@@ -153,9 +153,9 @@ struct PixelComparison {
             return reference
         }
         var bytes = Data(count: reference.bytesPerRow * reference.height)
-        bytes.withUnsafeMutableBytes { output in
-            reference.data.withUnsafeBytes { referenceBytes in
-                candidate.data.withUnsafeBytes { candidateBytes in
+        bytes.withUnsafeMutableBytes { (output: UnsafeMutableRawBufferPointer) in
+            reference.data.withUnsafeBytes { (referenceBytes: UnsafeRawBufferPointer) in
+                candidate.data.withUnsafeBytes { (candidateBytes: UnsafeRawBufferPointer) in
                     for y in 0..<reference.height {
                         let row = y * reference.bytesPerRow
                         for x in 0..<reference.width {
