@@ -183,11 +183,6 @@ final class TranslationController: NSObject, NSWindowDelegate {
         if model.copyErrors[engine] != nil { collapsedRuns[engine] = nil }
     }
 
-    func lookUp(_ word: String, engine: TranslationEngineID) {
-        model.text = word
-        translate(engine)
-    }
-
     func pronounce(_ word: String, language: String) {
         guard let voice = AVSpeechSynthesisVoice(language: language) else { return }
         let synthesizer = speech ?? AVSpeechSynthesizer()

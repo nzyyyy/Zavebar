@@ -32,7 +32,7 @@ Copied something else and lost a link? Press **⌃⌥Space**, search for part of
 | [Watch a live window](docs/guide.md#窗口画中画) | Right-click the menu bar icon and choose **Window Picture in Picture…** to follow a window in picture-in-picture. Freeze a frame to keep it. |
 | [Annotate a screenshot](docs/guide.md#截图与标注) | Select a window, control or region, then add arrows, numbers, text or blur. Copy, save or pin the result. |
 | [Record a walkthrough](docs/guide.md#录屏与导出) | Press **G** after selecting a window or region to record it. Trim and export MP4, GIF or WebP. |
-| [Compare translations](docs/guide.md#翻译) | Review the input, choose an engine and compare results in one panel. Apple Translation runs on device. Online engines send text to their providers. |
+| [Compare translations](docs/guide.md#翻译) | Press Enter to translate or Shift+Enter for a new line. Use the × in the input box to clear it. Apple Translation runs on device. Online engines send text to their providers. |
 
 ## Install
 

@@ -82,6 +82,11 @@ final class NativeTranslationPanelController: NSObject {
         }
     }
 
+    func clearSource() {
+        guard let editor, !editor.hasMarkedText(), panel.makeFirstResponder(editor) else { return }
+        editor.insertText("", replacementRange: NSRange(location: 0, length: editor.string.utf16.count))
+    }
+
     func setComposing(_ composing: Bool) {
         if isComposing != composing { isComposing = composing }
     }
@@ -406,6 +411,16 @@ struct NativeTranslationPanel: View {
             onFocusChange: { host.setEditorFocused($0) }
         )
         .frame(maxWidth: .infinity)
+        .padding(.trailing, 32)
+        .overlay(alignment: .topTrailing) {
+            if !model.text.isEmpty && !host.isComposing {
+                style.tool("xmark.circle.fill", label: uiText("清空原文", "Clear input")) {
+                    host.clearSource()
+                }
+                .foregroundStyle(style.muted)
+                .padding(3)
+            }
+        }
         .background(fieldFill, in: fieldShape)
         .overlay {
             fieldShape.strokeBorder(fieldBorder, lineWidth: 1)
@@ -470,7 +485,7 @@ struct NativeTranslationPanel: View {
                     Text(uiText("翻译", "Translate")).frame(minWidth: 56, minHeight: 32).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(entries.first.map { uiText("使用 \($0.title) 翻译 · ⌘↩", "Translate with \($0.title) · ⌘↩") } ?? uiText("请先启用并配置翻译引擎", "Enable and configure a translation engine first"))
+                .help(entries.first.map { uiText("使用 \($0.title) 翻译 · ↩", "Translate with \($0.title) · ↩") } ?? uiText("请先启用并配置翻译引擎", "Enable and configure a translation engine first"))
                 Rectangle().fill(theme.onBrand.opacity(0.35)).frame(width: 1, height: 16)
                 Menu {
                     ForEach(entries) { entry in
@@ -704,13 +719,6 @@ private struct NativeTranslationEngineRow: View {
                 .help(pronunciation.phonetic)
                 .accessibilityLabel(uiText("朗读 \(dictionary.word) \(pronunciation.label)", "Read \(dictionary.word) \(pronunciation.label) aloud"))
             }
-            if !stacked { Spacer(minLength: 0) }
-            Button {
-                translation.lookUp(dictionary.word, engine: entry.id)
-            } label: {
-                Text(uiText("查词", "Dictionary"))
-            }
-            .buttonStyle(TranslationControlButtonStyle())
         }
     }
 

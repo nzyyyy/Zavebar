@@ -282,7 +282,10 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
             }
             if translation.isComposing, [36, 76, 53].contains(event.keyCode) { return event }
             if event.keyCode == 53, modifiers.isEmpty { translation.dismiss(); return nil }
-            if [36, 76].contains(event.keyCode), modifiers == .command { translation.submit(); return nil }
+            if [36, 76].contains(event.keyCode), modifiers.isEmpty, responder is NativeTranslationTextView {
+                if !event.isARepeat { translation.submit() }
+                return nil
+            }
             return event
         }
         if event.modifierFlags.intersection([.command, .control, .option, .shift]) == .command,

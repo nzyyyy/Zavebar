@@ -291,9 +291,9 @@ struct NativeTranslationTests {
         #expect(model.output(for: deepL) == TranslationOutput(text: "新译文"))
         #expect(model.runs.map(\.id) == [deepL, youdao])
 
-        // Dictionary output, copy without clipboard history and lookup all flow through the native panel.
-        translation.lookUp("apple", engine: youdao)
-        #expect(model.text == "apple")
+        // Translating a word returns dictionary output automatically.
+        model.text = "apple"
+        translation.translate(youdao)
         try await waitUntil { model.output(for: youdao)?.dictionary != nil }
         let dictionary = try #require(model.output(for: youdao)?.dictionary)
         #expect(dictionary.word == "apple")
@@ -400,7 +400,7 @@ struct NativeTranslationTests {
         #expect(translation.model.text.isEmpty)
         for code: UInt16 in [36, 53] {
             let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero,
-                modifierFlags: code == 36 ? .command : [], timestamp: 0,
+                modifierFlags: [], timestamp: 0,
                 windowNumber: panel.windowNumber, context: nil, characters: code == 36 ? "\r" : "\u{1b}",
                 charactersIgnoringModifiers: code == 36 ? "\r" : "\u{1b}", isARepeat: false, keyCode: code))
             #expect(env.controller.handleKey(event) === event)
@@ -412,6 +412,21 @@ struct NativeTranslationTests {
         #expect(!editor.hasMarkedText())
         #expect(!translation.isComposing)
         #expect(editor.string == "你")
+        let newline = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero,
+            modifierFlags: .shift, timestamp: 0, windowNumber: panel.windowNumber, context: nil,
+            characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))
+        #expect(env.controller.handleKey(newline) === newline)
+        editor.keyDown(with: newline)
+        #expect(translation.model.text == "你\n")
+        host.clearSource()
+        #expect(editor.string.isEmpty && translation.model.text.isEmpty)
+        #expect(panel.firstResponder === editor)
+        #expect(translation.model.runs.isEmpty)
+        let enter = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero,
+            modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber, context: nil,
+            characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))
+        #expect(env.controller.handleKey(enter) == nil)
+        editor.insertText("你", replacementRange: NSRange(location: 0, length: 0))
         editor.setMarkedText("hao", selectedRange: NSRange(location: 3, length: 0),
                              replacementRange: NSRange(location: 1, length: 0))
         translation.dismiss(returnFocus: false)
