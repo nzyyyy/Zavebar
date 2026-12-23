@@ -170,9 +170,15 @@ struct NativeSettingsView: View {
         PanelScrollView(margin: 21) {
             VStack(alignment: .leading, spacing: 0) {
                 if model.page.parent == nil {
-                    Text(model.title(for: model.page))
-                        .font(pageTitleFont)
-                        .padding(.bottom, 10)
+                    HStack {
+                        Text(model.title(for: model.page)).font(pageTitleFont)
+                        if model.page == .permissions {
+                            Spacer()
+                            Button("打开权限引导") { model.navigate(.permissionSetup) }
+                                .buttonStyle(SettingsButtonStyle())
+                        }
+                    }
+                    .padding(.bottom, 10)
                 }
                 pageError
                 pageContent
