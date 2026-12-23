@@ -292,7 +292,7 @@ struct TranslationEngineDetail: View {
                         .labelsHidden().textFieldStyle(.roundedBorder)
                 }
             } else {
-                Text(uiText("免密钥模式使用 DeepL 匿名接口，无需 API Key。", "Keyless mode uses DeepL’s anonymous service without an API key."))
+                Text(uiText("免密钥模式无需填写 API Key，仍会通过网络将原文发送给 DeepL。", "No API key required. Text is still sent to DeepL over the internet."))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -321,7 +321,7 @@ struct TranslationEngineDetail: View {
                 Text(uiText("需要单独开通词典 API。配置后，单词和短语会优先查词。", "Requires separate Dictionary API access. Once configured, words and phrases use dictionary lookup first."))
                     .font(.caption).foregroundStyle(.secondary)
             } else {
-                Text(uiText("免密钥模式使用有道匿名接口，自动查词或翻译。", "Keyless mode uses Youdao’s anonymous service for lookup or translation."))
+                Text(uiText("免密钥模式无需填写 API Key，仍会通过网络将原文发送给有道，自动查词或翻译。", "No API key required. Text is still sent to Youdao over the internet for lookup or translation."))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }

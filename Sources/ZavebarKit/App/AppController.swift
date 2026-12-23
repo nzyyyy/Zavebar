@@ -18,12 +18,12 @@ struct DeleteRequest: Identifiable {
     var unfavoriteIDs: Set<UUID>?
 
     var title: String {
-        if unfavoriteIDs != nil { return uiText("取消收藏并永久清理？", "Remove from favorites and permanently delete?") }
+        if unfavoriteIDs != nil { return uiText("取消收藏并永久删除？", "Remove from favorites and permanently delete?") }
         if permanentCount == 0 { return uiText("将 \(ids.count) 条记录移到最近删除？", "Move \(englishCount(ids.count, "record")) to Recently Deleted?") }
         return protectedCount == 0 ? uiText("永久删除 \(ids.count) 条记录？", "Permanently delete \(englishCount(ids.count, "record"))?") : uiText("删除所选的 \(ids.count) 条记录？", "Delete the \(englishCount(ids.count, "selected record"))?")
     }
     var confirmTitle: String {
-        if unfavoriteIDs != nil { return uiText("取消收藏并清理", "Unfavorite and Delete") }
+        if unfavoriteIDs != nil { return uiText("取消收藏并永久删除", "Unfavorite and Delete Permanently") }
         if permanentCount == 0 { return uiText("移到最近删除", "Move to Recently Deleted") }
         return protectedCount == 0 ? uiText("永久删除", "Delete Permanently") : uiText("删除 \(ids.count) 条记录", "Delete \(englishCount(ids.count, "Record"))")
     }

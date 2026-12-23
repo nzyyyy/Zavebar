@@ -374,10 +374,11 @@ struct NativeTranslationPanel: View {
                 translation.onManageEngines?(nil)
             }
             style.tool(translation.isPinned ? "pin.fill" : "pin",
-                       label: translation.isPinned ? uiText("取消置顶", "Stop Keeping on Top") : uiText("置于前台", "Bring to Front"),
+                       label: translation.isPinned ? uiText("取消置顶", "Unpin") : uiText("置顶", "Pin"),
                        selected: translation.isPinned) {
                 translation.isPinned.toggle()
             }
+            .help(uiText("切换到其他窗口时保持打开", "Keep open when you switch windows"))
             style.tool("xmark", label: uiText("关闭", "Close")) {
                 translation.dismiss()
             }
@@ -477,7 +478,7 @@ struct NativeTranslationPanel: View {
                             .disabled(model.isRunning(entry.id))
                     }
                     Divider()
-                    Button(uiText("更新已有译文", "Update translations")) { translation.updateOutdated() }
+                    Button(uiText("更新过期译文", "Refresh Outdated Translations")) { translation.updateOutdated() }
                         .disabled(translation.outdatedEntries.isEmpty)
                 } label: {
                     Color.clear.frame(width: 30, height: 32).contentShape(Rectangle())
@@ -553,7 +554,7 @@ private struct NativeTranslationEngineRow: View {
     private var toggleLabel: String {
         guard available else { return uiText("去配置", "Configure") }
         guard let run else { return model.canTranslate ? uiText("翻译", "Translate") : uiText("输入原文", "Enter text") }
-        if translation.shouldRefreshOnExpansion(run) { return uiText("更新并展开", "Update and Expand") }
+        if translation.shouldRefreshOnExpansion(run) { return uiText("重新翻译并展开", "Retranslate and Expand") }
         return expanded ? uiText("收起", "Collapse") : uiText("展开", "Expand")
     }
 

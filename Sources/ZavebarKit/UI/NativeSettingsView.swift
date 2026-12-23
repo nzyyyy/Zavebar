@@ -264,8 +264,8 @@ struct NativeSettingsView: View {
 
     private var generalContent: some View {
         settingGroup {
-            formRow(uiText("登录时启动", "Launch at login"), last: false) {
-                toggleControl(title: uiText("登录时启动", "Launch at login"), value: controller.loginItems.enabled) { model.setLogin($0) }
+            formRow(uiText("登录时启动", "Launch at Login"), last: false) {
+                toggleControl(title: uiText("登录时启动", "Launch at Login"), value: controller.loginItems.enabled) { model.setLogin($0) }
             }
             if controller.loginItems.needsApproval {
                 formRow(uiText("系统授权", "System permission"), last: false) {
@@ -274,7 +274,7 @@ struct NativeSettingsView: View {
                 }
             }
             if let error = controller.loginItems.error {
-                formRow(uiText("登录启动", "Launch at Login"), last: false) {
+                formRow(uiText("登录时启动", "Launch at Login"), last: false) {
                     Text(error)
                         .font(.system(size: 11))
                         .foregroundStyle(dangerColor)
@@ -343,7 +343,7 @@ struct NativeSettingsView: View {
             formRow(uiText("自动识别图片文字", "Recognize image text automatically"), hint: uiText("仅在本机处理新图片。关闭后保留已有结果。", "New images are processed locally. Turning this off keeps existing results."), last: false) {
                 toggleControl(title: uiText("自动识别图片文字", "Recognize image text automatically"), value: controller.settings.automaticImageOCR) { model.setAutomaticImageOCR($0) }
             }
-            destinationRow(uiText("管理图片文字识别", "Manage Image Text"), hint: controller.store.imageOCR.progressLabel ?? uiText("已识别 \(stats.ready) 张图片", "Images processed: \(stats.ready)"), last: true) {
+            destinationRow(uiText("管理图片文字识别", "Manage Image Text Recognition"), hint: controller.store.imageOCR.progressLabel ?? uiText("已识别 \(stats.ready) 张图片", "Images processed: \(stats.ready)"), last: true) {
                 model.navigate(.imageOCR)
             }
         }
@@ -408,7 +408,7 @@ struct NativeSettingsView: View {
                 }
             }
             formRow(uiText("开始截图", "Take Screenshot"), last: false) { shortcutControl(.screenshot) }
-            formRow(uiText("剪贴板贴图", "Pin Clipboard"), last: false) { shortcutControl(.pinClipboard) }
+            formRow(uiText("将剪贴板内容贴到桌面", "Pin Clipboard to Desktop"), last: false) { shortcutControl(.pinClipboard) }
             formRow(uiText("恢复最近贴图", "Restore Last Pin"), last: false) { shortcutControl(.restorePin) }
             formRow(uiText("按住显示全部贴图", "Hold to Show All Pins"), last: false) { shortcutControl(.peekPins) }
             destinationRow(uiText("截图标注设置", "Screenshot Markup"), hint: nil, last: false) {
@@ -438,7 +438,7 @@ struct NativeSettingsView: View {
 
     private var translationSummary: String {
         let enabled = controller.settings.enabledTranslationEntries
-        return enabled.isEmpty ? uiText("未启用", "Disabled") : enabled.map(\.shortTitle).joined(separator: "、")
+        return enabled.isEmpty ? uiText("未启用", "Disabled") : enabled.map(\.shortTitle).joined(separator: uiText("、", ", "))
     }
 
     private var appearanceContent: some View {
@@ -595,7 +595,7 @@ struct NativeSettingsView: View {
     private var enginesContent: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
-                Text(uiText("优先使用排序靠前的可用引擎", "Available engines are used in order of priority")).font(.system(size: 12)).foregroundStyle(style.muted)
+                Text(uiText("默认使用排序最高的可用引擎", "Uses the highest-priority available engine by default")).font(.system(size: 12)).foregroundStyle(style.muted)
                 Spacer(minLength: 0)
                 Button { model.beginAddModel() } label: { Label { Text(uiText("添加模型", "Add Model")) } icon: { FoldIcon("plus") } }
                     .buttonStyle(SettingsButtonStyle(prominent: true))
@@ -627,7 +627,7 @@ struct NativeSettingsView: View {
             let hasCredentialRows = entry.engine == .youdao || entry.engine == .deepL
             VStack(alignment: .leading, spacing: 0) {
                 settingGroup {
-                    formRow(uiText("在浮窗中显示", "Show in floating panel"), last: !hasModelRows && !hasCredentialRows) {
+                    formRow(uiText("启用此引擎", "Enable This Engine"), last: !hasModelRows && !hasCredentialRows) {
                         toggleControl(title: uiText("启用 \(entry.title)", "Enable \(entry.title)"), value: entry.enabled) { enabled in
                             try? model.setEngineEnabled(entry.id, enabled: enabled)
                         }

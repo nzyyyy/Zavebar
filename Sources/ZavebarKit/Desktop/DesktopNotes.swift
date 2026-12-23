@@ -357,7 +357,7 @@ private struct DesktopNoteView: View {
                     .help(uiText("便签颜色", "Note Color")).accessibilityLabel(uiText("便签颜色", "Note Color"))
                     Button { panel.togglePin() } label: {
                         FoldIcon(pinned ? "pin.fill" : "pin")
-                    }.help(pinned ? uiText("取消置顶", "Stop Keeping on Top") : uiText("置顶", "Keep on Top")).accessibilityLabel(pinned ? uiText("取消置顶", "Stop Keeping on Top") : uiText("置顶", "Keep on Top"))
+                    }.help(pinned ? uiText("取消置顶", "Unpin") : uiText("置顶", "Pin")).accessibilityLabel(pinned ? uiText("取消置顶", "Unpin") : uiText("置顶", "Pin"))
                     Button { panel.toggleCollapse() } label: {
                         FoldIcon(collapsed ? "chevron.down" : "chevron.up")
                     }.help(collapsed ? uiText("展开", "Expand") : uiText("折叠", "Collapse")).accessibilityLabel(collapsed ? uiText("展开", "Expand") : uiText("折叠", "Collapse"))

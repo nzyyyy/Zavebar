@@ -482,7 +482,7 @@ final class LibraryStore {
         }
         if !failures.isEmpty {
             let prefix = savedCount > 0 ? uiText("已添加 \(savedCount) 个文件，但有部分失败：", "Some files failed. Added: \(savedCount). ") : uiText("文件未添加：", "File not added: ")
-            notify(prefix + failures.joined(separator: "；"), level: .warning, surface: surface)
+            notify(prefix + failures.joined(separator: uiText("；", "; ")), level: .warning, surface: surface)
         } else if savedCount > 0 {
             notify(savedCount == 1 ? uiText("已添加文件", "File added") : uiText("已添加 \(savedCount) 个文件", "Added \(savedCount) files"), level: .success, surface: surface)
         }
@@ -505,7 +505,7 @@ final class LibraryStore {
         guard !targets.isEmpty else { return }
         let removals = value ? [] : unfavoriteRemovals(ids)
         guard removals == confirmedRemovals, removals.isEmpty || targets.count == ids.count else {
-            notify(uiText("清理范围已变化，请重新取消收藏。", "Cleanup scope changed. Remove from favorites again."), level: .warning)
+            notify(uiText("删除范围已变化，请重新取消收藏。", "Deletion scope changed. Remove from favorites again."), level: .warning)
             return
         }
         let victims = records.filter { removals.contains($0.id) }

@@ -222,7 +222,7 @@ final class CaptureRecording {
         var hint: String? {
             switch self {
             case .visible: nil
-            case .hiddenWhileRecording: uiText("窗口不可见，恢复后将继续录制", "Recording will resume when the window is visible")
+            case .hiddenWhileRecording: uiText("窗口不可见，录制已暂停。恢复窗口后自动继续。", "Recording paused. It will resume when the window is visible.")
             case .hiddenWhilePaused: uiText("请先恢复窗口", "Restore the window first")
             }
         }
@@ -776,6 +776,8 @@ final class NativeRecordingBar: NSView {
         mode.setAccessibilityLabel(uiText("录制范围", "Recording area"))
         clockLabel.setAccessibilityLabel(uiText("录制时长", "Duration"))
         for (toggle, title) in zip(toggles, toggleTitles) { toggle.setAccessibilityLabel(title) }
+        systemAudioToggle.toolTip = uiText("仅限制画面范围，可能录入同一应用其他窗口的声音", "Limits video only. Audio from other windows of the same app may be recorded.")
+        startButton.toolTip = uiText("开始录屏", "Start Recording")
         applyTheme()
     }
 

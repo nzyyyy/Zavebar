@@ -224,7 +224,7 @@ struct NativeQuickPanel: View {
             if detail {
                 style.tool("chevron.left", label: uiText("返回列表", "Back to List"), action: controller.closeQuickDetail)
             }
-            style.tool(controller.isPinned ? "pin.fill" : "pin", label: controller.isPinned ? uiText("取消置顶", "Stop Keeping on Top") : uiText("置顶", "Keep on Top"), selected: controller.isPinned) { controller.isPinned.toggle() }
+            style.tool(controller.isPinned ? "pin.fill" : "pin", label: controller.isPinned ? uiText("取消置顶", "Unpin") : uiText("置顶", "Pin"), selected: controller.isPinned) { controller.isPinned.toggle() }
             style.tool("rectangle.split.3x1", label: uiText("打开内容库", "Open Library"), action: controller.showManager)
         }
         .foregroundStyle(style.ink)
@@ -244,7 +244,10 @@ struct NativeQuickPanel: View {
                     LazyVStack(spacing: style.metrics.gap) {
                         if model.rows.isEmpty {
                             if controller.quickQuery.isEmpty {
-                                style.message(uiText("暂无记录", "No records"), symbol: "square.stack.3d.up").padding(.top, 28)
+                                style.message(controller.clipboard.state == .running
+                                              ? uiText("暂无记录，复制一段文字试试", "No records yet. Copy some text to get started.")
+                                              : uiText("允许访问剪贴板后，复制的内容会显示在这里", "Allow clipboard access to see copied items here"),
+                                              symbol: "square.stack.3d.up").padding(.top, 28)
                             } else {
                                 style.emptySearch(scoped: controller.quickFilter != .all, searchAll: {
                                     model.setFilter(.all)

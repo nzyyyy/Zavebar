@@ -614,11 +614,11 @@ struct NativeLibraryView: View {
         .frame(height: controller.settings.sidebarVisible ? 61 : 52)
         .padding(.top, controller.settings.sidebarVisible ? 0 : 35)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: model.multiIDs.isEmpty)
-        .alert(uiText("彻底删除 \(model.pendingPurge?.count ?? 0) 条记录？", "Permanently delete \(englishCount(model.pendingPurge?.count ?? 0, "record"))?"), isPresented: Binding(
+        .alert(uiText("永久删除 \(model.pendingPurge?.count ?? 0) 条记录？", "Permanently delete \(englishCount(model.pendingPurge?.count ?? 0, "record"))?"), isPresented: Binding(
             get: { model.pendingPurge != nil },
             set: { if !$0 { model.pendingPurge = nil } }
         )) {
-            Button(uiText("彻底删除", "Delete Permanently"), role: .destructive) { model.confirmPurge() }
+            Button(uiText("永久删除", "Delete Permanently"), role: .destructive) { model.confirmPurge() }
             Button(uiText("取消", "Cancel"), role: .cancel) {}
         } message: {
             Text(purgeMessage)

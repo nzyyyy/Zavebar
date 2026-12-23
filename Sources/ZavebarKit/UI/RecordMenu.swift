@@ -22,7 +22,7 @@ struct LibraryBatch: Equatable {
     }
 
     var deleteTitle: String {
-        if trash { return uiText("彻底删除 \(ids.count) 项…", "Delete Permanently (\(ids.count))…") }
+        if trash { return uiText("永久删除 \(ids.count) 项…", "Delete Permanently (\(ids.count))…") }
         if permanent.isEmpty { return uiText("移到最近删除（\(ids.count) 项）…", "Move to Recently Deleted (\(ids.count))…") }
         if permanent == ids { return uiText("永久删除 \(ids.count) 项…", "Delete Permanently (\(ids.count))…") }
         return uiText("删除 \(ids.count) 项…", "Delete (\(ids.count))…")
@@ -72,7 +72,7 @@ final class RecordMenu: NSObject {
         guard let record = single else { return menu }
         if record.deletedAt != nil {
             add(uiText("恢复", "Restore"), .restore)
-            add(uiText("彻底删除…", "Delete Permanently…"), .delete)
+            add(uiText("永久删除…", "Delete Permanently…"), .delete)
             return menu
         }
         if record.kind != .note {
@@ -97,7 +97,7 @@ final class RecordMenu: NSObject {
         }
         menu.addItem(.separator())
         add(record.isFavorite ? uiText("取消收藏", "Unfavorite") : uiText("收藏", "Favorite"), .star)
-        add(record.isProtected ? uiText("移到最近删除", "Move to Recently Deleted") : uiText("彻底删除…", "Delete Permanently…"), .delete)
+        add(record.isProtected ? uiText("移到最近删除", "Move to Recently Deleted") : uiText("永久删除…", "Delete Permanently…"), .delete)
         return menu
     }
 

@@ -12,6 +12,29 @@ import Testing
     #expect(!AppLanguage.prefersChinese([]))
 }
 
+@MainActor @Test func reviewedTerminologyMatchesInterfaceLanguage() {
+    let original = AppLanguage.current.preference
+    defer { AppLanguage.current.preference = original }
+    let id = UUID()
+    let pendingRemoval = DeleteRequest(origin: .manager, ids: [id], permanentIDs: [id],
+                                       includesFiles: false, unfavoriteIDs: [id])
+
+    AppLanguage.current.preference = .english
+    #expect(RecordKind.text.label == "Text")
+    #expect(RecordKind.files.label == "File")
+    #expect(LibraryFilter.files.label == "Files")
+    #expect(WorkspaceTheme.Mode.native.title == "Follow System")
+    #expect(HotKeyAction.pinClipboard.title == "Pin Clipboard to Desktop")
+    #expect(pendingRemoval.title == "Remove from favorites and permanently delete?")
+    #expect(pendingRemoval.confirmTitle == "Unfavorite and Delete Permanently")
+
+    AppLanguage.current.preference = .simplifiedChinese
+    #expect(RecordKind.text.label == "文本")
+    #expect(LibraryFilter.files.label == "文件")
+    #expect(pendingRemoval.title == "取消收藏并永久删除？")
+    #expect(pendingRemoval.confirmTitle == "取消收藏并永久删除")
+}
+
 @MainActor @Test func interfaceLanguageUpdatesOpenWindowsAndPersists() async throws {
     let env = try TestEnvironment()
     let controller = env.controller

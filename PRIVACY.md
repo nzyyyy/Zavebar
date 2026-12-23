@@ -10,15 +10,15 @@ Zavebar stores its library on your Mac. It has no sign-in, cloud library sync or
 | --- | --- |
 | Clipboard history | When macOS allows access, Zavebar monitors changes while running. Enabling or retrying access can also capture the current item. Saved items can include plain text, images and file references. Passwords and verification codes are not automatically excluded. Quit Zavebar before copying sensitive information if you want to prevent recording. |
 | Files, notes and pins | File entries store paths and bookmarks. Deleting a reference leaves the original file in place. The library may also contain note attachments, pinned content, window positions and temporary copies used for previews and dragging. |
-| Image search | Automatic OCR is on by default for new images. Recognition runs locally. Text and match positions can remain searchable after disabling automatic recognition. To remove the index, use 设置 → 剪贴板历史 → 管理图片文字识别 → 清除识别结果…. Original images are kept. |
-| Capture and audio | Screen recording permission enables screenshots, picture-in-picture and recording. A recording can include system sound or microphone audio when selected. Fixed regions can include other windows. Recordings may remain locally for recovery. Check the full recording before sharing an export. |
+| Image search | Automatic OCR is on by default for new images. Recognition runs locally. Text and match positions can remain searchable after disabling automatic recognition. To remove the index, use **Settings → Clipboard History → Manage Image Text Recognition → Clear Results…**. Original images are kept. |
+| Capture and audio | Screen recording permission enables screenshots, picture-in-picture and recording. A recording can include system sound or microphone audio when selected. **Window Only limits the captured video, not audio:** with System Audio on, audio from other windows of the same app may also be recorded. Turn System Audio off if you don’t need app audio. Microphone audio is controlled separately. Fixed regions can include other windows. Recordings may remain locally for recovery. Check the full recording with sound before sharing or exporting. |
 | Selected text | Accessibility supports smart selection and reading highlighted text. If an app does not expose the selection, Zavebar may invoke Copy, pause its own history capture and try to restore the clipboard. Other clipboard tools can observe this temporary change. |
 
 ## Retention and removal
 
-Open 设置 → 通用 → 内容库位置 to locate `~/Library/Application Support/Zavebar/`. The app has no separate library password. Ordinary clipboard history defaults to 30 days, 1,000 items and 1,000 MB. Reaching a limit can remove older entries earlier. Change limits under 设置 → 剪贴板历史.
+Open **Settings → General → Library Location** to locate `~/Library/Application Support/Zavebar/`. The app has no separate library password. Ordinary clipboard history defaults to 30 days, 1,000 items and 1,000 MB. Reaching a limit can remove older entries earlier. Change limits under **Settings → Clipboard History**.
 
-Deleting an ordinary unfavorited clipboard entry is permanent. Favorites, notes and manually added file references normally stay until deleted, then remain in 最近删除 for seven days unless permanently removed sooner. Removing a favorite can make an item eligible for immediate cleanup. Exports, separate pins, backups, the current system clipboard and copies in other apps can outlive a library entry.
+Deleting an ordinary unfavorited clipboard entry is permanent. Favorites, notes and manually added file references normally stay until deleted, then remain in **Recently Deleted** for seven days unless permanently removed sooner. Removing a favorite can make an item eligible for immediate cleanup. Exports, separate pins, backups, the current system clipboard and copies in other apps can outlive a library entry.
 
 ## When data leaves your Mac
 
@@ -28,7 +28,7 @@ Opening a translation panel with typed, copied or selected text lets you review 
 - Youdao and DeepL use network services even in keyless mode. Youdao can request dictionary and translation results. DeepL keyless requests include a locally generated persistent instance identifier and a session identifier. The client may contact Apple's iTunes lookup service for version information. That lookup does not include the input text.
 - Official APIs and custom models send requests to the configured provider, including authentication and, for a model, its prompt and model ID. Service credentials are stored in macOS Keychain. Other settings, such as model endpoints, are stored in preferences. Keep secrets out of endpoint URLs and model names.
 
-For local translation, enable only Apple Translation in 设置 → 翻译 → 翻译引擎管理. Check the destination before submitting text. Providers have their own terms and retention practices. Deleting a local entry cannot retract data already sent. See [DeepL's privacy policy](https://www.deepl.com/en/privacy) and the [translation disclaimer](README.md#third-party-translation-disclaimer).
+For local translation, enable only Apple Translation in **Settings → Translation → Translation Engines**. Check the destination before submitting text. Providers have their own terms and retention practices. Deleting a local entry cannot retract data already sent. See [DeepL's privacy policy](https://www.deepl.com/en/privacy) and the [translation disclaimer](README.md#third-party-translation-disclaimer).
 
 ## 隐私说明
 
@@ -37,7 +37,7 @@ For local translation, enable only Apple Translation in 设置 → 翻译 → �
 - 系统允许访问后，应用运行时会监测剪贴板变化。开启或重试授权时也可能保存当前内容。密码和验证码不会自动排除。若不希望记录，复制敏感信息前请先退出应用。
 - 文件记录保存路径和书签，删除引用不会删除原件。新增图片默认在本机自动识别文字，关闭自动识别会保留已有结果。请通过「管理图片文字识别」清除索引。
 - 普通历史默认保留 30 天，最多 1,000 条、1,000 MB，达到任一上限时可能提前清理。手动删除普通历史不可恢复。收藏、便签和手动添加的文件引用删除后通常可在 7 天内恢复。导出文件、独立贴图、系统剪贴板和备份需分别处理。
-- 截图、画中画和录屏需要屏幕录制权限。录屏可按选择包含系统声音和麦克风声音，原片可能留在本机用于恢复。划词时若无法直接读取选区，应用可能临时执行复制并尝试恢复剪贴板，其他剪贴板工具可能看到该内容。
+- 截图、画中画和录屏需要屏幕录制权限。录屏可按选择包含系统声音和麦克风声音。**「仅此窗口」只限制画面，不限制声音**：开启系统声音时，同一应用其他窗口的声音也可能被录入，不需要应用声音时请关闭系统声音。麦克风另行控制。原片可能留在本机用于恢复，分享前请带声音回放检查。划词时若无法直接读取选区，应用可能临时执行复制并尝试恢复剪贴板，其他剪贴板工具可能看到该内容。
 - 填入原文后可先检查。发起翻译、刷新或展开已过期的成功结果时，原文可能发送给所选服务。批量更新会涉及多个服务。有道可能同时查词和翻译。DeepL 免密钥请求包含本地生成的持久实例标识和会话标识，也可能向 Apple 查询版本，版本查询不含原文。
 - 自定义模型还会收到提示词和模型 ID。服务凭据保存在 macOS 钥匙串，地址等配置保存在偏好设置中。请勿在地址或模型名中填写密钥。仅需设备端翻译时，在「设置 → 翻译 → 翻译引擎管理」中只启用 Apple 翻译。清理本地记录无法撤回已发送的数据。
 

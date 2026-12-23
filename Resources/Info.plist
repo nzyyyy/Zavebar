@@ -17,9 +17,9 @@
     <key>LSMultipleInstancesProhibited</key><true/>
     <key>NSPrincipalClass</key><string>NSApplication</string>
     <key>NSHighResolutionCapable</key><true/>
-    <key>NSDocumentsFolderUsageDescription</key><string>Open documents you saved in Zavebar.</string>
-    <key>NSDesktopFolderUsageDescription</key><string>Open desktop files you saved in Zavebar.</string>
-    <key>NSDownloadsFolderUsageDescription</key><string>Open downloads you saved in Zavebar.</string>
-    <key>NSMicrophoneUsageDescription</key><string>Record audio when you enable the microphone for a screen recording.</string>
+    <key>NSDocumentsFolderUsageDescription</key><string>Access documents you choose to open through Zavebar.</string>
+    <key>NSDesktopFolderUsageDescription</key><string>Access desktop files you choose to open through Zavebar.</string>
+    <key>NSDownloadsFolderUsageDescription</key><string>Access downloads you choose to open through Zavebar.</string>
+    <key>NSMicrophoneUsageDescription</key><string>Record your voice during a screen recording when Microphone is on.</string>
 </dict>
 </plist>

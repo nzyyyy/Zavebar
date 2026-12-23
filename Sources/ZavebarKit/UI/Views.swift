@@ -20,7 +20,7 @@ struct RecordDetailView: View {
                 if record.deletedAt != nil {
                     Button { controller.store.restore(record) } label: { HStack { FoldIcon("arrow.uturn.backward"); Text(uiText("恢复", "Restore")) } }
                     Button(role: .destructive) { (inputHost as? NativeLibraryController)?.delete([record.id]) } label: { FoldIcon("trash.slash") }
-                        .help(uiText("彻底删除", "Delete Permanently")).accessibilityLabel(uiText("彻底删除", "Delete Permanently"))
+                        .help(uiText("永久删除", "Delete Permanently")).accessibilityLabel(uiText("永久删除", "Delete Permanently"))
                 } else {
                     if record.kind == .note {
                         Button { noteEditor.insertImage() } label: { FoldIcon("photo.badge.plus") }

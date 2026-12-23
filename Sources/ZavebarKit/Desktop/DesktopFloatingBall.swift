@@ -96,7 +96,7 @@ final class DesktopFloatingBall: NSPanel {
     private var toolActions: [(String, String, Selector)] {
         [
             ("viewfinder", uiText("开始截图", "Take Screenshot"), #selector(screenshot)),
-            ("pin", uiText("贴剪贴板", "Pin Clipboard"), #selector(pinClipboard)),
+            ("pin", uiText("贴到桌面", "Pin to Desktop"), #selector(pinClipboard)),
             ("timer", uiText("延时截图", "Timed Capture"), #selector(toggleCountdown)),
             ("list.bullet.rectangle", uiText("快捷面板", "Quick Panel"), #selector(quickPanel))
         ]

@@ -38,7 +38,7 @@ struct PinManagementTests {
         try delegate.withStatusMenu(in: app, pins: shelf) { menu in
             #expect(menu === root.items.first?.submenu)
             #expect(menu.items.filter { !$0.isSeparatorItem }.map(\.title) == [
-                uiText("打开管理窗口", "Open Library"), uiText("新建桌面便签", "New Desktop Note"), uiText("开始截图", "Take Screenshot"), uiText("贴剪贴板", "Pin Clipboard"), uiText("窗口画中画…", "Window Picture in Picture…"), uiText("翻译", "Translate"), uiText("设置…", "Settings…"), uiText("退出 Zavebar", "Quit Zavebar")
+                uiText("打开内容库", "Open Library"), uiText("新建桌面便签", "New Desktop Note"), uiText("开始截图", "Take Screenshot"), uiText("将剪贴板内容贴到桌面", "Pin Clipboard to Desktop"), uiText("窗口画中画…", "Window Picture in Picture…"), uiText("翻译", "Translate"), uiText("设置…", "Settings…"), uiText("退出 Zavebar", "Quit Zavebar")
             ])
             #expect(menu.items.filter(\.isSeparatorItem).count == 2)
             let translations = try #require(menu.item(withTitle: uiText("翻译", "Translate"))?.submenu)

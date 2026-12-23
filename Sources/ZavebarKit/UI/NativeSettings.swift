@@ -747,7 +747,7 @@ final class NativeSettingsController: NSObject, SettingsWindowHost, NSWindowDele
         case .history: uiText("剪贴板历史", "Clipboard History")
         case .imageOCR: uiText("图片文字识别", "Image Text Recognition")
         case .capture: uiText("屏幕捕获", "Screen Capture")
-        case .translate: uiText("翻译", "Translate")
+        case .translate: uiText("翻译", "Translation")
         case .appearance: uiText("外观", "Appearance")
         case .annotation: uiText("截图标注设置", "Screenshot Markup")
         case .annotationGeneral: uiText("通用", "General")

@@ -15,7 +15,7 @@ enum HotKeyAction: UInt32, CaseIterable, Identifiable {
         switch self {
         case .quickPanel: uiText("快捷面板", "Quick Panel")
         case .screenshot: uiText("开始截图", "Take Screenshot")
-        case .pinClipboard: uiText("贴剪贴板", "Pin Clipboard")
+        case .pinClipboard: uiText("将剪贴板内容贴到桌面", "Pin Clipboard to Desktop")
         case .restorePin: uiText("恢复最近贴图", "Restore Last Pin")
         case .translateInput: uiText("输入翻译", "Translate Text")
         case .translateClipboard: uiText("剪贴板翻译", "Translate Clipboard")
@@ -171,7 +171,7 @@ final class LoginItemSettings {
         do {
             try update(value)
             error = nil
-        } catch { self.error = uiText("登录启动未更改：\(error.localizedDescription)", "Login setting unchanged: \(error.localizedDescription)") }
+        } catch { self.error = uiText("登录时启动未更改：\(error.localizedDescription)", "Login setting unchanged: \(error.localizedDescription)") }
         refresh()
     }
     func openSystemSettings() { SMAppService.openSystemSettingsLoginItems() }

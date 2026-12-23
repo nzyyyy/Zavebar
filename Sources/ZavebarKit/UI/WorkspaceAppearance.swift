@@ -7,7 +7,7 @@ struct WorkspaceTheme: Hashable, CaseIterable {
 
         var title: String {
             switch self {
-            case .native: uiText("跟随系统", "System")
+            case .native: uiText("跟随系统", "Follow System")
             case .light: uiText("浅色", "Light")
             case .dark: uiText("深色", "Dark")
             }

@@ -17,7 +17,7 @@ enum RecordKind: String, Codable, CaseIterable {
     }
     var label: String {
         switch self {
-        case .text: uiText("文字", "Text")
+        case .text: uiText("文本", "Text")
         case .image: uiText("图片", "Image")
         case .files: uiText("文件", "File")
         case .note: uiText("便签", "Note")
@@ -39,7 +39,7 @@ enum LibraryFilter: String, CaseIterable, Identifiable {
         case .all: uiText("全部", "All")
         case .text: uiText("文本", "Text")
         case .images: uiText("图片", "Images")
-        case .files: uiText("文件", "File")
+        case .files: uiText("文件", "Files")
         case .notes: uiText("便签", "Notes")
         case .favorites: uiText("收藏", "Favorites")
         case .trash: uiText("最近删除", "Recently Deleted")
@@ -182,7 +182,7 @@ final class LibraryRecord {
         case .files: return references.map(\.path).joined(separator: " · ")
         }
     }
-    var deletionTitle: String { isProtected ? uiText("移到最近删除", "Move to Recently Deleted") : uiText("彻底删除", "Delete Permanently") }
+    var deletionTitle: String { isProtected ? uiText("移到最近删除", "Move to Recently Deleted") : uiText("永久删除", "Delete Permanently") }
     func matches(_ query: String, filter: LibraryFilter, options: LibraryOptions = .init()) -> Bool {
         if filter == .trash {
             guard deletedAt != nil else { return false }

@@ -237,7 +237,7 @@ struct NativeLibraryTests {
         #expect(batch.ids == [rows[0].id, rows[2].id])
         #expect(host.prepareContextMenu(for: rows[0].id))
         #expect(host.recordMenu.makeMenu(for: batch).items.filter { !$0.isSeparatorItem }.map(\.title)
-                == [uiText("已选择 2 项", "Selected: 2"), uiText("恢复 2 项", "Restore (2)"), uiText("彻底删除 2 项…", "Delete Permanently (2)…")])
+                == [uiText("已选择 2 项", "Selected: 2"), uiText("恢复 2 项", "Restore (2)"), uiText("永久删除 2 项…", "Delete Permanently (2)…")])
         host.perform(.delete, batch: batch)
         #expect(host.pendingPurge == batch.ids)
         host.pendingPurge = nil
@@ -837,7 +837,7 @@ extension NativeLibraryTests {
         #expect(items.compactMap { $0.representedObject as? String } == ["copy", "open-preview", "pin-record", "convert", "star", "delete"])
         #expect(items.contains { $0.title == uiText("取消收藏", "Unfavorite") })
         try #require(env.store.delete(text))
-        #expect(menu.makeMenu(for: text).items.map(\.title) == [uiText("恢复", "Restore"), uiText("彻底删除…", "Delete Permanently…")])
+        #expect(menu.makeMenu(for: text).items.map(\.title) == [uiText("恢复", "Restore"), uiText("永久删除…", "Delete Permanently…")])
         let note = try #require(env.store.newNote())
         #expect(menu.makeMenu(for: note).items.compactMap { $0.representedObject as? String } == ["copy", "open-native-note", "desktop-note", "star", "delete"])
     }

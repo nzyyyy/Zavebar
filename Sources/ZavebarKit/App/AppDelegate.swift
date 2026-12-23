@@ -221,7 +221,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             menu.addItem(withTitle: submenu.title, action: nil, keyEquivalent: "").submenu = submenu
         }
 
-        add(uiText("打开管理窗口", "Open Library"), #selector(showManager), key: "0")
+        add(uiText("打开内容库", "Open Library"), #selector(showManager), key: "0")
         add(uiText("新建桌面便签", "New Desktop Note"), #selector(newDesktopNote))
         menu.addItem(.separator())
         addShortcut(.screenshot, to: menu)
@@ -246,7 +246,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         }
         attach(management)
         add(uiText("窗口画中画…", "Window Picture in Picture…"), #selector(chooseWindowPin))
-        if pins.hasMinimizedPreview { add(uiText("恢复画中画", "Resume Picture in Picture"), #selector(restorePreview)) }
+        if pins.hasMinimizedPreview { add(uiText("恢复画中画窗口", "Restore Picture-in-Picture Window"), #selector(restorePreview)) }
         let translation = NSMenu(title: uiText("翻译", "Translate"))
         for action in HotKeyAction.translationActions { addShortcut(action, to: translation) }
         attach(translation)
@@ -262,14 +262,14 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             let item = app.addItem(withTitle: title, action: selector, keyEquivalent: key)
             item.target = self
         }
-        add(uiText("打开管理窗口", "Open Library"), #selector(showManager), key: "0")
+        add(uiText("打开内容库", "Open Library"), #selector(showManager), key: "0")
         add(uiText("新建便签", "New Note"), #selector(newNote), key: "n")
         add(uiText("新建桌面便签", "New Desktop Note"), #selector(newDesktopNote))
         add(uiText("添加文件…", "Add Files…"), #selector(addFiles), key: "o")
         app.addItem(.separator())
         for action in HotKeyAction.captureActions { addShortcut(action, to: app) }
         add(uiText("窗口画中画…", "Window Picture in Picture…"), #selector(chooseWindowPin))
-        add(uiText("恢复画中画", "Resume Picture in Picture"), #selector(restorePreview))
+        add(uiText("恢复画中画窗口", "Restore Picture-in-Picture Window"), #selector(restorePreview))
         add(uiText("桌面悬浮球", "Floating Button"), #selector(toggleDesktopFloatingBall))
         add(uiText("平铺贴图", "Tile Pins"), #selector(tilePins))
         add(uiText("恢复上次排列", "Restore Last Layout"), #selector(restorePinLayout))

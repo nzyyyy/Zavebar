@@ -516,7 +516,7 @@ struct SettingsPreferenceTests {
         let record = try LibraryRecord(kind: .text, isClipboard: true, body: "标题\n第二行\n第三行", now: now)
         #expect(record.displayTitle == "标题")
         #expect(record.subtitle == "第二行 第三行")
-        #expect(record.deletionTitle == uiText("彻底删除", "Delete Permanently"))
+        #expect(record.deletionTitle == uiText("永久删除", "Delete Permanently"))
         record.isFavorite = true
         #expect(record.deletionTitle == uiText("移到最近删除", "Move to Recently Deleted"))
         let singleLine = try LibraryRecord(kind: .text, isClipboard: true, body: "只有一行", now: now)

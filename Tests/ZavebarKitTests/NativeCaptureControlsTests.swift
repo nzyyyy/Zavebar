@@ -147,7 +147,7 @@ struct NativeCaptureControlsTests {
         let disk = try #require(bitmap.colorAt(x: mid, y: mid / 4)?.usingColorSpace(.sRGB))
         #expect(disk.alphaComponent > 0.95 && disk.greenComponent < 0.4)
         #expect(bitmap.colorAt(x: 1, y: 1)?.alphaComponent == 0)
-        let toolLabels = [uiText("开始截图", "Take Screenshot"), uiText("贴剪贴板", "Pin Clipboard"), uiText("延时截图", "Timed Capture"), uiText("快捷面板", "Quick Panel")]
+        let toolLabels = [uiText("开始截图", "Take Screenshot"), uiText("贴到桌面", "Pin to Desktop"), uiText("延时截图", "Timed Capture"), uiText("快捷面板", "Quick Panel")]
         let tools = toolLabels.compactMap { label in buttons.first { $0.accessibilityLabel() == label } }
         #expect(tools.count == 4)
         #expect(tools.allSatisfy { $0.isHidden })

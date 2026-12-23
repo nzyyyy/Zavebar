@@ -1,4 +1,4 @@
-"NSDocumentsFolderUsageDescription" = "打开你主动收藏的文稿。";
-"NSDesktopFolderUsageDescription" = "打开你主动收藏的桌面文件。";
-"NSDownloadsFolderUsageDescription" = "打开你主动收藏的下载文件。";
-"NSMicrophoneUsageDescription" = "在你开启麦克风录制时为屏幕录像录音。";
+"NSDocumentsFolderUsageDescription" = "打开你通过 Zavebar 添加的文件引用所指向的文稿。";
+"NSDesktopFolderUsageDescription" = "打开你通过 Zavebar 添加的文件引用所指向的桌面文件。";
+"NSDownloadsFolderUsageDescription" = "打开你通过 Zavebar 添加的文件引用所指向的下载文件。";
+"NSMicrophoneUsageDescription" = "开启麦克风时录制录屏中的讲解声音。";

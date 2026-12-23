@@ -15,21 +15,23 @@
   <a href="PRIVACY.md">Privacy</a>
 </p>
 
-![Zavebar’s library with filters on the left, clipboard history in the middle and a preview of the quick panel on the right](docs/images/library.png)
+![Zavebar’s library with type filters on the left, clipboard history in the middle and a selected screenshot record in the detail pane on the right](docs/images/library.png)
 
-Zavebar is a native Mac menu bar app for clipboard history, notes and screen capture. Your library stays on your Mac. No account is required. The interface and [illustrated guide](docs/guide.md) are currently in Simplified Chinese.
+Zavebar is a native Mac menu bar app for clipboard history, desktop pins, notes, screen capture and translation. Your library stays on your Mac, with no account required. Online translation sends text to the selected provider. The interface is available in English and Simplified Chinese; it follows your system language by default, and you can change it in **Settings → General → Language**. The [illustrated guide](docs/guide.md) is currently in Simplified Chinese.
 
-Copied over a link? Press **⌃⌥Space**, search for part of it and click the time on the right to copy it again. Working from a screenshot? Press **⌥1**, select a region, then press **⌘T** to keep it above your editor.
+Copied something else and lost a link? Press **⌃⌥Space**, search for part of it, then hover over the time on the right and click the Copy button. Working from a screenshot? Press **⌥1**, select a region, then press **⌘T** to keep it above your editor.
 
 ## What you can do
 
 | Task | How it works |
 | --- | --- |
+| [Find clipboard history](docs/guide.md#剪贴板与文件) | Search text, images and files in the Quick Panel. Use Library to organize favorites and filter by source. |
 | [Find a screenshot by its text](docs/guide.md#图片文字搜索) | New images are indexed on device by default. Index older images on demand. Search for an error message and copy the matching line. |
 | [Keep a reference nearby](docs/guide.md#桌面贴图) | Pin text, images or files above other windows. Stack pins along a screen edge and hold **⌥7** to see them together. |
 | [Turn a snippet into a note](docs/guide.md#便签) | Keep the original, add images to the note and dock it at the edge of the desktop. |
-| [Watch a live window](docs/guide.md#窗口画中画) | Right-click the menu bar icon and choose 窗口画中画… to follow a window in picture-in-picture. Freeze a frame to keep it. |
-| [Explain a workflow](docs/guide.md#录屏与导出) | Annotate a screenshot, or press **G** after selecting a window or region to record it. Trim and export MP4, GIF or WebP. |
+| [Watch a live window](docs/guide.md#窗口画中画) | Right-click the menu bar icon and choose **Window Picture in Picture…** to follow a window in picture-in-picture. Freeze a frame to keep it. |
+| [Annotate a screenshot](docs/guide.md#截图与标注) | Select a window, control or region, then add arrows, numbers, text or blur. Copy, save or pin the result. |
+| [Record a walkthrough](docs/guide.md#录屏与导出) | Press **G** after selecting a window or region to record it. Trim and export MP4, GIF or WebP. |
 | [Compare translations](docs/guide.md#翻译) | Review the input, choose an engine and compare results in one panel. Apple Translation runs on device. Online engines send text to their providers. |
 
 ## Install
@@ -43,18 +45,18 @@ ZAVEBAR_SIGNING_IDENTITY=- bash scripts/build.sh
 open dist/Zavebar.app
 ```
 
-This produces an ad hoc signed app for local use. To launch at login, quit Zavebar, move the app to Applications, reopen it there and turn on 设置 → 通用 → 登录时启动.
+This produces an ad hoc signed app for local use. To launch at login, quit Zavebar, move the app to Applications, reopen it there and turn on **Settings → General → Launch at Login**.
 
 > [!IMPORTANT]
 > Clipboard history can include passwords and verification codes. Zavebar does not filter them automatically or provide an app lock. Copy harmless text before enabling history. Read [what is stored and how to remove it](PRIVACY.md).
 
 ## Try it
 
-1. Select 开启记录 on first launch or in 设置 → 权限管理, then allow clipboard access in macOS.
+1. Select **Enable History** on first launch or in **Settings → Permissions**, then allow clipboard access in macOS.
 2. Copy `Friday design review`, then copy `Meeting notes`.
-3. Press **⌃⌥Space**, type `Friday`, and click the time on the matching row. Switch to a text editor and press **⌘V**. You should get the first phrase.
+3. Press **⌃⌥Space**, type `Friday`, hover over the time on the matching row and click the Copy button. Switch to a text editor and press **⌘V**. You should get the first phrase.
 
-Right-click the menu bar icon to open the full library (打开管理窗口) or settings (设置…).
+Right-click the menu bar icon to open the full library (**Open Library**) or settings (**Settings…**).
 
 ## Shortcuts
 
@@ -62,7 +64,7 @@ Right-click the menu bar icon to open the full library (打开管理窗口) or s
 | --- | --- |
 | **⌃⌥Space** | Open the quick panel |
 | **⌥1** | Start a screenshot or select a recording area |
-| **⌥2** / **⌥3** | Pin the clipboard / restore the last closed pin |
+| **⌥2** / **⌥3** | Pin the clipboard to the desktop / restore the last closed pin |
 | **⌥4** / **⌥5** / **⌥6** | Open translation with typed, copied or selected text |
 | Hold **⌥7** | Show all pins until released |
 
@@ -70,7 +72,7 @@ Right-click the menu bar icon to open the full library (打开管理窗口) or s
 
 ## Third-party translation disclaimer
 
-Keyless mode still uses the network. Youdao and DeepL default to this mode. Starting or refreshing a translation sends the input to the selected service. Do not submit secrets, personal information or confidential text. For on-device translation, leave only Apple Translation enabled under 设置 → 翻译 → 翻译引擎管理.
+Keyless mode still uses the network. Youdao and DeepL default to this mode. Starting or refreshing a translation sends the input to the selected service. Do not submit secrets, personal information or confidential text. For on-device translation, leave only Apple Translation enabled under **Settings → Translation → Translation Engines**.
 
 Zavebar is independent. An integration does not imply provider authorization or endorsement. Each service has its own terms and privacy practices. Access may change, be limited or stop. Verify important translations.
 
