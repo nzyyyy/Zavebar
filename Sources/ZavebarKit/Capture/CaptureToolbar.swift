@@ -99,6 +99,8 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
         [weak self] in self?.showImageEffect(from: $0)
     }
     private var selection = CGRect.zero
+    private var manualOrigin: CGPoint?
+    private var dragOffset: CGPoint?
     private var toolButtons: [(button: CaptureToolbarButton, tool: MarkupTool)] = []
     private var swatches: [CaptureToolbarButton] = []
 
@@ -130,7 +132,32 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         let hit = super.hitTest(point)
+        if !embedded, hit === mainRow || hit === settingsRow || hit === bar || hit === settings {
+            return self
+        }
         return hit === self ? nil : hit
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        guard hitTest(convert(point, to: superview)) === self else {
+            super.mouseDown(with: event)
+            return
+        }
+        closeOptions()
+        dragOffset = CGPoint(x: point.x - bar.frame.minX, y: point.y - bar.frame.minY)
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let dragOffset else { return super.mouseDragged(with: event) }
+        let point = convert(event.locationInWindow, from: nil)
+        manualOrigin = CGPoint(x: point.x - dragOffset.x, y: point.y - dragOffset.y)
+        layoutControls()
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard dragOffset != nil else { return super.mouseUp(with: event) }
+        dragOffset = nil
     }
 
     func position(over rect: CGRect, pixels: CGSize) {
@@ -247,7 +274,7 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
     }
 
     static func frames(in bounds: CGRect, selection: CGRect, bar: CGSize, settings: CGSize,
-                       fullScreen: Bool = false) -> (CGRect, CGRect) {
+                       fullScreen: Bool = false, manualOrigin: CGPoint? = nil) -> (CGRect, CGRect) {
         let margin: CGFloat = 6
         let gap: CGFloat = 8
         let left = bounds.minX + margin
@@ -267,7 +294,9 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
         let barX = fullScreen
             ? max(left, bounds.midX - bar.width / 2)
             : max(left, min(selection.maxX - bar.width, right - bar.width))
-        let main = CGRect(origin: CGPoint(x: barX, y: barY), size: bar)
+        let origin = CGPoint(x: max(left, min(manualOrigin?.x ?? barX, right - bar.width)),
+                             y: max(top, min(manualOrigin?.y ?? barY, bottom - bar.height)))
+        let main = CGRect(origin: origin, size: bar)
         let settingsBelow = main.maxY + gap
         let settingsY = settingsBelow + settings.height <= bottom ? settingsBelow : max(top, main.minY - gap - settings.height)
         let settingsX = max(left, min(main.minX, right - settings.width))
@@ -298,7 +327,7 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
         fitSettings(in: available.width - 12)
         (bar.frame, settings.frame) = Self.frames(in: available, selection: selection,
                                                   bar: mainRow.fittingSize, settings: settingsRow.fittingSize,
-                                                  fullScreen: selection == bounds)
+                                                  fullScreen: selection == bounds, manualOrigin: manualOrigin)
         mainRow.frame = bar.bounds
         settingsRow.frame = settings.bounds
         let label = pixelLabel.fittingSize

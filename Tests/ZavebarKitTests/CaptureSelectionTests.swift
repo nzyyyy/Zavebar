@@ -141,6 +141,36 @@ struct CaptureSelectionTests {
         }
     }
 
+    @Test @MainActor func screenshotToolbarDragsIndependentlyAndStaysVisible() throws {
+        let frame = CGRect(x: 0, y: 0, width: 1400, height: 700)
+        let host = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        host.setFrameOrigin(CGPoint(x: -20000, y: -20000))
+        let toolbar = CaptureToolbar(frame: frame)
+        host.contentView?.addSubview(toolbar)
+        let region = frame.insetBy(dx: 150, dy: 200)
+        toolbar.position(over: region, pixels: region.size)
+        toolbar.layoutSubtreeIfNeeded()
+        let bar = try #require(toolbar.subviews.first as? CaptureToolbarSurface)
+        let start = CGPoint(x: bar.frame.minX + 3, y: bar.frame.midY)
+        let target = try #require(toolbar.hitTest(toolbar.convert(start, to: toolbar.superview)))
+        try #require(target === toolbar)
+        func event(_ type: NSEvent.EventType, _ point: CGPoint) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(with: type, location: toolbar.convert(point, to: nil), modifierFlags: [],
+                                            timestamp: 0, windowNumber: host.windowNumber, context: nil,
+                                            eventNumber: 0, clickCount: 1, pressure: 1))
+        }
+        let original = bar.frame
+        target.mouseDown(with: try event(.leftMouseDown, start))
+        target.mouseDragged(with: try event(.leftMouseDragged, CGPoint(x: start.x + 30, y: start.y - 80)))
+        toolbar.refreshTool()
+        #expect(bar.frame == original.offsetBy(dx: 30, dy: -80))
+        let outside = CGPoint(x: 2000, y: 900)
+        target.mouseDragged(with: try event(.leftMouseDragged, outside))
+        target.mouseUp(with: try event(.leftMouseUp, outside))
+        #expect(bar.frame.maxX == frame.maxX - 6)
+        #expect(bar.frame.maxY == frame.maxY - 6)
+    }
+
     @Test @MainActor func screenshotMovesAndResizesAnExistingSelection() throws {
         let frame = CGRect(x: 0, y: 0, width: 800, height: 600)
         let selection = CaptureSelection(displayID: CGMainDisplayID(), frame: frame,
