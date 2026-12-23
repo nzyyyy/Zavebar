@@ -71,7 +71,7 @@ struct ZoomableImageView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                         .frame(minWidth: size.width, minHeight: size.height, alignment: .center)
                         .background(ImagePanConfiguration())
-                        .accessibilityLabel("已保存的图片，\(image.pixelWidth) 乘 \(image.pixelHeight) 像素")
+                        .accessibilityLabel(uiText("已保存的图片，\(image.pixelWidth) 乘 \(image.pixelHeight) 像素", "Saved image, \(image.pixelWidth) by \(image.pixelHeight) pixels"))
                 }
                 .frame(width: size.width, height: size.height)
                 .scrollPosition($position)
@@ -155,24 +155,24 @@ struct ZoomableImageView: View {
                 Spacer(minLength: 0)
             }
             Button { zoom = max(0.25, zoom / 1.25) } label: { FoldIcon("minus.magnifyingglass", size: 16) }
-                .disabled(zoom <= 0.25).help("缩小").accessibilityLabel("缩小图片")
+                .disabled(zoom <= 0.25).help(uiText("缩小", "Zoom Out")).accessibilityLabel(uiText("缩小图片", "Zoom Out Image"))
             Text(zoom / actual, format: .percent.precision(.fractionLength(0)))
                 .font(.caption).monospacedDigit().frame(minWidth: 44)
             Button { zoom = min(8, zoom * 1.25) } label: { FoldIcon("plus.magnifyingglass", size: 16) }
-                .disabled(zoom >= 8).help("放大").accessibilityLabel("放大图片")
+                .disabled(zoom >= 8).help(uiText("放大", "Zoom In")).accessibilityLabel(uiText("放大图片", "Zoom In Image"))
             Divider().frame(height: 16).padding(.horizontal, 4)
             Button { zoom = 1 } label: {
                 FoldIcon("arrow.up.left.and.arrow.down.right", size: 16)
                     .foregroundStyle(zoom == 1 ? theme.accent : theme.ink)
             }
             .background(zoom == 1 ? theme.selection : .clear, in: FoldShape())
-            .help("适应窗口").accessibilityLabel("适应窗口")
+            .help(uiText("适应窗口", "Fit to Window")).accessibilityLabel(uiText("适应窗口", "Fit to Window"))
             Button { zoom = actual } label: {
                 Text("1:1").font(.system(size: 12, weight: .medium))
                     .foregroundStyle(zoom == actual && zoom != 1 ? theme.accent : theme.ink)
             }
             .background(zoom == actual && zoom != 1 ? theme.selection : .clear, in: FoldShape())
-            .help("实际大小").accessibilityLabel("实际大小")
+            .help(uiText("实际大小", "Actual Size")).accessibilityLabel(uiText("实际大小", "Actual Size"))
         }
         .buttonStyle(WorkspaceControlStyle())
         .lineLimit(1)
@@ -197,7 +197,7 @@ struct ZoomableRecordImageView: View {
             if let loaded {
                 ZoomableImageView(image: loaded, isQuickPanel: isQuickPanel, zoom: $zoom, boxes: boxes)
             } else if failed {
-                ContentUnavailableView { Label { Text("找不到图片") } icon: { FoldIcon("photo.badge.exclamationmark", size: 28) } }
+                ContentUnavailableView { Label { Text(uiText("找不到图片", "Image not found")) } icon: { FoldIcon("photo.badge.exclamationmark", size: 28) } }
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -247,7 +247,7 @@ struct ImageDetailView: View {
                         Text(record.displayTitle).font(theme.titleFont(18)).lineLimit(1)
                         HStack {
                             Text(record.touchedAt, format: .dateTime.year().month().day().hour().minute())
-                            Text(record.isClipboard ? "·　剪贴板" : "·　Zavebar")
+                            Text(record.isClipboard ? uiText("·　剪贴板", "· Clipboard") : "·　Zavebar")
                             Text("·　" + record.subtitle)
                         }.font(.system(size: 12)).foregroundStyle(theme.muted)
                     }.padding(.vertical, 12)
@@ -275,19 +275,19 @@ struct ImageTextActions: View {
         HStack {
             if let hit {
                 Button { index = (hit.index + hit.count - 1) % hit.count } label: { FoldIcon("chevron.up", size: 14) }
-                    .accessibilityLabel("上一处").help("上一处匹配文字")
+                    .accessibilityLabel(uiText("上一处", "Previous")).help(uiText("上一处匹配文字", "Previous match"))
                 Text("\(hit.index + 1) / \(hit.count)").monospacedDigit()
                 Button { index = (hit.index + 1) % hit.count } label: { FoldIcon("chevron.down", size: 14) }
-                    .accessibilityLabel("下一处").help("下一处匹配文字")
-                Button("复制匹配行") { run("copyImageLine", query, revision, hit.index) }
+                    .accessibilityLabel(uiText("下一处", "Next")).help(uiText("下一处匹配文字", "Next match"))
+                Button(uiText("复制匹配行", "Copy Line")) { run("copyImageLine", query, revision, hit.index) }
             }
             if record.ocrText?.isEmpty == false {
-                Button("查看文字") { run("viewImageText", query, revision, hit?.index ?? 0) }
+                Button(uiText("查看文字", "Text")) { run("viewImageText", query, revision, hit?.index ?? 0) }
             } else if record.ocrStateRaw != nil {
                 Text(status).lineLimit(1).help(status)
             }
             if controller.store.imageOCR.isPending(record.id) {
-                ProgressView().controlSize(.small).accessibilityLabel("正在识别")
+                ProgressView().controlSize(.small).accessibilityLabel(uiText("正在识别", "Recognizing"))
             } else {
                 Button {
                     if origin == .quickPanel {
@@ -297,9 +297,9 @@ struct ImageTextActions: View {
                     }
                 } label: {
                     if hit == nil && record.ocrStateRaw == nil {
-                        HStack { FoldIcon("text.viewfinder"); Text("识别文字") }
+                        HStack { FoldIcon("text.viewfinder"); Text(uiText("识别文字", "Recognize Text")) }
                     } else {
-                        Text(record.ocrStateRaw == nil ? "识别文字" : "重新识别")
+                        Text(record.ocrStateRaw == nil ? uiText("识别文字", "Recognize Text") : uiText("重新识别", "Rescan"))
                     }
                 }
             }
@@ -308,10 +308,10 @@ struct ImageTextActions: View {
 
     private var status: String {
         switch record.ocrStateRaw {
-        case "empty": "未识别到文字"
-        case "failed": "识别失败"
-        case "missing": "找不到图片"
-        default: controller.store.imageOCR.isPending(record.id) ? "正在识别" : "尚未识别"
+        case "empty": uiText("未识别到文字", "No text found")
+        case "failed": uiText("识别失败", "Recognition failed")
+        case "missing": uiText("找不到图片", "Image not found")
+        default: controller.store.imageOCR.isPending(record.id) ? uiText("正在识别", "Recognizing") : uiText("尚未识别", "Not processed")
         }
     }
 
@@ -354,7 +354,7 @@ struct NoteAttachmentPreview: View {
                 ZoomableImageView(image: loaded, floating: true, zoom: $zoom)
                     .workspaceTheme(settings.workspaceTheme)
             } else if failed {
-                ContentUnavailableView { Label { Text("找不到图片") } icon: { FoldIcon("photo.badge.exclamationmark", size: 28) } }
+                ContentUnavailableView { Label { Text(uiText("找不到图片", "Image not found")) } icon: { FoldIcon("photo.badge.exclamationmark", size: 28) } }
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }

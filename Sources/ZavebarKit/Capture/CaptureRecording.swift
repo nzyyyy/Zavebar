@@ -60,7 +60,7 @@ final class ScreenRecordingWriter: NSObject, SCStreamOutput, SCStreamDelegate, @
         super.init()
         for input in [video, audio, self.microphone].compactMap(\.self) {
             input.expectsMediaDataInRealTime = true
-            guard writer.canAdd(input) else { throw CaptureFailure.recording("无法创建录制轨道。") }
+            guard writer.canAdd(input) else { throw CaptureFailure.recording(uiText("无法创建录制轨道。", "Couldn’t create a recording track.")) }
             writer.add(input)
         }
     }
@@ -107,7 +107,7 @@ final class ScreenRecordingWriter: NSObject, SCStreamOutput, SCStreamDelegate, @
         guard let offset = clock.offset(for: stamp, video: type == .screen, duration: duration) else { return }
         if writer.status == .unknown {
             guard writer.startWriting() else {
-                fail(writer.error ?? CaptureFailure.recording("无法开始写入录像。"))
+                fail(writer.error ?? CaptureFailure.recording(uiText("无法开始写入录像。", "Couldn’t start writing the recording.")))
                 return
             }
             writer.startSession(atSourceTime: .zero)
@@ -115,7 +115,7 @@ final class ScreenRecordingWriter: NSObject, SCStreamOutput, SCStreamDelegate, @
         let targetTime = stamp - offset
         guard input.isReadyForMoreMediaData, lastTimes[type].map({ targetTime > $0 }) ?? true else { return }
         guard let adjusted = Self.retimed(sample, subtracting: offset), input.append(adjusted) else {
-            fail(writer.error ?? CaptureFailure.recording("无法写入录制片段。"))
+            fail(writer.error ?? CaptureFailure.recording(uiText("无法写入录制片段。", "Couldn’t write a recording segment.")))
             return
         }
         lastTimes[type] = targetTime
@@ -154,7 +154,7 @@ final class ScreenRecordingWriter: NSObject, SCStreamOutput, SCStreamDelegate, @
                 finished = true
                 guard writer.status == .writing, let lastVideoSample else {
                     if writer.status == .writing { writer.cancelWriting() }
-                    continuation.resume(throwing: failure ?? writer.error ?? CaptureFailure.recording("没有可保存的录制画面。"))
+                    continuation.resume(throwing: failure ?? writer.error ?? CaptureFailure.recording(uiText("没有可保存的录制画面。", "No frames to save.")))
                     return
                 }
                 let end = CMTimeMaximum(clock.latestEnd, CMTime(seconds: max(0, minimumDuration), preferredTimescale: 60_000))
@@ -171,7 +171,7 @@ final class ScreenRecordingWriter: NSObject, SCStreamOutput, SCStreamDelegate, @
                 microphone?.markAsFinished()
                 writer.finishWriting { [self] in
                     if writer.status == .completed { continuation.resume() }
-                    else { continuation.resume(throwing: writer.error ?? CaptureFailure.recording("未能完成录制文件。")) }
+                    else { continuation.resume(throwing: writer.error ?? CaptureFailure.recording(uiText("未能完成录制文件。", "Couldn’t finish saving the recording."))) }
                 }
             }
         }
@@ -188,10 +188,10 @@ enum CaptureFailure: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .screenPermission: "请在系统设置中允许 Zavebar 录制屏幕与系统音频。若列表中没有 Zavebar，请点「+」添加。"
-        case .noShareableWindows: "没有可用的来源窗口。请先打开其他应用的窗口，或将它从最小化状态恢复。"
-        case .displayUnavailable: "当前显示器或选区已不可用。"
-        case .emptyClipboard: "剪贴板没有可贴出的图片、文字或文件。"
+        case .screenPermission: uiText("请在系统设置中允许 Zavebar 录制屏幕与系统音频。若列表中没有 Zavebar，请点「+」添加。", "Allow Zavebar under Screen & System Audio Recording in System Settings. Click “+” to add it if missing.")
+        case .noShareableWindows: uiText("没有可用的来源窗口。请先打开其他应用的窗口，或将它从最小化状态恢复。", "No source windows available. Open a window in another app or restore a minimized window.")
+        case .displayUnavailable: uiText("当前显示器或选区已不可用。", "Display or selection no longer available.")
+        case .emptyClipboard: uiText("剪贴板没有可贴出的图片、文字或文件。", "No image, text, or file to pin from the clipboard.")
         case .recording(let message), .export(let message): message
         }
     }
@@ -222,8 +222,8 @@ final class CaptureRecording {
         var hint: String? {
             switch self {
             case .visible: nil
-            case .hiddenWhileRecording: "窗口不可见，恢复后将继续录制"
-            case .hiddenWhilePaused: "请先恢复窗口"
+            case .hiddenWhileRecording: uiText("窗口不可见，恢复后将继续录制", "Recording will resume when the window is visible")
+            case .hiddenWhilePaused: uiText("请先恢复窗口", "Restore the window first")
             }
         }
     }
@@ -350,6 +350,11 @@ final class CaptureRecording {
 
     func elapsed(at date: Date) -> TimeInterval { elapsedBeforeResume + (resumedAt.map { date.timeIntervalSince($0) } ?? 0) }
 
+    func refreshLanguage() {
+        nativeBar?.refreshLanguage()
+        updateRecorderAppearance()
+    }
+
     private func updateRecorderAppearance() {
         let seconds = max(0, Int(elapsed(at: .now)))
         let clock = String(format: "%02d:%02d", seconds / 60, seconds % 60)
@@ -386,7 +391,7 @@ final class CaptureRecording {
     func explainScreenshotUnavailable() {
         guard message == nil || screenshotHint != nil else { return }
         screenshotHint?.cancel()
-        let hint = phase == .ready ? "请先关闭录屏准备窗口再截图" : "录屏结束后可截图"
+        let hint = phase == .ready ? uiText("请先关闭录屏准备窗口再截图", "Close recording setup before taking a screenshot") : uiText("录屏结束后可截图", "Finish recording before taking a screenshot")
         message = hint
         screenshotHint = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(2)) } catch { return }
@@ -405,7 +410,7 @@ final class CaptureRecording {
             do {
                 if microphone {
                     let allowed = await AVCaptureDevice.requestAccess(for: .audio)
-                    guard allowed else { throw CaptureFailure.recording("麦克风未获授权。请取消勾选麦克风继续，或在系统设置中允许访问。") }
+                    guard allowed else { throw CaptureFailure.recording(uiText("麦克风未获授权。请取消勾选麦克风继续，或在系统设置中允许访问。", "Microphone access denied. Deselect Microphone to continue or allow access in System Settings.")) }
                 }
                 try Task.checkCancellation()
                 let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
@@ -417,7 +422,7 @@ final class CaptureRecording {
                     guard let windowTarget, let window = content.windows.first(where: {
                         $0.windowID == windowTarget.id && $0.owningApplication?.processID == windowTarget.processID
                     }), window.isOnScreen, !window.frame.isEmpty else {
-                        throw CaptureFailure.recording("目标窗口不可用，请恢复窗口或重新选择。")
+                        throw CaptureFailure.recording(uiText("目标窗口不可用，请恢复窗口或重新选择。", "Window unavailable. Restore it or select another."))
                     }
                     filter = SCContentFilter(desktopIndependentWindow: window)
                     configuration.ignoreShadowsSingleWindow = true
@@ -625,28 +630,28 @@ final class NativeRecordingBar: NSView {
     var onShowsCursor: ((Bool) -> Void)?
     var onShowMouseClicks: ((Bool) -> Void)?
 
-    private let mode = NSSegmentedControl(labels: ["仅此窗口", "固定区域"], trackingMode: .selectOne, target: nil, action: nil)
+    private let mode = NSSegmentedControl(labels: [uiText("仅此窗口", "Window Only"), uiText("固定区域", "Fixed Area")], trackingMode: .selectOne, target: nil, action: nil)
     private let sourceIcon = NSImageView()
     private let sourceName = NSTextField(labelWithString: "")
     private let iconView = NSImageView()
     private let titleLabel = NSTextField(labelWithString: "")
-    private let systemAudioToggle = NSButton(checkboxWithTitle: "系统声音", target: nil, action: nil)
-    private let microphoneToggle = NSButton(checkboxWithTitle: "麦克风", target: nil, action: nil)
-    private let cursorToggle = NSButton(checkboxWithTitle: "显示指针", target: nil, action: nil)
-    private let showMouseClicksToggle = NSButton(checkboxWithTitle: "显示点击", target: nil, action: nil)
+    private let systemAudioToggle = NSButton(checkboxWithTitle: uiText("系统声音", "System Audio"), target: nil, action: nil)
+    private let microphoneToggle = NSButton(checkboxWithTitle: uiText("麦克风", "Mic"), target: nil, action: nil)
+    private let cursorToggle = NSButton(checkboxWithTitle: uiText("显示指针", "Pointer"), target: nil, action: nil)
+    private let showMouseClicksToggle = NSButton(checkboxWithTitle: uiText("显示点击", "Clicks"), target: nil, action: nil)
     private let dot = NSView()
     private let clockLabel = NSTextField(labelWithString: "00:00")
     private let messageLabel = NSTextField(wrappingLabelWithString: "")
-    private lazy var cancelButton = CaptureBarButton(title: "取消") { [weak self] in self?.onCancel?() }
-    private lazy var startButton = CaptureBarButton(title: "开始录屏", symbol: "record.circle", prominent: true) {
+    private lazy var cancelButton = CaptureBarButton(title: uiText("取消", "Cancel")) { [weak self] in self?.onCancel?() }
+    private lazy var startButton = CaptureBarButton(title: uiText("开始录屏", "Record"), symbol: "record.circle", prominent: true) {
         [weak self] in self?.onStart?()
     }
-    private lazy var pauseButton = CaptureBarButton(title: "暂停", symbol: "pause.fill") { [weak self] in self?.onPause?() }
-    private lazy var stopButton = CaptureBarButton(title: "停止", symbol: "stop.fill", prominent: true) {
+    private lazy var pauseButton = CaptureBarButton(title: uiText("暂停", "Pause"), symbol: "pause.fill") { [weak self] in self?.onPause?() }
+    private lazy var stopButton = CaptureBarButton(title: uiText("停止", "Stop"), symbol: "stop.fill", prominent: true) {
         [weak self] in self?.onStop?()
     }
     private var theme: WorkspaceTheme = .native
-    private let toggleTitles = ["系统声音", "麦克风", "显示指针", "显示点击"]
+    private var toggleTitles: [String] { [uiText("系统声音", "System Audio"), uiText("麦克风", "Mic"), uiText("显示指针", "Pointer"), uiText("显示点击", "Clicks")] }
     private var toggles: [NSButton] { [systemAudioToggle, microphoneToggle, cursorToggle, showMouseClicksToggle] }
 
     override var isFlipped: Bool { true }
@@ -655,7 +660,6 @@ final class NativeRecordingBar: NSView {
         super.init(frame: frameRect)
         mode.target = self
         mode.action = #selector(changeRecordingMode)
-        mode.setAccessibilityLabel("录制范围")
         mode.controlSize = .small
         sourceName.font = .systemFont(ofSize: 12)
         sourceName.lineBreakMode = .byTruncatingMiddle
@@ -670,7 +674,6 @@ final class NativeRecordingBar: NSView {
         titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         clockLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
-        clockLabel.setAccessibilityLabel("录制时长")
         messageLabel.font = .systemFont(ofSize: 11)
         messageLabel.maximumNumberOfLines = 2
         messageLabel.lineBreakMode = .byWordWrapping
@@ -684,13 +687,12 @@ final class NativeRecordingBar: NSView {
             toggle.target = self
             toggle.action = #selector(toggleOption(_:))
             toggle.controlSize = .small
-            toggle.setAccessibilityLabel(toggleTitles[index])
         }
         for view in [mode, sourceIcon, sourceName, iconView, titleLabel,
                      dot, clockLabel, cancelButton, startButton, pauseButton, stopButton, messageLabel] as [NSView] {
             addSubview(view)
         }
-        applyTheme()
+        refreshLanguage()
         update(theme: .native, phase: .ready, systemAudio: true, microphone: false,
                showMouseClicks: false, clock: "00:00", message: "")
     }
@@ -730,9 +732,9 @@ final class NativeRecordingBar: NSView {
         sourceIcon.isHidden = !recordsWindow || sourceIcon.image == nil
         titleLabel.isHidden = phase == .ready
         if preparing {
-            titleLabel.stringValue = "正在启动…"
-            cancelButton.setTitle("取消")
-            startButton.setTitle("开始录屏", symbol: "record.circle")
+            titleLabel.stringValue = uiText("正在启动…", "Starting…")
+            cancelButton.setTitle(uiText("取消", "Cancel"))
+            startButton.setTitle(uiText("开始录屏", "Record"), symbol: "record.circle")
             cancelButton.isEnabled = !busy
             startButton.isEnabled = !busy
             for toggle in toggles {
@@ -748,10 +750,10 @@ final class NativeRecordingBar: NSView {
             pauseButton.isHidden = true
             stopButton.isHidden = true
         } else {
-            titleLabel.stringValue = phase == .finishing ? "正在保存…" : phase == .paused ? "已暂停" : "录制中"
+            titleLabel.stringValue = phase == .finishing ? uiText("正在保存…", "Saving…") : phase == .paused ? uiText("已暂停", "Paused") : uiText("录制中", "Recording")
             let paused = phase == .paused
-            pauseButton.setTitle(paused ? "继续" : "暂停", symbol: paused ? "play.fill" : "pause.fill")
-            stopButton.setTitle("停止", symbol: "stop.fill")
+            pauseButton.setTitle(paused ? uiText("继续", "Resume") : uiText("暂停", "Pause"), symbol: paused ? "play.fill" : "pause.fill")
+            stopButton.setTitle(uiText("停止", "Stop"), symbol: "stop.fill")
             pauseButton.isEnabled = !busy && !windowUnavailable
             stopButton.isEnabled = !busy
             for toggle in toggles { toggle.isHidden = true }
@@ -766,6 +768,15 @@ final class NativeRecordingBar: NSView {
         if themeChanged { applyTheme() }
         needsLayout = true
         needsDisplay = true
+    }
+
+    func refreshLanguage() {
+        mode.setLabel(uiText("仅此窗口", "Window Only"), forSegment: 0)
+        mode.setLabel(uiText("固定区域", "Fixed Area"), forSegment: 1)
+        mode.setAccessibilityLabel(uiText("录制范围", "Recording area"))
+        clockLabel.setAccessibilityLabel(uiText("录制时长", "Duration"))
+        for (toggle, title) in zip(toggles, toggleTitles) { toggle.setAccessibilityLabel(title) }
+        applyTheme()
     }
 
     private func applyTheme() {
@@ -809,6 +820,8 @@ final class NativeRecordingBar: NSView {
         shape.stroke()
     }
 
+    private var controlSpacing: CGFloat { AppLanguage.usesChinese ? 8 : 4 }
+
     private var leadingViews: [NSView] {
         iconView.isHidden ? [dot, titleLabel, clockLabel]
             : [iconView, titleLabel].filter { !$0.isHidden } + toggles
@@ -828,9 +841,9 @@ final class NativeRecordingBar: NSView {
     private var sourceRowHeight: CGFloat { mode.isHidden && sourceName.isHidden ? 0 : 32 }
 
     override var intrinsicContentSize: NSSize {
-        let leading = leadingViews.reduce(CGFloat(0)) { $0 + size(of: $1).width + 8 }
+        let leading = leadingViews.reduce(CGFloat(0)) { $0 + size(of: $1).width + controlSpacing }
         let actionWidth = actions.reduce(CGFloat(0)) { $0 + $1.intrinsicContentSize.width }
-        let width = 12 + leading + 12 + actionWidth + 8 + 10
+        let width = 12 + leading + (AppLanguage.usesChinese ? 12 : 4) + actionWidth + 8 + 10
         var height: CGFloat = 48 + sourceRowHeight
         if !messageLabel.isHidden {
             let rect = CGRect(x: 0, y: 0, width: width - 24, height: 36)
@@ -845,7 +858,7 @@ final class NativeRecordingBar: NSView {
         for view in leadingViews {
             let size = size(of: view)
             view.frame = CGRect(x: x, y: floor(24 - size.height / 2), width: size.width, height: size.height)
-            x += size.width + 8
+            x += size.width + controlSpacing
         }
         var right = bounds.width - 10
         for button in actions.reversed() {

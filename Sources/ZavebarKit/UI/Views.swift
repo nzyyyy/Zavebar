@@ -18,60 +18,60 @@ struct RecordDetailView: View {
                     .font(.system(size: 11)).foregroundStyle(.secondary)
                 Spacer()
                 if record.deletedAt != nil {
-                    Button { controller.store.restore(record) } label: { HStack { FoldIcon("arrow.uturn.backward"); Text("恢复") } }
+                    Button { controller.store.restore(record) } label: { HStack { FoldIcon("arrow.uturn.backward"); Text(uiText("恢复", "Restore")) } }
                     Button(role: .destructive) { (inputHost as? NativeLibraryController)?.delete([record.id]) } label: { FoldIcon("trash.slash") }
-                        .help("彻底删除").accessibilityLabel("彻底删除")
+                        .help(uiText("彻底删除", "Delete Permanently")).accessibilityLabel(uiText("彻底删除", "Delete Permanently"))
                 } else {
                     if record.kind == .note {
                         Button { noteEditor.insertImage() } label: { FoldIcon("photo.badge.plus") }
-                            .help("插入图片").accessibilityLabel("插入图片")
+                            .help(uiText("插入图片", "Insert Image")).accessibilityLabel(uiText("插入图片", "Insert Image"))
                     }
                     Button {
                         guard controller.finishLibraryDraft() else { return }
                         controller.setFavorite([record.id], !record.isFavorite, origin: origin)
                     } label: {
                         FoldIcon(record.isFavorite ? "star.fill" : "star")
-                    }.help(record.isFavorite ? "取消收藏" : "收藏").accessibilityLabel(record.isFavorite ? "取消收藏" : "收藏")
+                    }.help(record.isFavorite ? uiText("取消收藏", "Unfavorite") : uiText("收藏", "Favorite")).accessibilityLabel(record.isFavorite ? uiText("取消收藏", "Unfavorite") : uiText("收藏", "Favorite"))
                     if record.kind != .note {
                         Button { controller.preview(record, origin: origin) } label: { FoldIcon("eye") }
-                            .help("快速查看").accessibilityLabel("快速查看")
+                            .help(uiText("快速查看", "Quick Look")).accessibilityLabel(uiText("快速查看", "Quick Look"))
                     }
                     if record.kind == .text {
                         Button { controller.convertToNote(record, origin: origin) } label: { FoldIcon("note.text") }
-                            .help("转为便签并保留原记录").accessibilityLabel("转为便签")
+                            .help(uiText("转为便签并保留原记录", "Convert to note and keep original")).accessibilityLabel(uiText("转为便签", "Convert to Note"))
                     }
                     if record.kind == .image {
                         Button { controller.saveImage(record, origin: origin) } label: { FoldIcon("square.and.arrow.down") }
-                            .help("图片另存为").accessibilityLabel("图片另存为")
+                            .help(uiText("图片另存为", "Save Image As")).accessibilityLabel(uiText("图片另存为", "Save Image As"))
                     }
                     if origin == .quickPanel, let host = controller.quickHost as? NativeQuickPanelController {
                         if record.kind == .note {
                             Button { host.perform(.desktop, id: record.id) } label: { FoldIcon("macwindow") }
-                                .help("放到桌面").accessibilityLabel("放到桌面")
+                                .help(uiText("放到桌面", "Show on Desktop")).accessibilityLabel(uiText("放到桌面", "Show on Desktop"))
                             Button { host.perform(.edit, id: record.id) } label: { FoldIcon("square.and.pencil") }
-                                .help("独立编辑").accessibilityLabel("独立编辑")
+                                .help(uiText("独立编辑", "Open in Editor")).accessibilityLabel(uiText("独立编辑", "Open in Editor"))
                         } else {
                             Button { host.perform(.pin, id: record.id) } label: { FoldIcon("desktop.pin") }
-                                .help("贴到桌面").accessibilityLabel("贴到桌面")
+                                .help(uiText("贴到桌面", "Pin to Desktop")).accessibilityLabel(uiText("贴到桌面", "Pin to Desktop"))
                         }
                     } else if record.kind == .note {
                         Button { controller.showDesktopNote(record) } label: { FoldIcon("macwindow") }
-                            .help("放到桌面").accessibilityLabel("放到桌面")
+                            .help(uiText("放到桌面", "Show on Desktop")).accessibilityLabel(uiText("放到桌面", "Show on Desktop"))
                         Button { controller.openNoteEditor(record) } label: { FoldIcon("square.and.pencil") }
-                            .help("独立编辑").accessibilityLabel("独立编辑")
+                            .help(uiText("独立编辑", "Open in Editor")).accessibilityLabel(uiText("独立编辑", "Open in Editor"))
                     } else {
                         Button {
                             do { try controller.pinRecord(record) }
                             catch { controller.store.report(error, record: record) }
                         } label: { FoldIcon("desktop.pin") }
-                            .help("贴到桌面").accessibilityLabel("贴到桌面")
+                            .help(uiText("贴到桌面", "Pin to Desktop")).accessibilityLabel(uiText("贴到桌面", "Pin to Desktop"))
                     }
                 }
             }.buttonStyle(WorkspaceControlStyle()).padding(.horizontal, 17).padding(.vertical, 10)
             if let deletedAt = record.deletedAt {
                 HStack {
                     FoldIcon("clock")
-                    Text("保留至 \(deletedAt.addingTimeInterval(Double(HistoryLimits.trashDays) * 86_400).formatted(date: .abbreviated, time: .omitted))")
+                    Text(uiText("保留至 ", "Keep until ") + "\(deletedAt.addingTimeInterval(Double(HistoryLimits.trashDays) * 86_400).formatted(date: .abbreviated, time: .omitted))")
                     Spacer()
                 }.font(.caption).foregroundStyle(.secondary).padding(.horizontal, 24).padding(.top, 14)
             }
@@ -95,13 +95,13 @@ struct RecordDetailView: View {
                             .background(theme.surface, in: RoundedRectangle(cornerRadius: 9))
                     }
                 }
-                if record.kind == .note || record.kind == .text { Text("\(record.body.count) 字") }
+                if record.kind == .note || record.kind == .text { Text(uiText("\(record.body.count) 字", "Characters: \(record.body.count)")) }
                 if record.deletedAt == nil && record.kind != .note {
                     let copied = controller.copiedRecordID == record.id && controller.copyOrigin == origin
                     Button { _ = controller.copy(record, origin: origin) } label: {
                         HStack {
                             FoldIcon(copied ? "checkmark" : "doc.on.doc").foregroundStyle(theme.highlight)
-                            Text(copied ? "已复制" : "复制")
+                            Text(copied ? uiText("已复制", "Copied") : uiText("复制", "Copy"))
                         }
                     }.buttonStyle(WorkspaceControlStyle(primary: true))
                 }
@@ -117,18 +117,18 @@ struct RecordDetailView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     Group {
                         if let inputHost {
-                            QuickInput(controller: controller, note: record, prompt: "标题", origin: origin,
+                            QuickInput(controller: controller, note: record, prompt: uiText("标题", "Title"), origin: origin,
                                        getSearchValue: { "" }, onSearch: { _ in },
                                        onField: { [weak inputHost] field in inputHost?.titleField = field }).frame(height: 34)
                         } else {
-                            TextField("标题", text: Binding(get: { record.title }, set: { controller.store.updateNote(record, title: $0) })).textContentType(.zavebarNoteTitle)
+                            TextField(uiText("标题", "Title"), text: Binding(get: { record.title }, set: { controller.store.updateNote(record, title: $0) })).textContentType(.zavebarNoteTitle)
                         }
                     }
                         .font(theme.titleFont(25)).foregroundStyle(theme.ink).textFieldStyle(.plain).disabled(record.deletedAt != nil)
-                        .accessibilityLabel("便签标题")
+                        .accessibilityLabel(uiText("便签标题", "Note title"))
                     RichNoteEditor(record: record, controller: controller, origin: origin, editor: noteEditor,
                                    onEditor: inputHost.map { host in { [weak host] textView in host?.editor = textView } })
-                        .accessibilityLabel("便签正文")
+                        .accessibilityLabel(uiText("便签正文", "Note body"))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 24)
@@ -146,14 +146,14 @@ struct RecordDetailView: View {
                     ForEach(record.references) { reference in fileCard(reference) }
                     if record.deletedAt == nil {
                         HStack(spacing: 12) {
-                            Button { controller.openFile(record) } label: { HStack { FoldIcon("arrow.up.right"); Text("打开") } }
+                            Button { controller.openFile(record) } label: { HStack { FoldIcon("arrow.up.right"); Text(uiText("打开", "Open")) } }
                                 .buttonStyle(WorkspaceControlStyle(primary: true))
-                            Button { controller.preview(record, origin: origin) } label: { HStack { FoldIcon("eye"); Text("快速查看") } }
+                            Button { controller.preview(record, origin: origin) } label: { HStack { FoldIcon("eye"); Text(uiText("快速查看", "Quick Look")) } }
                                 .buttonStyle(WorkspaceControlStyle())
                         }
                         HStack(spacing: 16) {
-                            Button("Finder 定位") { controller.revealFile(record) }
-                            Button("复制路径") { _ = controller.copy(record, pathsOnly: true, origin: origin) }
+                            Button(uiText("Finder 定位", "Reveal in Finder")) { controller.revealFile(record) }
+                            Button(uiText("复制路径", "Copy Path")) { _ = controller.copy(record, pathsOnly: true, origin: origin) }
                         }.buttonStyle(.link).font(.caption)
                     }
                 }.padding(.vertical, 28).frame(maxWidth: .infinity, alignment: .leading)
@@ -166,12 +166,12 @@ struct RecordDetailView: View {
         let available = resolved != nil
         let url = resolved ?? URL(fileURLWithPath: reference.path)
         let values = try? url.resourceValues(forKeys: [.contentTypeKey, .fileSizeKey])
-        let type = values?.contentType?.localizedDescription ?? (reference.isDirectory ? "文件夹" : "文件")
+        let type = values?.contentType?.localizedDescription ?? (reference.isDirectory ? uiText("文件夹", "Folder") : uiText("文件", "File"))
         return VStack(alignment: .leading, spacing: 12) {
             Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
                 .resizable().scaledToFit().frame(width: 56, height: 56).padding(.vertical, 6)
             Text(reference.name).font(.system(size: 21, weight: .semibold)).textSelection(.enabled)
-                .help("仅保存文件引用，不会移动或删除原文件。")
+                .help(uiText("仅保存文件引用，不会移动或删除原文件。", "Only file references are saved. Original files won’t be moved or deleted."))
             HStack(spacing: 8) {
                 Text(type)
                 if let size = values?.fileSize {
@@ -181,10 +181,10 @@ struct RecordDetailView: View {
             Text(reference.path).font(.system(size: 12, design: .monospaced)).foregroundStyle(.secondary)
                 .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             if !available {
-                Label { Text("找不到文件或暂时无法访问") } icon: { FoldIcon("exclamationmark.circle") }.font(.caption).foregroundStyle(.orange)
+                Label { Text(uiText("找不到文件或暂时无法访问", "File missing or temporarily unavailable")) } icon: { FoldIcon("exclamationmark.circle") }.font(.caption).foregroundStyle(.orange)
             }
             if record.deletedAt == nil {
-                Button(available ? "更改关联…" : "重新定位…") { controller.relocate(record, reference: reference, origin: origin) }
+                Button(available ? uiText("更改关联…", "Relink…") : uiText("重新定位…", "Locate…")) { controller.relocate(record, reference: reference, origin: origin) }
                     .buttonStyle(.link).font(.caption)
             }
         }
@@ -253,7 +253,7 @@ struct RichNoteEditor: NSViewRepresentable {
         textView.allowsUndo = true
         textView.drawsBackground = false
         textView.workspaceTheme = theme
-        textView.setAccessibilityLabel("便签正文")
+        textView.setAccessibilityLabel(uiText("便签正文", "Note body"))
         textView.registerForDraggedTypes([.fileURL, .png, .tiff, .rtfd, .rtf, .string])
         editor.attach(textView)
         onEditor?(textView)
@@ -330,7 +330,7 @@ final class NoteEditorController {
         picker.canChooseFiles = true
         picker.allowsMultipleSelection = false
         picker.allowedContentTypes = [.image]
-        picker.prompt = "插入"
+        picker.prompt = uiText("插入", "Insert")
         picker.beginSheetModal(for: window) { response in
             MainActor.assumeIsolated {
                 guard response == .OK, let url = picker.url, let textView = self.textView,
@@ -349,7 +349,7 @@ final class NoteEditorController {
         }
         if let data = pasteboard.data(forType: .png) ?? pasteboard.data(forType: .tiff) {
             textView.selectedRange = range
-            do { _ = try textView.insertImageData(data, originalName: "粘贴的图片") }
+            do { _ = try textView.insertImageData(data, originalName: uiText("粘贴的图片", "Pasted Image")) }
             catch { textView.store.notify(error.localizedDescription) }
             return true
         }
@@ -603,7 +603,7 @@ final class NoteTextView: NSTextView {
             let data = attachment.fileWrapper?.regularFileContents ?? attachment.contents ?? attachment.image?.tiffRepresentation
             do {
                 guard let data else { throw LibraryError.invalidImage }
-                let image = try makeImageAttributedString(data, originalName: attachment.fileWrapper?.filename ?? "粘贴的图片")
+                let image = try makeImageAttributedString(data, originalName: attachment.fileWrapper?.filename ?? uiText("粘贴的图片", "Pasted Image"))
                 result.append(image.1)
             } catch { insertionError = error }
             cursor = attachmentRange.location + attachmentRange.length
@@ -745,7 +745,7 @@ final class NoteTextView: NSTextView {
             undoManager?.registerUndo(withTarget: self) { target in
                 target.applyUndoRatio(session.initialRatio, for: session.id)
             }
-            undoManager?.setActionName("调整图片大小")
+            undoManager?.setActionName(uiText("调整图片大小", "Resize Image"))
             commitDocument()
         }
     }

@@ -18,6 +18,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     public func applicationDidFinishLaunching(_ notification: Notification) {
         do {
             let settings = AppSettings()
+            AppLanguage.current.preference = settings.interfaceLanguage
             let directory = try LibraryStore.applicationDirectory()
             let newLibrary = !FileManager.default.fileExists(atPath: directory.path)
             let store = try LibraryStore(directory: directory, settings: settings)
@@ -29,7 +30,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             item.button?.target = self
             item.button?.action = #selector(statusClicked)
             item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
-            item.button?.toolTip = "打开快捷面板 · \(settings.hotKeyLabel)"
+            item.button?.toolTip = uiText("打开快捷面板 · \(settings.hotKeyLabel)", "Open Quick Panel · \(settings.hotKeyLabel)")
             statusItem = item
             controller.statusItem = item
             controller.onSelectionStart = { [weak self] in
@@ -45,6 +46,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
                 MainActor.assumeIsolated { self?.trackStatusDrag() }
             }
             installMenu()
+            controller.onLanguageChange = { [weak self] in self?.installMenu() }
             controller.onDockChange = { [weak self] in self?.updateDockIcon() }
             controller.captureTools.onPreviewDockChange = controller.onDockChange
             updateDockIcon()
@@ -64,9 +66,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             }
         } catch {
             let alert = NSAlert()
-            alert.messageText = "无法打开 Zavebar 内容库"
+            alert.messageText = uiText("无法打开 Zavebar 内容库", "Couldn’t open the Zavebar library")
             alert.informativeText = error.localizedDescription
-            alert.addButton(withTitle: "退出")
+            alert.addButton(withTitle: uiText("退出", "Quit"))
             alert.runModal()
             NSApp.terminate(nil)
         }
@@ -219,38 +221,38 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             menu.addItem(withTitle: submenu.title, action: nil, keyEquivalent: "").submenu = submenu
         }
 
-        add("打开管理窗口", #selector(showManager), key: "0")
-        add("新建桌面便签", #selector(newDesktopNote))
+        add(uiText("打开管理窗口", "Open Library"), #selector(showManager), key: "0")
+        add(uiText("新建桌面便签", "New Desktop Note"), #selector(newDesktopNote))
         menu.addItem(.separator())
         addShortcut(.screenshot, to: menu)
         addShortcut(.pinClipboard, to: menu)
 
-        let management = NSMenu(title: "贴图管理")
+        let management = NSMenu(title: uiText("贴图管理", "Manage Pins"))
         if pins.canRestoreLast { addShortcut(.restorePin, to: management) }
         let tile = pins.canTileMultiple
         let restore = pins.canRestoreLayout
         if tile || restore {
             if management.numberOfItems > 0 { management.addItem(.separator()) }
-            if tile { add("平铺贴图", #selector(tilePins), to: management) }
-            if restore { add("恢复上次排列", #selector(restorePinLayout), to: management) }
+            if tile { add(uiText("平铺贴图", "Tile Pins"), #selector(tilePins), to: management) }
+            if restore { add(uiText("恢复上次排列", "Restore Last Layout"), #selector(restorePinLayout), to: management) }
         }
         let visibility = pins.pinVisibility
         let passThrough = pins.hasPassThrough
         if visibility.hidden || visibility.visible || passThrough {
             if management.numberOfItems > 0 { management.addItem(.separator()) }
-            if visibility.hidden { add("显示全部贴图", #selector(showPins), to: management) }
-            if visibility.visible { add("隐藏全部贴图", #selector(hidePins), to: management) }
-            if passThrough { add("解除所有贴图的鼠标穿透", #selector(disablePinPassThrough), to: management) }
+            if visibility.hidden { add(uiText("显示全部贴图", "Show All Pins"), #selector(showPins), to: management) }
+            if visibility.visible { add(uiText("隐藏全部贴图", "Hide All Pins"), #selector(hidePins), to: management) }
+            if passThrough { add(uiText("解除所有贴图的鼠标穿透", "Disable Click-Through for All Pins"), #selector(disablePinPassThrough), to: management) }
         }
         attach(management)
-        add("窗口画中画…", #selector(chooseWindowPin))
-        if pins.hasMinimizedPreview { add("恢复画中画", #selector(restorePreview)) }
-        let translation = NSMenu(title: "翻译")
+        add(uiText("窗口画中画…", "Window Picture in Picture…"), #selector(chooseWindowPin))
+        if pins.hasMinimizedPreview { add(uiText("恢复画中画", "Resume Picture in Picture"), #selector(restorePreview)) }
+        let translation = NSMenu(title: uiText("翻译", "Translate"))
         for action in HotKeyAction.translationActions { addShortcut(action, to: translation) }
         attach(translation)
         menu.addItem(.separator())
-        add("设置…", #selector(showSettings), key: ",")
-        add("退出 Zavebar", #selector(quit), key: "q")
+        add(uiText("设置…", "Settings…"), #selector(showSettings), key: ",")
+        add(uiText("退出 Zavebar", "Quit Zavebar"), #selector(quit), key: "q")
     }
 
     private func installMenu() {
@@ -260,42 +262,42 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             let item = app.addItem(withTitle: title, action: selector, keyEquivalent: key)
             item.target = self
         }
-        add("打开管理窗口", #selector(showManager), key: "0")
-        add("新建便签", #selector(newNote), key: "n")
-        add("新建桌面便签", #selector(newDesktopNote))
-        add("添加文件…", #selector(addFiles), key: "o")
+        add(uiText("打开管理窗口", "Open Library"), #selector(showManager), key: "0")
+        add(uiText("新建便签", "New Note"), #selector(newNote), key: "n")
+        add(uiText("新建桌面便签", "New Desktop Note"), #selector(newDesktopNote))
+        add(uiText("添加文件…", "Add Files…"), #selector(addFiles), key: "o")
         app.addItem(.separator())
         for action in HotKeyAction.captureActions { addShortcut(action, to: app) }
-        add("窗口画中画…", #selector(chooseWindowPin))
-        add("恢复画中画", #selector(restorePreview))
-        add("桌面悬浮球", #selector(toggleDesktopFloatingBall))
-        add("平铺贴图", #selector(tilePins))
-        add("恢复上次排列", #selector(restorePinLayout))
-        add("显示全部贴图", #selector(showPins))
-        add("隐藏全部贴图", #selector(hidePins))
-        add("解除所有贴图的鼠标穿透", #selector(disablePinPassThrough))
+        add(uiText("窗口画中画…", "Window Picture in Picture…"), #selector(chooseWindowPin))
+        add(uiText("恢复画中画", "Resume Picture in Picture"), #selector(restorePreview))
+        add(uiText("桌面悬浮球", "Floating Button"), #selector(toggleDesktopFloatingBall))
+        add(uiText("平铺贴图", "Tile Pins"), #selector(tilePins))
+        add(uiText("恢复上次排列", "Restore Last Layout"), #selector(restorePinLayout))
+        add(uiText("显示全部贴图", "Show All Pins"), #selector(showPins))
+        add(uiText("隐藏全部贴图", "Hide All Pins"), #selector(hidePins))
+        add(uiText("解除所有贴图的鼠标穿透", "Disable Click-Through for All Pins"), #selector(disablePinPassThrough))
         app.addItem(.separator())
-        app.addItem(.sectionHeader(title: "翻译"))
+        app.addItem(.sectionHeader(title: uiText("翻译", "Translate")))
         for action in HotKeyAction.translationActions { addShortcut(action, to: app) }
         app.addItem(.separator())
-        let dockMenu = NSMenu(title: "Dock 图标")
+        let dockMenu = NSMenu(title: uiText("Dock 图标", "Dock Icon"))
         for mode in DockMode.allCases {
             let item = dockMenu.addItem(withTitle: mode.title, action: #selector(selectDockMode(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = mode.rawValue
         }
         app.addItem(withTitle: dockMenu.title, action: nil, keyEquivalent: "").submenu = dockMenu
-        add("设置…", #selector(showSettings), key: ",")
+        add(uiText("设置…", "Settings…"), #selector(showSettings), key: ",")
         app.addItem(.separator())
-        add("退出 Zavebar", #selector(quit), key: "q")
+        add(uiText("退出 Zavebar", "Quit Zavebar"), #selector(quit), key: "q")
         let root = NSMenuItem()
         root.submenu = app
         menu.addItem(root)
-        let edit = NSMenu(title: "编辑")
-        for (title, action, key) in [("撤销", "undo:", "z"), ("重做", "redo:", "Z"), ("剪切", "cut:", "x"), ("复制", "copy:", "c"), ("粘贴", "paste:", "v"), ("全选", "selectAll:", "a")] {
+        let edit = NSMenu(title: uiText("编辑", "Edit"))
+        for (title, action, key) in [(uiText("撤销", "Undo"), "undo:", "z"), (uiText("重做", "Redo"), "redo:", "Z"), (uiText("剪切", "Cut"), "cut:", "x"), (uiText("复制", "Copy"), "copy:", "c"), (uiText("粘贴", "Paste"), "paste:", "v"), (uiText("全选", "Select All"), "selectAll:", "a")] {
             edit.addItem(withTitle: title, action: Selector(action), keyEquivalent: key)
         }
-        let editRoot = NSMenuItem(title: "编辑", action: nil, keyEquivalent: "")
+        let editRoot = NSMenuItem(title: uiText("编辑", "Edit"), action: nil, keyEquivalent: "")
         editRoot.submenu = edit
         menu.addItem(editRoot)
         NSApp.mainMenu = menu
@@ -426,7 +428,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             do { try PermissionReturn.scheduleReopen() }
             catch {
                 (controller?.windows.settingsHost as? NativeSettingsController)?.permissions.message =
-                    "无法自动重新打开，请手动退出并重新打开 Zavebar。"
+                    uiText("无法自动重新打开，请手动退出并重新打开 Zavebar。", "Couldn’t reopen automatically. Quit and reopen Zavebar manually.")
                 return .terminateCancel
             }
         }

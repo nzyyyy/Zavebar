@@ -22,7 +22,7 @@ final class CaptureAnnotationSettings {
     // During an active capture the inline inspector must not activate the settings window.
     func build(_ options: CaptureOptions) {
         let pages: [SettingsPage] = [.annotationGeneral, .behavior, .tools, .palette, .shortcuts]
-        options.menu("设置分类", items: ["通用", "工具行为", "工具栏", "色板", "快捷键"], selected: category,
+        options.menu(uiText("设置分类", "Settings Categories"), items: [uiText("通用", "General"), uiText("工具行为", "Tool Behavior"), uiText("工具栏", "Toolbar"), uiText("色板", "Palette"), uiText("快捷键", "Shortcuts")], selected: category,
                      rebuild: true) { [weak self] in self?.category = $0 }
         let page = pages[category]
         for row in build(page) {
@@ -58,15 +58,15 @@ final class CaptureAnnotationSettings {
         let preferences = CaptureAnnotationPreferences.current
         switch page {
         case .annotationGeneral:
-            preference("截图记住上次工具", \.rememberScreenshotTool)
-            preference("贴图记住上次工具", \.rememberPinTool)
-            preference("记住组内最后使用的工具", \.rememberGroupTool)
-            preference("用滚轮调整标注", \.scrollAdjusts)
-            preference("标注可以延伸至选区外", \.allowOutside)
-            choices("二次编辑", preferences.reediting) { CaptureAnnotationPreferences.current.reediting = $0 }
-            preference("右键快速标注", \.quickMark)
-            slider("快速标注边距", preferences.quickPadding, 0...999) { CaptureAnnotationPreferences.current.quickPadding = $0 }
-            button("恢复默认行为") {
+            preference(uiText("截图记住上次工具", "Remember last screenshot tool"), \.rememberScreenshotTool)
+            preference(uiText("贴图记住上次工具", "Remember last pin tool"), \.rememberPinTool)
+            preference(uiText("记住组内最后使用的工具", "Remember last tool in each group"), \.rememberGroupTool)
+            preference(uiText("用滚轮调整标注", "Adjust annotations with the scroll wheel"), \.scrollAdjusts)
+            preference(uiText("标注可以延伸至选区外", "Allow annotations outside selection"), \.allowOutside)
+            choices(uiText("二次编辑", "Re-edit annotations"), preferences.reediting) { CaptureAnnotationPreferences.current.reediting = $0 }
+            preference(uiText("右键快速标注", "Quick markup on right-click"), \.quickMark)
+            slider(uiText("快速标注边距", "Quick markup margin"), preferences.quickPadding, 0...999) { CaptureAnnotationPreferences.current.quickPadding = $0 }
+            button(uiText("恢复默认行为", "Reset Behavior")) {
                 let defaults = CaptureAnnotationPreferences()
                 CaptureAnnotationPreferences.current.scrollAdjusts = defaults.scrollAdjusts
                 CaptureAnnotationPreferences.current.allowOutside = defaults.allowOutside
@@ -74,30 +74,30 @@ final class CaptureAnnotationSettings {
                 CaptureAnnotationPreferences.current.rememberPinTool = defaults.rememberPinTool
             }
         case .behavior:
-            preference("显示图形圆角与内径控制点", \.showShapeControls)
-            preference("显示箭头弯曲控制点", \.showBend)
-            preference("双击箭头编辑说明", \.arrowNoteOnDoubleClick)
-            preference("矩形橡皮擦可二次编辑", \.eraseReediting)
-            preference("荧光笔默认吸附 45°", \.highlightSnap)
+            preference(uiText("显示图形圆角与内径控制点", "Show corner and inner radius handles"), \.showShapeControls)
+            preference(uiText("显示箭头弯曲控制点", "Show arrow bend handles"), \.showBend)
+            preference(uiText("双击箭头编辑说明", "Double-click arrows to edit labels"), \.arrowNoteOnDoubleClick)
+            preference(uiText("矩形橡皮擦可二次编辑", "Allow editing rectangular erasers"), \.eraseReediting)
+            preference(uiText("荧光笔默认吸附 45°", "Snap highlighter to 45° by default"), \.highlightSnap)
             let angles: [CGFloat] = [0, 45, 30, 15, 10, 5]
-            menu("画笔直线规则", items: ["自由角度", "45°", "30°", "15°", "10°", "5°"],
+            menu(uiText("画笔直线规则", "Straight brush strokes"), items: [uiText("自由角度", "Free angle"), "45°", "30°", "15°", "10°", "5°"],
                          selected: angles.firstIndex(of: preferences.angles) ?? 0) {
                 CaptureAnnotationPreferences.current.angles = angles[$0]
             }
-            menu("画笔光标", items: ["十字和圆点", "十字", "圆点"], selected: preferences.pencilCursor ?? 0) {
+            menu(uiText("画笔光标", "Brush cursor"), items: [uiText("十字和圆点", "Crosshair and dot"), uiText("十字", "Crosshair"), uiText("圆点", "Dot")], selected: preferences.pencilCursor ?? 0) {
                 CaptureAnnotationPreferences.current.pencilCursor = $0
             }
-            slider("画笔最大宽度", CGFloat(preferences.pencilMax ?? 120), 1...999) {
+            slider(uiText("画笔最大宽度", "Max brush width"), CGFloat(preferences.pencilMax ?? 120), 1...999) {
                 CaptureAnnotationPreferences.current.pencilMax = Int($0)
             }
-            preference("删除序号时补号", \.fillNumberGaps)
-            preference("数字序号从零开始", \.startAtZero)
-            toggle("跨图片连续计数", preferences.globalCount) {
+            preference(uiText("删除序号时补号", "Renumber after deletion"), \.fillNumberGaps)
+            preference(uiText("数字序号从零开始", "Start numbering at zero"), \.startAtZero)
+            toggle(uiText("跨图片连续计数", "Continue numbering across images"), preferences.globalCount) {
                 CaptureAnnotationPreferences.current.globalCount = $0
                 if !$0 { CaptureAnnotationPreferences.current.nextNumbers = [:] }
             }
-            preference("进入自动马赛克后处理隐私目标", \.autoPrivacy)
-            preference("截图时自动添加水印", \.automaticWatermark)
+            preference(uiText("进入自动马赛克后处理隐私目标", "Redact on entering Auto Mosaic"), \.autoPrivacy)
+            preference(uiText("截图时自动添加水印", "Watermark screenshots automatically"), \.automaticWatermark)
         case .tools:
             toolbarOptions()
         case .palette:
@@ -106,13 +106,13 @@ final class CaptureAnnotationSettings {
         case .shortcuts:
             shortcutOptions()
         case .style:
-            slider("矩形线宽", CGFloat(preferences.sizes[.rectangle] ?? 3), 1...120) {
+            slider(uiText("矩形线宽", "Rectangle line width"), CGFloat(preferences.sizes[.rectangle] ?? 3), 1...120) {
                 CaptureAnnotationPreferences.current.sizes[.rectangle] = Int($0)
             }
-            choices("矩形线型", preferences.styles[.rectangle]?.line ?? .solid) {
+            choices(uiText("矩形线型", "Rectangle line style"), preferences.styles[.rectangle]?.line ?? .solid) {
                 CaptureAnnotationPreferences.current.styles[.rectangle, default: CaptureStyle()].line = $0
             }
-            button("恢复默认样式") {
+            button(uiText("恢复默认样式", "Reset Styles")) {
                 CaptureAnnotationPreferences.current.sizes[.rectangle] = nil
                 CaptureAnnotationPreferences.current.styles[.rectangle]?.line = nil
             }
@@ -130,13 +130,13 @@ final class CaptureAnnotationSettings {
     private func paletteOptions(highlighter: Bool) {
         let key = highlighter ? \CaptureAnnotationPreferences.highlighterPalette : \CaptureAnnotationPreferences.palette
         let colors = CaptureAnnotationPreferences.current[keyPath: key] ?? MarkupDocument.colors.map(CaptureColor.init)
-        palette(highlighter ? "荧光笔色板" : "常用色板", colors.map(\.hex).joined(separator: " ")) { text in
+        palette(highlighter ? uiText("荧光笔色板", "Highlighter Palette") : uiText("常用色板", "Standard Palette"), colors.map(\.hex).joined(separator: " ")) { text in
             let parts = text.split { $0.isWhitespace || $0 == "," || $0 == "，" }.map(String.init)
             let values = parts.compactMap { CaptureColor(hex: $0) }
             guard !values.isEmpty, values.count == parts.count, values.count <= 10 else { throw AppActionError.invalidRequest }
             CaptureAnnotationPreferences.current[keyPath: key] = values
         }
-        button(highlighter ? "恢复荧光笔色板" : "恢复常用色板") {
+        button(highlighter ? uiText("恢复荧光笔色板", "Reset Highlighter Palette") : uiText("恢复常用色板", "Reset Standard Palette")) {
             CaptureAnnotationPreferences.current[keyPath: key] = nil
         }
     }
@@ -161,12 +161,12 @@ final class CaptureAnnotationSettings {
             }
         }
 
-        menu("工具", items: tools.map(\.title), selected: tools.firstIndex(of: activePreferenceTool) ?? 0) { [weak self] in
+        menu(uiText("工具", "Tool"), items: tools.map(\.title), selected: tools.firstIndex(of: activePreferenceTool) ?? 0) { [weak self] in
             self?.activePreferenceTool = tools[$0]
         }
         let tool = activePreferenceTool
         let index = groups.firstIndex(where: { $0.contains(tool) })
-        menu("所在分组", items: ["隐藏"] + groups.compactMap { $0.first?.title } + ["新建独立分组"],
+        menu(uiText("所在分组", "Group"), items: [uiText("隐藏", "Hide")] + groups.compactMap { $0.first?.title } + [uiText("新建独立分组", "New Group")],
                      selected: index.map { $0 + 1 } ?? 0) { selection in
             var updated = groups
             if let index { updated[index].removeAll { $0 == tool } }
@@ -175,42 +175,42 @@ final class CaptureAnnotationSettings {
             Self.saveGroups(updated)
         }
         if let index {
-            button("设为组内首项") {
+            button(uiText("设为组内首项", "Make First in Group")) {
                 var updated = groups
                 updated[index].removeAll { $0 == tool }
                 updated[index].insert(tool, at: 0)
                 Self.saveGroups(updated)
             }
             if let item = groups[index].firstIndex(of: activePreferenceTool), item > 1 {
-                button("在组内前移") {
+                button(uiText("在组内前移", "Move Earlier in Group")) {
                     var updated = groups
                     updated[index].swapAt(item, item - 1)
                     Self.saveGroups(updated)
                 }
             }
             if let item = groups[index].firstIndex(of: activePreferenceTool), item > 0, item + 1 < groups[index].count {
-                button("在组内后移") {
+                button(uiText("在组内后移", "Move Later in Group")) {
                     var updated = groups
                     updated[index].swapAt(item, item + 1)
                     Self.saveGroups(updated)
                 }
             }
             if index > 0 {
-                button("整组左移") {
+                button(uiText("整组左移", "Move Group Left")) {
                     var updated = groups
                     updated.swapAt(index, index - 1)
                     Self.saveGroups(updated)
                 }
             }
             if index + 1 < groups.count {
-                button("整组右移") {
+                button(uiText("整组右移", "Move Group Right")) {
                     var updated = groups
                     updated.swapAt(index, index + 1)
                     Self.saveGroups(updated)
                 }
             }
         }
-        button("恢复工具栏布局") { Self.saveGroups(CaptureToolbar.defaultGroups) }
+        button(uiText("恢复工具栏布局", "Reset Toolbar")) { Self.saveGroups(CaptureToolbar.defaultGroups) }
     }
 
     private static func saveGroups(_ groups: [[MarkupTool]]) {
@@ -224,7 +224,7 @@ final class CaptureAnnotationSettings {
         for tool in MarkupTool.allCases {
             let shortcuts = CaptureAnnotationPreferences.current.shortcuts ?? CaptureCanvas.defaultShortcuts
             let index = keys.firstIndex { $0.1 == shortcuts[tool] }.map { $0 + 1 } ?? 0
-            menu(tool.title, items: ["无"] + keys.map { "⇧ " + $0.0 }, selected: index) { choice in
+            menu(tool.title, items: [uiText("无", "None")] + keys.map { "⇧ " + $0.0 }, selected: index) { choice in
                 var updated = shortcuts
                 updated[tool] = nil
                 if choice > 0 {
@@ -235,7 +235,7 @@ final class CaptureAnnotationSettings {
                 CaptureAnnotationPreferences.current.shortcuts = updated
             }
         }
-        button("恢复默认快捷键") { CaptureAnnotationPreferences.current.shortcuts = nil }
+        button(uiText("恢复默认快捷键", "Reset Shortcuts")) { CaptureAnnotationPreferences.current.shortcuts = nil }
     }
 
     private func toggle(_ title: String, _ value: Bool, tool: MarkupTool? = nil, action: @escaping (Bool) -> Void) {

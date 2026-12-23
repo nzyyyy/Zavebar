@@ -170,10 +170,22 @@ final class CaptureSelection: NSView {
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
 
-    private static let entryHint = NSAttributedString(string: "拖动框选  ·  点击选择高亮区域  ·  Esc 退出", attributes: [
-        .font: NSFont.systemFont(ofSize: 13, weight: .semibold),
-        .foregroundColor: NSColor.white,
-    ])
+    private var entryHint = makeEntryHint()
+
+    private static func makeEntryHint() -> NSAttributedString {
+        NSAttributedString(string: uiText("拖动框选  ·  点击选择高亮区域  ·  Esc 退出", "Drag to select  ·  Click a highlighted area  ·  Esc to exit"), attributes: [
+            .font: NSFont.systemFont(ofSize: 13, weight: .semibold),
+            .foregroundColor: NSColor.white,
+        ])
+    }
+
+    func refreshLanguage() {
+        entryHint = Self.makeEntryHint()
+        setAccessibilityLabel(uiText("屏幕截图选区", "Screenshot selection"))
+        setAccessibilityHelp(entryHint.string)
+        toolbar?.refreshLanguage()
+        needsDisplay = true
+    }
 
     private static let selectionCursor: NSCursor = {
         let size = CGSize(width: 25, height: 25)
@@ -204,8 +216,8 @@ final class CaptureSelection: NSView {
         globalFrame = CGDisplayBounds(displayID)
         super.init(frame: CGRect(origin: .zero, size: frame.size))
         setAccessibilityElement(true)
-        setAccessibilityLabel("屏幕截图选区")
-        setAccessibilityHelp(Self.entryHint.string)
+        setAccessibilityLabel(uiText("屏幕截图选区", "Screenshot selection"))
+        setAccessibilityHelp(entryHint.string)
         if let snapshot { installSnapshot(snapshot) }
     }
 
@@ -268,7 +280,7 @@ final class CaptureSelection: NSView {
     }
 
     private func drawEntryHint() {
-        let size = Self.entryHint.size()
+        let size = entryHint.size()
         let topInset = window?.screen.map { $0.frame.maxY - $0.visibleFrame.maxY } ?? 0
         let width = min(ceil(size.width) + 28, bounds.width - 32)
         guard width > 28 else { return }
@@ -276,7 +288,7 @@ final class CaptureSelection: NSView {
                            width: width, height: ceil(size.height) + 16)
         NSColor.black.withAlphaComponent(0.86).setFill()
         NSBezierPath(roundedRect: label, xRadius: 10, yRadius: 10).fill()
-        Self.entryHint.draw(in: label.insetBy(dx: 14, dy: 8))
+        entryHint.draw(in: label.insetBy(dx: 14, dy: 8))
     }
 
     private func location(_ event: NSEvent) -> CGPoint {

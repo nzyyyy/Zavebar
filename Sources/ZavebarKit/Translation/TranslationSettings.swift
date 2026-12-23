@@ -98,9 +98,9 @@ enum TranslationLanguages {
     static func label(_ language: Locale.Language) -> String {
         let code = identifier(language)
         switch code {
-        case "zh-Hans": return "简体中文"
-        case "zh-Hant": return "繁体中文"
-        default: return Locale(identifier: "zh-Hans").localizedString(forIdentifier: code) ?? code
+        case "zh-Hans": return uiText("简体中文", "Simplified Chinese")
+        case "zh-Hant": return uiText("繁体中文", "Traditional Chinese")
+        default: return Locale(identifier: uiText("zh-Hans", "en")).localizedString(forIdentifier: code) ?? code
         }
     }
 
@@ -149,40 +149,40 @@ struct TranslationModelEditor: View {
         PanelScrollView(margin: 21) {
             VStack(alignment: .leading, spacing: 10) {
                 Label { Text(TranslationEngine.online.title) } icon: { FoldIcon(TranslationEngine.online.symbol) }.font(.headline)
-                LabeledContent("显示名称") {
-                    TextField("显示名称", text: $draft.name, prompt: Text("默认使用模型 ID")).literalInput(.zavebarSetting).labelsHidden()
+                LabeledContent(uiText("显示名称", "Display name")) {
+                    TextField(uiText("显示名称", "Display name"), text: $draft.name, prompt: Text(uiText("默认使用模型 ID", "Defaults to model ID"))).literalInput(.zavebarSetting).labelsHidden()
                 }
-                Picker("协议", selection: $draft.apiProtocol) {
+                Picker(uiText("协议", "Protocol"), selection: $draft.apiProtocol) {
                     ForEach(ModelTranslationProtocol.allCases) { Text($0.title).tag($0) }
                 }
-                LabeledContent("服务地址") {
-                    TextField("服务地址", text: $draft.address, prompt: Text(draft.apiProtocol.exampleAddress)).literalInput(.zavebarSetting).labelsHidden()
+                LabeledContent(uiText("服务地址", "Service URL")) {
+                    TextField(uiText("服务地址", "Service URL"), text: $draft.address, prompt: Text(draft.apiProtocol.exampleAddress)).literalInput(.zavebarSetting).labelsHidden()
                 }
                 if let endpoint {
                     Text(endpoint.absoluteString).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
-                        .accessibilityLabel("请求地址 \(endpoint.absoluteString)")
+                        .accessibilityLabel(uiText("请求地址 \(endpoint.absoluteString)", "Request URL \(endpoint.absoluteString)"))
                 } else if !draft.address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Text("请输入与所选协议匹配的 HTTPS 地址。").font(.caption).foregroundStyle(.red)
+                    Text(uiText("请输入与所选协议匹配的 HTTPS 地址。", "Enter an HTTPS URL for the selected protocol.")).font(.caption).foregroundStyle(.red)
                 }
-                LabeledContent("模型 ID") {
-                    TextField("模型 ID", text: $draft.model).literalInput(.zavebarSetting).labelsHidden()
+                LabeledContent(uiText("模型 ID", "Model ID")) {
+                    TextField(uiText("模型 ID", "Model ID"), text: $draft.model).literalInput(.zavebarSetting).labelsHidden()
                 }
                 LabeledContent("API Key") {
-                    SecureField("API Key", text: $key, prompt: Text(canKeepKey ? "留空则保留原密钥" : "输入密钥")).literalInput(.zavebarSetting)
+                    SecureField("API Key", text: $key, prompt: Text(canKeepKey ? uiText("留空则保留原密钥", "Leave blank to keep current key") : uiText("输入密钥", "Enter key"))).literalInput(.zavebarSetting)
                         .labelsHidden()
                 }
                 if let error { Text(error).font(.callout).foregroundStyle(.red) }
                 HStack {
                     if !isNew {
-                        Button("删除…", role: .destructive, action: delete)
+                        Button(uiText("删除…", "Delete…"), role: .destructive, action: delete)
                     }
                     Spacer()
-                    if saved { Label { Text("已保存") } icon: { FoldIcon("checkmark.circle") }.foregroundStyle(.secondary) }
-                    Button("取消") {
+                    if saved { Label { Text(uiText("已保存", "Saved")) } icon: { FoldIcon("checkmark.circle") }.foregroundStyle(.secondary) }
+                    Button(uiText("取消", "Cancel")) {
                         if isNew { cancelNew() }
                         else { draft = configuration; key = ""; error = nil; saved = false }
                     }
-                    Button("保存") {
+                    Button(uiText("保存", "Save")) {
                         perform {
                             try save(draft, key)
                             key = ""
@@ -253,7 +253,7 @@ struct TranslationEngineDetail: View {
                 }
                 switch engine {
                 case .apple:
-                    Text("Apple 翻译在设备端运行，不需要 API 配置。")
+                    Text(uiText("Apple 翻译在设备端运行，不需要 API 配置。", "Apple Translate runs on device and requires no API setup."))
                         .font(.callout).foregroundStyle(.secondary)
                 case .online:
                     EmptyView()
@@ -265,11 +265,11 @@ struct TranslationEngineDetail: View {
                 if let error { Text(error).font(.callout).foregroundStyle(.red) }
                 HStack {
                     if saved {
-                        Label { Text("已保存") } icon: { FoldIcon("checkmark.circle") }
+                        Label { Text(uiText("已保存", "Saved")) } icon: { FoldIcon("checkmark.circle") }
                             .font(.callout).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button("保存", action: save).keyboardShortcut(.defaultAction)
+                    Button(uiText("保存", "Save"), action: save).keyboardShortcut(.defaultAction)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -285,14 +285,14 @@ struct TranslationEngineDetail: View {
 
     private var deepLForm: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Toggle("使用 DeepL 官方 API", isOn: tracked($deepLOfficial))
+            Toggle(uiText("使用 DeepL 官方 API", "Use official DeepL API"), isOn: tracked($deepLOfficial))
             if deepLOfficial {
                 LabeledContent("API Key") {
                     SecureField("", text: tracked($deepLKey), prompt: secretPrompt(settings.deepLTranslationConfigured)).literalInput(.zavebarSetting)
                         .labelsHidden().textFieldStyle(.roundedBorder)
                 }
             } else {
-                Text("免密钥模式使用 DeepL 匿名接口，无需 API Key。")
+                Text(uiText("免密钥模式使用 DeepL 匿名接口，无需 API Key。", "Keyless mode uses DeepL’s anonymous service without an API key."))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -300,28 +300,28 @@ struct TranslationEngineDetail: View {
 
     private var youdaoForm: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Toggle("使用有道官方 API", isOn: tracked($youdaoOfficial))
+            Toggle(uiText("使用有道官方 API", "Use official Youdao API"), isOn: tracked($youdaoOfficial))
             if youdaoOfficial {
-                LabeledContent("应用 ID") {
+                LabeledContent(uiText("应用 ID", "App ID")) {
                     TextField("", text: tracked($youdaoID)).literalInput(.zavebarSetting).labelsHidden().textFieldStyle(.roundedBorder)
                 }
-                LabeledContent("应用密钥") {
+                LabeledContent(uiText("应用密钥", "App secret")) {
                     SecureField("", text: tracked($youdaoSecret), prompt: secretPrompt(settings.youdaoTranslationConfigured)).literalInput(.zavebarSetting)
                         .labelsHidden().textFieldStyle(.roundedBorder)
                 }
                 Divider()
-                Text("有道词典（可选）").font(.subheadline.weight(.semibold))
-                LabeledContent("词典应用 ID") {
+                Text(uiText("有道词典（可选）", "Youdao Dictionary (optional)")).font(.subheadline.weight(.semibold))
+                LabeledContent(uiText("词典应用 ID", "Dictionary app ID")) {
                     TextField("", text: tracked($dictionaryID)).literalInput(.zavebarSetting).labelsHidden().textFieldStyle(.roundedBorder)
                 }
-                LabeledContent("词典应用密钥") {
+                LabeledContent(uiText("词典应用密钥", "Dictionary app secret")) {
                     SecureField("", text: tracked($dictionarySecret), prompt: secretPrompt(savedDictionaryID == dictionaryID)).literalInput(.zavebarSetting)
                         .labelsHidden().textFieldStyle(.roundedBorder)
                 }
-                Text("需要单独开通词典 API。配置后，单词和短语会优先查词。")
+                Text(uiText("需要单独开通词典 API。配置后，单词和短语会优先查词。", "Requires separate Dictionary API access. Once configured, words and phrases use dictionary lookup first."))
                     .font(.caption).foregroundStyle(.secondary)
             } else {
-                Text("免密钥模式使用有道匿名接口，自动查词或翻译。")
+                Text(uiText("免密钥模式使用有道匿名接口，自动查词或翻译。", "Keyless mode uses Youdao’s anonymous service for lookup or translation."))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -362,14 +362,14 @@ struct TranslationEngineDetail: View {
         let enteredSecret = youdaoSecret.trimmingCharacters(in: .whitespacesAndNewlines)
         let secret = enteredSecret.isEmpty && stored?.translation.id == id ? stored?.translation.secret ?? "" : enteredSecret
         guard !id.isEmpty, !secret.isEmpty else {
-            error = "请填写有道文本翻译的应用 ID 和应用密钥。"
+            error = uiText("请填写有道文本翻译的应用 ID 和应用密钥。", "Enter your Youdao Translation app ID and secret.")
             return false
         }
         let dictID = dictionaryID.trimmingCharacters(in: .whitespacesAndNewlines)
         let enteredDictSecret = dictionarySecret.trimmingCharacters(in: .whitespacesAndNewlines)
         let dictSecret = enteredDictSecret.isEmpty && stored?.dictionary?.id == dictID ? stored?.dictionary?.secret ?? "" : enteredDictSecret
         guard dictID.isEmpty == dictSecret.isEmpty else {
-            error = "请同时填写词典应用 ID 和应用密钥。留空可仅使用文本翻译。"
+            error = uiText("请同时填写词典应用 ID 和应用密钥。留空可仅使用文本翻译。", "Enter both dictionary credentials or leave both blank for translation only.")
             return false
         }
         try YoudaoTranslation.save(.init(translation: .init(id: id, secret: secret),
@@ -388,6 +388,6 @@ struct TranslationEngineDetail: View {
     }
 
     private func secretPrompt(_ configured: Bool) -> Text {
-        Text(configured ? "留空则保留原密钥" : "输入密钥")
+        Text(configured ? uiText("留空则保留原密钥", "Leave blank to keep current key") : uiText("输入密钥", "Enter key"))
     }
 }

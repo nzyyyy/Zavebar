@@ -20,7 +20,7 @@ extension AppController {
         picker.canChooseDirectories = true
         picker.canChooseFiles = true
         picker.allowsMultipleSelection = true
-        picker.prompt = "添加"
+        picker.prompt = uiText("添加", "Add")
         presentFilePanel(picker, origin: origin) { [weak self] result in
             if result == .OK { _ = self?.addFiles(picker.urls, origin: origin) }
         }
@@ -63,7 +63,7 @@ extension AppController {
 
     func pasteFiles(origin: OperationOrigin = .background) {
         guard let urls = NSPasteboard.general.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty else {
-            store.notify("剪贴板中没有文件。", level: .warning)
+            store.notify(uiText("剪贴板中没有文件。", "No files on the clipboard."), level: .warning)
             return
         }
         addFiles(urls, origin: origin)
@@ -73,7 +73,7 @@ extension AppController {
         let picker = NSOpenPanel()
         picker.canChooseDirectories = true
         picker.canChooseFiles = true
-        picker.prompt = "重新关联"
+        picker.prompt = uiText("重新关联", "Relink")
         picker.message = reference.name
         presentFilePanel(picker, origin: origin) { [weak self] result in
             guard result == .OK, let url = picker.url else { return }
@@ -155,16 +155,16 @@ extension AppController {
             guard let imageURL = store.imageURL(for: record) else { throw LibraryError.missingImage }
             let metadata = try ImageContent.metadata(at: imageURL)
             let picker = NSSavePanel()
-            picker.nameFieldStringValue = "图片." + metadata.fileExtension
+            picker.nameFieldStringValue = uiText("图片.", "Image.") + metadata.fileExtension
             if let type = UTType(metadata.typeIdentifier) { picker.allowedContentTypes = [type] }
-            picker.prompt = "导出"
+            picker.prompt = uiText("导出", "Export")
             presentFilePanel(picker, origin: origin) { [weak self] result in
                 guard let self, result == .OK, let url = picker.url else { return }
                 let surface: LibraryNotice.Surface = origin == .quickPanel ? .quick : .library
                 do {
                     try self.actions.exportImage(record, to: url)
-                    self.store.notify("图片已导出", level: .success, surface: surface)
-                } catch { self.store.notify("图片导出失败：\(error.localizedDescription)", surface: surface) }
+                    self.store.notify(uiText("图片已导出", "Image exported"), level: .success, surface: surface)
+                } catch { self.store.notify(uiText("图片导出失败：\(error.localizedDescription)", "Image export failed: \(error.localizedDescription)"), surface: surface) }
             }
         } catch { store.notify(error.localizedDescription) }
     }
@@ -207,7 +207,7 @@ extension AppController {
         let permanent = Set(active.filter { !$0.isProtected }.map(\.id))
         guard active.count == request.ids.count, permanent == request.permanentIDs else {
             guard !active.isEmpty else {
-                store.notify("所选记录已移除。", level: .warning, surface: request.origin == .quickPanel ? .quick : .library)
+                store.notify(uiText("所选记录已移除。", "The selected record was removed."), level: .warning, surface: request.origin == .quickPanel ? .quick : .library)
                 return
             }
             let updated = DeleteRequest(origin: request.origin, ids: Set(active.map(\.id)), permanentIDs: permanent,
@@ -226,10 +226,10 @@ extension AppController {
         let target: LibraryNotice.Surface = origin == .quickPanel ? .quick : .library
         guard store.delete(ids, now: now) else { return }
         if recoverable {
-            store.notify("已移到最近删除，保留 \(HistoryLimits.trashDays) 天", level: .success,
+            store.notify(uiText("已移到最近删除，保留 \(HistoryLimits.trashDays) 天", "Moved to Recently Deleted for \(HistoryLimits.trashDays) days"), level: .success,
                          action: .undoDelete(ids, now), surface: target)
         } else {
-            store.notify("已删除 \(ids.count) 条记录", level: .success, surface: target)
+            store.notify(uiText("已删除 \(ids.count) 条记录", "Deleted \(englishCount(ids.count, "record"))"), level: .success, surface: target)
         }
     }
 
@@ -255,7 +255,7 @@ extension AppController {
             let valid = store.records.filter { ids.contains($0.id) && $0.deletedAt == date }
             guard valid.count == ids.count else {
                 store.clearNotice(notice)
-                store.notify("记录状态已变化，请在最近删除中查看。", level: .warning, surface: notice.surface)
+                store.notify(uiText("记录状态已变化，请在最近删除中查看。", "Record changed. Check Recently Deleted."), level: .warning, surface: notice.surface)
                 return
             }
             if store.restore(ids) { store.clearNotice(notice) }

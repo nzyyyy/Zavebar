@@ -10,13 +10,13 @@ extension LibraryStore {
         let values = try? url.resourceValues(forKeys: [.contentTypeKey, .fileSizeKey])
         let type = values?.contentType?.localizedDescription
             ?? UTType(filenameExtension: url.pathExtension)?.localizedDescription
-            ?? (first.isDirectory ? "文件夹" : "文件")
-        var components = [references.count > 1 ? "\(references.count) 项" : type]
+            ?? (first.isDirectory ? uiText("文件夹", "Folder") : uiText("文件", "File"))
+        var components = [references.count > 1 ? uiText("\(references.count) 项", "\(references.count) items") : type]
         if references.count == 1, let size = values?.fileSize {
             components.append(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))
         }
         if references.contains(where: { !fileIsAvailable($0) }) {
-            components.append("引用不可用")
+            components.append(uiText("引用不可用", "Reference unavailable"))
         }
         components.append(first.path)
         return components.joined(separator: " · ")
@@ -29,7 +29,7 @@ enum LibraryTime {
             return date.formatted(.dateTime.hour().minute())
         }
         if calendar.isDateInYesterday(date) {
-            return "昨天"
+            return uiText("昨天", "Yesterday")
         }
         if calendar.isDate(date, equalTo: now, toGranularity: .year) {
             return date.formatted(.dateTime.month(.twoDigits).day(.twoDigits))

@@ -40,20 +40,20 @@ struct NativeLibraryTests {
         let field = try #require(host.searchField)
         let frame = field.convert(field.bounds, to: nil)
         #expect(window.firstResponder === window)
-        for action in ["取消", "应用", "重置"] {
-            if action == "重置" { try #require(host.applyScope(.init(source: .manual, favoritesOnly: true))) }
+        for action in [uiText("取消", "Cancel"), uiText("应用", "Apply"), uiText("重置", "Reset")] {
+            if action == uiText("重置", "Reset") { try #require(host.applyScope(.init(source: .manual, favoritesOnly: true))) }
             let existing = NSApp.windows.filter(\.isVisible)
             try click(window, x: frame.maxX + 12 + 8 + 15, y: frame.midY) // 搜索框右边距、间距和筛选按钮半宽
             try await Task.sleep(for: .milliseconds(350))
             let popover = try #require(NSApp.windows.first { !existing.contains($0) && $0.isVisible && $0.canBecomeKey })
             #expect(popover.firstResponder === popover)
-            if action == "取消" {
+            if action == uiText("取消", "Cancel") {
                 popover.selectNextKeyView(nil)
                 #expect(popover.firstResponder !== popover)
                 popover.cancelOperation(nil)
             } else {
                 let content = try #require(popover.contentView)
-                if action == "重置" {
+                if action == uiText("重置", "Reset") {
                     try click(popover, x: 50, y: 38)
                     try await Task.sleep(for: .milliseconds(80))
                     #expect(popover.isVisible)
@@ -136,7 +136,7 @@ struct NativeLibraryTests {
         #expect(host.applyScope(LibraryOptions(source: .clipboard, favoritesOnly: true)))
         #expect(host.rows.map(\.id) == [rows[0].id])
         #expect(host.hasScope)
-        #expect(host.searchPrompt == "搜索筛选结果")
+        #expect(host.searchPrompt == uiText("搜索筛选结果", "Search filtered records"))
         #expect(host.applyScope(.init()))
         #expect(host.rows.count == 6)
         host.search("周五")
@@ -144,7 +144,7 @@ struct NativeLibraryTests {
         #expect(host.rows.isEmpty)
         #expect(host.setFilter(.all, source: .all, favoritesOnly: false))
         #expect(!host.hasScope && controller.mainQuery == "周五")
-        #expect(host.searchPrompt == "搜索全部记录")
+        #expect(host.searchPrompt == uiText("搜索全部记录", "Search all records"))
         #expect(host.rows.map(\.id) == [rows[0].id])
         host.search("refused")
         #expect(host.rows.map(\.id) == [rows[2].id])
@@ -197,15 +197,15 @@ struct NativeLibraryTests {
             #expect(host.batch == batch)
         }
         #expect(host.recordMenu.makeMenu(for: batch).items.filter { !$0.isSeparatorItem }.map(\.title)
-                == ["已选择 3 项", "收藏剩余 2 项", "删除 3 项…"])
+                == [uiText("已选择 3 项", "Selected: 3"), uiText("收藏剩余 2 项", "Favorite Remaining (2)"), uiText("删除 3 项…", "Delete (3)…")])
         host.perform(.delete, batch: batch)
         #expect(env.controller.pendingDeletion?.ids == batch.ids)
         #expect(env.controller.pendingDeletion?.permanentCount == 2)
         env.controller.pendingDeletion = nil
         host.perform(.star, batch: batch)
         let favorites = try #require(host.batch)
-        #expect(favorites.actionTitle == "取消收藏 3 项")
-        #expect(favorites.deleteTitle == "移到最近删除（3 项）…")
+        #expect(favorites.actionTitle == uiText("取消收藏 3 项", "Unfavorite (3)"))
+        #expect(favorites.deleteTitle == uiText("移到最近删除（3 项）…", "Move to Recently Deleted (3)…"))
         host.perform(.delete, batch: batch)
         #expect(env.controller.pendingDeletion == nil)
         #expect(host.prepareContextMenu(for: rows[3].id))
@@ -213,7 +213,7 @@ struct NativeLibraryTests {
         host.perform(.star, batch: favorites)
         #expect(rows.prefix(3).allSatisfy { $0.isFavorite })
         host.select(rows[4].id, command: true)
-        #expect(host.batch?.deleteTitle == "永久删除 2 项…")
+        #expect(host.batch?.deleteTitle == uiText("永久删除 2 项…", "Delete Permanently (2)…"))
         host.clearSelection()
         _ = try env.store.capture(.text("refresh"))
         host.refresh()
@@ -237,7 +237,7 @@ struct NativeLibraryTests {
         #expect(batch.ids == [rows[0].id, rows[2].id])
         #expect(host.prepareContextMenu(for: rows[0].id))
         #expect(host.recordMenu.makeMenu(for: batch).items.filter { !$0.isSeparatorItem }.map(\.title)
-                == ["已选择 2 项", "恢复 2 项", "彻底删除 2 项…"])
+                == [uiText("已选择 2 项", "Selected: 2"), uiText("恢复 2 项", "Restore (2)"), uiText("彻底删除 2 项…", "Delete Permanently (2)…")])
         host.perform(.delete, batch: batch)
         #expect(host.pendingPurge == batch.ids)
         host.pendingPurge = nil
@@ -443,7 +443,7 @@ struct NativeLibraryTests {
         editor.content.append(NSAttributedString(string: "追加"))
         editor.commitDocument()
         #expect(note.body == "来自另一个窗口")
-        let copy = try #require(env.store.records.first { $0.title.hasPrefix("冲突副本") })
+        let copy = try #require(env.store.records.first { $0.title.hasPrefix(uiText("冲突副本", "Conflict copy")) })
         #expect(copy.body == "图文便签追加")
         let copyData = try #require(copy.noteDocumentData)
         let copyImage = try #require(try NoteDocument.decode(copyData).images.first)
@@ -459,7 +459,7 @@ struct NativeLibraryTests {
         copyTitle.dirty = true
         #expect(host.finishEditing())
         #expect(copy.title == "外部标题")
-        #expect(env.store.records.contains { $0.title.hasPrefix("冲突副本") && $0.title.contains("草稿标题") })
+        #expect(env.store.records.contains { $0.title.hasPrefix(uiText("冲突副本", "Conflict copy")) && $0.title.contains("草稿标题") })
         copyTitle.stringValue = String(repeating: "字", count: 4000)
         copyTitle.dirty = true
         #expect(!host.finishEditing())
@@ -564,7 +564,7 @@ extension NativeLibraryTests {
         #expect(!env.store.delete(note))
         c.showDesktopNote(note)
         #expect(c.windows.noteEditorID == note.id && c.desktopNotes.panels.isEmpty)
-        independent.stringValue = "独立编辑"
+        independent.stringValue = uiText("独立编辑", "Open in Editor")
         c.showDesktopNote(note)
         let panel = try #require(c.desktopNotes.panels[note.id])
         panel.setFrameOrigin(NSPoint(x: -20000, y: -20000))
@@ -637,12 +637,12 @@ extension NativeLibraryTests {
         editor.commitDocument()
         #expect(editor.hasPendingEdit && !host.finishEditing())
         #expect(!env.store.delete(note))
-        #expect(!env.store.records.contains { $0.title.hasPrefix("冲突副本") })
+        #expect(!env.store.records.contains { $0.title.hasPrefix(uiText("冲突副本", "Conflict copy")) })
         let notice = try #require(env.store.notice)
         try FileManager.default.moveItem(at: backup, to: source)
         host.retry(notice)
         #expect(!editor.hasPendingEdit && note.body == "图文便签快捷面板")
-        let copy = try #require(env.store.records.first { $0.title.hasPrefix("冲突副本") })
+        let copy = try #require(env.store.records.first { $0.title.hasPrefix(uiText("冲突副本", "Conflict copy")) })
         #expect(copy.body == "图文便签内容库")
         #expect(try env.store.noteAttachmentData(for: copy, image: image) == Data(contentsOf: source))
     }
@@ -812,11 +812,11 @@ extension NativeLibraryTests {
         let env = try TestEnvironment()
         defer { env.cleanUp() }
         let c = env.controller
-        let record = try env.store.capture(.text("撤销"), favorite: true)
+        let record = try env.store.capture(.text(uiText("撤销", "Undo")), favorite: true)
         env.store.notify("保存失败", action: .retrySave, surface: .quick)
         c.requestDeletion(of: [record], origin: .quickPanel)
         let undo = try #require(env.store.toast(for: .quick))
-        #expect(undo.action?.title == "撤销")
+        #expect(undo.action?.title == uiText("撤销", "Undo"))
         c.handleNotice(undo)
         #expect(record.deletedAt == nil)
         c.requestDeletion(of: [record], origin: .quickPanel)
@@ -835,9 +835,9 @@ extension NativeLibraryTests {
         let menu = RecordMenu()
         let items = menu.makeMenu(for: text).items
         #expect(items.compactMap { $0.representedObject as? String } == ["copy", "open-preview", "pin-record", "convert", "star", "delete"])
-        #expect(items.contains { $0.title == "取消收藏" })
+        #expect(items.contains { $0.title == uiText("取消收藏", "Unfavorite") })
         try #require(env.store.delete(text))
-        #expect(menu.makeMenu(for: text).items.map(\.title) == ["恢复", "彻底删除…"])
+        #expect(menu.makeMenu(for: text).items.map(\.title) == [uiText("恢复", "Restore"), uiText("彻底删除…", "Delete Permanently…")])
         let note = try #require(env.store.newNote())
         #expect(menu.makeMenu(for: note).items.compactMap { $0.representedObject as? String } == ["copy", "open-native-note", "desktop-note", "star", "delete"])
     }

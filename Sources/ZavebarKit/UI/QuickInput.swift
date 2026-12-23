@@ -57,7 +57,7 @@ extension NoteDetailHost {
 struct QuickInput: NSViewRepresentable {
     let controller: AppController
     let note: LibraryRecord?
-    var prompt: String = "搜索全部记录"
+    var prompt: String = uiText("搜索全部记录", "Search all records")
     var origin: OperationOrigin = .quickPanel
     var titleFont: NSFont = .boldSystemFont(ofSize: 25)
     var focusWhenEmpty: Bool = true
@@ -133,7 +133,7 @@ struct QuickInput: NSViewRepresentable {
             if let note {
                 let surface = LibraryNotice.Surface.note(window, id: note.id, origin: origin)
                 guard note.deletedAt == nil, value.utf8.count <= 10_000 else {
-                    store.notify("便签标题无法保存，请检查长度或记录状态。", action: .retrySave, surface: surface, recordID: note.id)
+                    store.notify(uiText("便签标题无法保存，请检查长度或记录状态。", "Can’t save note title. Check its length or the record status."), action: .retrySave, surface: surface, recordID: note.id)
                     return false
                 }
                 if base != note.title && value != note.title {

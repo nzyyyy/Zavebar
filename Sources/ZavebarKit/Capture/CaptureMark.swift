@@ -5,20 +5,20 @@ enum MarkupTool: String, CaseIterable, Codable {
 
     var title: String {
         switch self {
-        case .rectangle: "矩形"
-        case .ellipse: "椭圆"
-        case .arrow: "箭头"
-        case .pencil: "画笔"
-        case .highlight: "荧光笔"
-        case .text: "文字"
-        case .number: "序号"
-        case .mosaic: "马赛克"
-        case .autoMosaic: "自动马赛克"
-        case .line: "直线／折线"
-        case .eraser: "橡皮擦"
-        case .spotlight: "聚光灯"
-        case .magnifier: "放大镜"
-        case .watermark: "水印"
+        case .rectangle: uiText("矩形", "Rectangle")
+        case .ellipse: uiText("椭圆", "Ellipse")
+        case .arrow: uiText("箭头", "Arrow")
+        case .pencil: uiText("画笔", "Brush")
+        case .highlight: uiText("荧光笔", "Highlighter")
+        case .text: uiText("文字", "Text")
+        case .number: uiText("序号", "Number")
+        case .mosaic: uiText("马赛克", "Mosaic")
+        case .autoMosaic: uiText("自动马赛克", "Auto Mosaic")
+        case .line: uiText("直线／折线", "Line / Polyline")
+        case .eraser: uiText("橡皮擦", "Eraser")
+        case .spotlight: uiText("聚光灯", "Spotlight")
+        case .magnifier: uiText("放大镜", "Magnifier")
+        case .watermark: uiText("水印", "Watermark")
         }
     }
 
@@ -45,7 +45,7 @@ enum MarkupTool: String, CaseIterable, Codable {
 enum HighlightShape: String, Codable, CaseIterable {
     case line, rectangle
 
-    var title: String { self == .line ? "直线" : "矩形" }
+    var title: String { self == .line ? uiText("直线", "Line") : uiText("矩形", "Rectangle") }
 }
 
 struct CaptureMark: Codable, Equatable {

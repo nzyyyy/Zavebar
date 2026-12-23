@@ -131,7 +131,7 @@ struct NativeTranslationEvidence {
         let start = CACurrentMediaTime()
         c.translation.open(.input, from: nil, menuAnchor: nil)
         c.translation.isPinned = true
-        let window = try #require(NSApp.windows.first { $0.title == "Zavebar 翻译" })
+        let window = try #require(NSApp.windows.first { $0.title == uiText("Zavebar 翻译", "Zavebar Translate") })
         window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
         let root = try #require(window.contentView)
         let host = try #require(c.translation.nativeHost)

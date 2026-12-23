@@ -87,7 +87,7 @@ struct DesktopNoteTests {
         let document = try NoteDocument.decode(#require(saved))
         try store.saveQuickConflict(note, title: note.displayTitle, document: document)
         #expect(note.noteDocumentData == saved)
-        let copy = try #require(store.records.first { $0.title.hasPrefix("冲突副本") })
+        let copy = try #require(store.records.first { $0.title.hasPrefix(uiText("冲突副本", "Conflict copy")) })
         #expect(copy.body == note.body)
         let copyData = try #require(copy.noteDocumentData)
         let copyImage = try #require(try NoteDocument.decode(copyData).images.first)

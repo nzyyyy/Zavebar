@@ -18,24 +18,24 @@ struct DeleteRequest: Identifiable {
     var unfavoriteIDs: Set<UUID>?
 
     var title: String {
-        if unfavoriteIDs != nil { return "取消收藏并永久清理？" }
-        if permanentCount == 0 { return "将 \(ids.count) 条记录移到最近删除？" }
-        return protectedCount == 0 ? "永久删除 \(ids.count) 条记录？" : "删除所选的 \(ids.count) 条记录？"
+        if unfavoriteIDs != nil { return uiText("取消收藏并永久清理？", "Remove from favorites and permanently delete?") }
+        if permanentCount == 0 { return uiText("将 \(ids.count) 条记录移到最近删除？", "Move \(englishCount(ids.count, "record")) to Recently Deleted?") }
+        return protectedCount == 0 ? uiText("永久删除 \(ids.count) 条记录？", "Permanently delete \(englishCount(ids.count, "record"))?") : uiText("删除所选的 \(ids.count) 条记录？", "Delete the \(englishCount(ids.count, "selected record"))?")
     }
     var confirmTitle: String {
-        if unfavoriteIDs != nil { return "取消收藏并清理" }
-        if permanentCount == 0 { return "移到最近删除" }
-        return protectedCount == 0 ? "永久删除" : "删除 \(ids.count) 条记录"
+        if unfavoriteIDs != nil { return uiText("取消收藏并清理", "Unfavorite and Delete") }
+        if permanentCount == 0 { return uiText("移到最近删除", "Move to Recently Deleted") }
+        return protectedCount == 0 ? uiText("永久删除", "Delete Permanently") : uiText("删除 \(ids.count) 条记录", "Delete \(englishCount(ids.count, "Record"))")
     }
     var message: String {
         if let unfavoriteIDs {
             let selected = permanentIDs.intersection(unfavoriteIDs).count
-            return "按当前保留规则，将永久删除所选记录中的 \(selected) 条和其他历史中的 \(permanentCount - selected) 条，包括对应的本地附件。原始引用文件不受影响。此操作无法撤销。"
+            return uiText("按当前保留规则，将永久删除所选记录中的 \(selected) 条和其他历史中的 \(permanentCount - selected) 条，包括对应的本地附件。原始引用文件不受影响。此操作无法撤销。", "Your retention rules will permanently delete \(englishCount(selected, "selected record")) and \(englishCount(permanentCount - selected, "other history record")), including local attachments. Original files will be kept. This cannot be undone.")
         }
-        var lines: [String] = changed ? ["记录或保护状态已变化，请重新确认。"] : []
-        if permanentCount > 0 { lines.append("\(permanentCount) 条普通历史将被永久删除，无法恢复。") }
-        if protectedCount > 0 { lines.append("\(protectedCount) 条记录将移到最近删除，保留 \(HistoryLimits.trashDays) 天。") }
-        if includesFiles { lines.append("文件记录只删除 Zavebar 引用，不会删除原文件。") }
+        var lines: [String] = changed ? [uiText("记录或保护状态已变化，请重新确认。", "Records or protection settings changed. Please confirm again.")] : []
+        if permanentCount > 0 { lines.append(uiText("\(permanentCount) 条普通历史将被永久删除，无法恢复。", "\(englishCount(permanentCount, "history record")) will be permanently deleted. This cannot be undone.")) }
+        if protectedCount > 0 { lines.append(uiText("\(protectedCount) 条记录将移到最近删除，保留 \(HistoryLimits.trashDays) 天。", "\(englishCount(protectedCount, "record")) will stay in Recently Deleted for \(HistoryLimits.trashDays) days.")) }
+        if includesFiles { lines.append(uiText("文件记录只删除 Zavebar 引用，不会删除原文件。", "Only Zavebar references will be removed. Original files will be kept.")) }
         return lines.joined(separator: "\n")
     }
 }
@@ -124,6 +124,7 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
     @ObservationIgnored private var cleanupTimer: Timer?
     @ObservationIgnored private var activationObserver: NSObjectProtocol?
     @ObservationIgnored var statusItem: NSStatusItem?
+    @ObservationIgnored var onLanguageChange: (() -> Void)?
     @ObservationIgnored var onPermissionRestart: (() -> Void)?
     @ObservationIgnored var onDockChange: (() -> Void)?
     @ObservationIgnored var onSelectionStart: (() -> Void)?
@@ -180,7 +181,7 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
         hotKey.onPress = { [weak self] in self?.performShortcut($0) }
         for action in HotKeyAction.allCases {
             do { try hotKey.register(action, shortcut: settings.shortcut(for: action)) }
-            catch { store.notify("\(action.title)：\(error.localizedDescription)") }
+            catch { store.notify("\(action.title)\(uiText("：", ": "))\(error.localizedDescription)") }
         }
         localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             let consumed = MainActor.assumeIsolated {
@@ -355,6 +356,21 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
                                     hasMinimizedPreview: captureTools.hasMinimizedPreview)
     }
 
+    func setInterfaceLanguage(_ language: AppLanguage) {
+        guard language != settings.interfaceLanguage else { return }
+        settings.interfaceLanguage = language
+        AppLanguage.current.preference = language
+        windows.settingsHost?.window.title = uiText("设置", "Settings")
+        statusItem?.button?.toolTip = uiText("打开快捷面板 · ", "Open Quick Panel · ") + settings.hotKeyLabel
+        translation.refreshLanguage()
+        for tab in desktopNotes.tabs.values {
+            tab.setStack(index: 0, count: 1, title: uiText("展开桌面便签", "Expand Desktop Note"))
+        }
+        floatingBall?.refreshLanguage()
+        captureTools.refreshLanguage()
+        onLanguageChange?()
+    }
+
     func setDockMode(_ mode: DockMode) {
         settings.dockMode = mode
         onDockChange?()
@@ -456,7 +472,7 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
     func copy(_ record: LibraryRecord, pathsOnly: Bool = false, origin: OperationOrigin = .manager) -> Bool {
         guard actions.copy(record, pathsOnly: pathsOnly) else { return false }
         if pathsOnly {
-            store.notify("已复制路径", level: .success, surface: origin == .quickPanel ? .quick : .library)
+            store.notify(uiText("已复制路径", "Path copied"), level: .success, surface: origin == .quickPanel ? .quick : .library)
         } else { markCopied(record, origin: origin) }
         if panel?.isVisible != true && windows.mainWindow?.isVisible != true { flashCopyConfirmation() }
         return true
@@ -473,7 +489,7 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
             return
         }
         guard !record.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            store.notify("便签没有可复制的正文", level: .warning, surface: origin == .quickPanel ? .quick : .library)
+            store.notify(uiText("便签没有可复制的正文", "No note text to copy"), level: .warning, surface: origin == .quickPanel ? .quick : .library)
             return
         }
         do {
@@ -575,7 +591,7 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
 
     func convertToNote(_ source: LibraryRecord, origin: OperationOrigin) {
         guard origin != .manager || finishLibraryDraft(), let record = store.makeNote(from: source) else { return }
-        store.notify("已转为便签，原记录已保留", level: .success)
+        store.notify(uiText("已转为便签，原记录已保留", "Note created. Original kept."), level: .success)
         revealNote(record, origin: origin)
     }
 
@@ -678,7 +694,7 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
             try hotKey.register(action, shortcut: combination)
             if action == .peekPins { captureTools.endPinPeek() }
             settings.setShortcut(combination, for: action)
-            if action == .quickPanel { statusItem?.button?.toolTip = "打开快捷面板 · " + combination.label }
+            if action == .quickPanel { statusItem?.button?.toolTip = uiText("打开快捷面板 · ", "Open Quick Panel · ") + combination.label }
             NSApp?.mainMenu?.items.first?.submenu?.update()
             return true
         } catch { return false }

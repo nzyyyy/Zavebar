@@ -4,6 +4,15 @@ import SwiftUI
 struct DesktopNoteState: Codable, Equatable {
     enum Tint: String, Codable, CaseIterable {
         case standard = "跟随主题", yellow = "浅黄", mint = "薄荷", blue = "天蓝", pink = "玫瑰"
+        var title: String {
+            switch self {
+            case .standard: uiText(rawValue, "Match Theme")
+            case .yellow: uiText(rawValue, "Yellow")
+            case .mint: uiText(rawValue, "Mint")
+            case .blue: uiText(rawValue, "Sky Blue")
+            case .pink: uiText(rawValue, "Rose")
+            }
+        }
         var color: Color {
             switch self {
             case .standard: .clear
@@ -54,7 +63,7 @@ final class DesktopNoteManager: NSObject, NSWindowDelegate {
                 panel.orderFrontRegardless()
                 panel.clearAutomaticFocus()
             }
-        } catch { controller.store.notify("无法恢复桌面便签：\(error.localizedDescription)") }
+        } catch { controller.store.notify(uiText("无法恢复桌面便签：\(error.localizedDescription)", "Couldn’t restore desktop notes: \(error.localizedDescription)")) }
     }
 
     func show(_ record: LibraryRecord) {
@@ -119,7 +128,7 @@ final class DesktopNoteManager: NSObject, NSWindowDelegate {
         panel.setDockEdge(edge)
         panel.setFrame(position.window, display: false)
         panel.rememberFrame()
-        let tab = PinDockTab(edge: edge, frame: position.tab, title: "展开桌面便签")
+        let tab = PinDockTab(edge: edge, frame: position.tab, title: uiText("展开桌面便签", "Expand Desktop Note"))
         tab.onExpand = { [weak self] in self?.expand(id) }
         tabs[id] = tab
         panel.orderOut(nil)
@@ -192,7 +201,7 @@ final class DesktopNoteManager: NSObject, NSWindowDelegate {
         pendingSave?.cancel()
         do {
             try JSONEncoder().encode(panels.values.map(\.state)).write(to: url, options: .atomic)
-        } catch { controller.store.notify("桌面便签布局保存失败：\(error.localizedDescription)") }
+        } catch { controller.store.notify(uiText("桌面便签布局保存失败：\(error.localizedDescription)", "Couldn’t save desktop note layout: \(error.localizedDescription)")) }
     }
 
     func stop() {
@@ -326,34 +335,34 @@ private struct DesktopNoteView: View {
         let theme = controller.settings.workspaceTheme
         return VStack(spacing: 0) {
             HStack(spacing: 9) {
-                Text(collapsed ? record.displayTitle : "便签")
+                Text(collapsed ? record.displayTitle : uiText("便签", "Note"))
                     .font(.headline).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                     .frame(height: DesktopNotePanel.headerHeight)
                     .overlay(NoteDragArea())
                 HStack(spacing: 9) {
                     if panel.state.dockEdge != nil {
                         Button { controller.desktopNotes.undock(panel) } label: { FoldIcon("arrow.up.left.and.arrow.down.right") }
-                            .help("解除边缘停靠").accessibilityLabel("解除边缘停靠")
+                            .help(uiText("解除边缘停靠", "Undock")).accessibilityLabel(uiText("解除边缘停靠", "Undock"))
                     }
                     Button { editor.insertImage() } label: { FoldIcon("photo.badge.plus") }
-                        .disabled(collapsed).help("插入图片").accessibilityLabel("插入图片")
+                        .disabled(collapsed).help(uiText("插入图片", "Insert Image")).accessibilityLabel(uiText("插入图片", "Insert Image"))
                     Menu {
-                        Picker("便签颜色", selection: Binding(get: { tint }, set: { panel.setTint($0) })) {
+                        Picker(uiText("便签颜色", "Note Color"), selection: Binding(get: { tint }, set: { panel.setTint($0) })) {
                             ForEach(DesktopNoteState.Tint.allCases, id: \.self) { color in
-                                Text(color.rawValue).tag(color)
+                                Text(color.title).tag(color)
                             }
                         }.pickerStyle(.inline)
                     } label: { FoldIcon("paintpalette") }
                     .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-                    .help("便签颜色").accessibilityLabel("便签颜色")
+                    .help(uiText("便签颜色", "Note Color")).accessibilityLabel(uiText("便签颜色", "Note Color"))
                     Button { panel.togglePin() } label: {
                         FoldIcon(pinned ? "pin.fill" : "pin")
-                    }.help(pinned ? "取消置顶" : "置顶").accessibilityLabel(pinned ? "取消置顶" : "置顶")
+                    }.help(pinned ? uiText("取消置顶", "Stop Keeping on Top") : uiText("置顶", "Keep on Top")).accessibilityLabel(pinned ? uiText("取消置顶", "Stop Keeping on Top") : uiText("置顶", "Keep on Top"))
                     Button { panel.toggleCollapse() } label: {
                         FoldIcon(collapsed ? "chevron.down" : "chevron.up")
-                    }.help(collapsed ? "展开" : "折叠").accessibilityLabel(collapsed ? "展开" : "折叠")
+                    }.help(collapsed ? uiText("展开", "Expand") : uiText("折叠", "Collapse")).accessibilityLabel(collapsed ? uiText("展开", "Expand") : uiText("折叠", "Collapse"))
                     Button { panel.performClose(nil) } label: { FoldIcon("xmark") }
-                        .help("关闭桌面便签，保留内容库记录").accessibilityLabel("关闭桌面便签")
+                        .help(uiText("关闭桌面便签，保留内容库记录", "Close desktop note and keep it in the library")).accessibilityLabel(uiText("关闭桌面便签", "Close Desktop Note"))
                 }
                 .opacity(quiet ? 0.68 : 1)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: quiet)
@@ -369,13 +378,13 @@ private struct DesktopNoteView: View {
                 WorkspaceDivider()
                 PanelScrollView {
                     VStack(alignment: .leading, spacing: 12) {
-                        QuickInput(controller: controller, note: record, prompt: "便签标题", origin: .manager,
+                        QuickInput(controller: controller, note: record, prompt: uiText("便签标题", "Note title"), origin: .manager,
                                    titleFont: .systemFont(ofSize: 19, weight: .semibold), focusWhenEmpty: false,
                                    onField: { [weak panel] in panel?.inputHost.titleField = $0 })
-                            .frame(height: 28).accessibilityLabel("便签标题")
+                            .frame(height: 28).accessibilityLabel(uiText("便签标题", "Note title"))
                         RichNoteEditor(record: record, controller: controller, origin: .manager, editor: editor,
                                        onEditor: { [weak panel] in panel?.inputHost.editor = $0 })
-                            .accessibilityLabel("便签正文")
+                            .accessibilityLabel(uiText("便签正文", "Note body"))
                     }.padding(.vertical, 16)
                 }
             }

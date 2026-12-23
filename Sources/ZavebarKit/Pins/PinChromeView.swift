@@ -41,8 +41,7 @@ final class PinChromeView: NSView {
             label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             label.setContentHuggingPriority(.defaultLow, for: .horizontal)
         }
-        menuButton.configure(symbol: "ellipsis", label: "贴图菜单") { [weak self] in self?.onMenu?() }
-        closeButton.configure(symbol: "xmark", label: "关闭") { [weak self] in self?.onClose?() }
+        refreshLanguage()
         addSubview(headingIcon)
         addSubview(headingLabel)
         addSubview(sourceIcon)
@@ -53,6 +52,12 @@ final class PinChromeView: NSView {
     }
 
     required init?(coder: NSCoder) { nil }
+
+    func refreshLanguage() {
+        menuButton.configure(symbol: "ellipsis", label: uiText("贴图菜单", "Pin Menu")) { [weak self] in self?.onMenu?() }
+        closeButton.configure(symbol: "xmark", label: uiText("关闭", "Close")) { [weak self] in self?.onClose?() }
+        updateContent()
+    }
 
     func update(theme: WorkspaceTheme, passesMouse: Bool, live: Bool, appName: String,
                 sourceTitle: String, iconPNG: String) {
@@ -96,7 +101,7 @@ final class PinChromeView: NSView {
     }
 
     private func updateContent() {
-        let title = passesMouse ? "鼠标穿透已开启 · 从菜单栏解除" : "桌面贴图"
+        let title = passesMouse ? uiText("鼠标穿透已开启 · 从菜单栏解除", "Click-through on · Disable in menu bar") : uiText("桌面贴图", "Desktop Pins")
         let showsHeading = !(live && !passesMouse)
         headingLabel.isHidden = !showsHeading
         headingLabel.stringValue = title
@@ -107,7 +112,7 @@ final class PinChromeView: NSView {
         sourceLabel.stringValue = appName
         let tip = sourceTitle.isEmpty ? appName : sourceTitle
         sourceLabel.toolTip = showsSource ? tip : nil
-        sourceLabel.setAccessibilityLabel(showsSource ? "来源应用：\(appName)" : "")
+        sourceLabel.setAccessibilityLabel(showsSource ? uiText("来源应用：\(appName)", "Source app: \(appName)") : "")
         sourceLabel.setAccessibilityValue(tip)
         sourceIcon.isHidden = !showsSource || sourceIcon.image == nil
         sourceIcon.toolTip = showsSource ? tip : nil
@@ -151,7 +156,7 @@ final class PinChromeView: NSView {
             let sourceSpace: CGFloat = sourceLabel.isHidden ? 0 : 11 + (sourceIcon.isHidden ? 0 : 23) + 60
             let available = max(0, rightLimit - cursor - sourceSpace)
             if passesMouse {
-                let hint = available < 202 ? "穿透中 · 菜单栏解除" : "鼠标穿透已开启 · 从菜单栏解除"
+                let hint = available < 202 ? uiText("穿透中 · 菜单栏解除", "Click-through · Disable in menu bar") : uiText("鼠标穿透已开启 · 从菜单栏解除", "Click-through on · Disable in menu bar")
                 if headingLabel.stringValue != hint { headingLabel.stringValue = hint }
             }
             let width = min(ceil(headingLabel.intrinsicContentSize.width) + 8, available)

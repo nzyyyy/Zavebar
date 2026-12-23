@@ -17,10 +17,10 @@ enum RecordKind: String, Codable, CaseIterable {
     }
     var label: String {
         switch self {
-        case .text: "文字"
-        case .image: "图片"
-        case .files: "文件"
-        case .note: "便签"
+        case .text: uiText("文字", "Text")
+        case .image: uiText("图片", "Image")
+        case .files: uiText("文件", "File")
+        case .note: uiText("便签", "Note")
         }
     }
 }
@@ -36,13 +36,13 @@ enum LibraryFilter: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .all: "全部"
-        case .text: "文本"
-        case .images: "图片"
-        case .files: "文件"
-        case .notes: "便签"
-        case .favorites: "收藏"
-        case .trash: "最近删除"
+        case .all: uiText("全部", "All")
+        case .text: uiText("文本", "Text")
+        case .images: uiText("图片", "Images")
+        case .files: uiText("文件", "File")
+        case .notes: uiText("便签", "Notes")
+        case .favorites: uiText("收藏", "Favorites")
+        case .trash: uiText("最近删除", "Recently Deleted")
         }
     }
     var symbol: String {
@@ -58,13 +58,13 @@ enum LibraryFilter: String, CaseIterable, Identifiable {
     }
     var searchPrompt: String {
         switch self {
-        case .all: "搜索全部记录"
-        case .favorites: "搜索收藏"
-        case .text: "搜索文本"
-        case .images: "搜索图片名称、大小或图中文字"
-        case .files: "搜索文件名或路径"
-        case .notes: "搜索便签"
-        case .trash: "搜索最近删除"
+        case .all: uiText("搜索全部记录", "Search all records")
+        case .favorites: uiText("搜索收藏", "Search favorites")
+        case .text: uiText("搜索文本", "Search text")
+        case .images: uiText("搜索图片名称、大小或图中文字", "Search image names, sizes or text")
+        case .files: uiText("搜索文件名或路径", "Search file names or paths")
+        case .notes: uiText("搜索便签", "Search notes")
+        case .trash: uiText("搜索最近删除", "Search Recently Deleted")
         }
     }
 
@@ -157,11 +157,11 @@ final class LibraryRecord {
     var displayTitle: String {
         if !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return title }
         switch kind {
-        case .text, .note: return body.split(whereSeparator: \.isNewline).first.map(String.init) ?? "新便签"
-        case .image: return "图片"
+        case .text, .note: return body.split(whereSeparator: \.isNewline).first.map(String.init) ?? uiText("新便签", "New Note")
+        case .image: return uiText("图片", "Image")
         case .files:
             let files = references
-            return files.count > 1 ? "\(files.first?.name ?? "文件") 等 \(files.count) 项" : files.first?.name ?? "文件"
+            return files.count > 1 ? uiText("\(files.first?.name ?? "文件") 等 \(files.count) 项", "\(files.first?.name ?? "File") and others (\(files.count) items)") : files.first?.name ?? uiText("文件", "File")
         }
     }
     var subtitle: String {
@@ -182,7 +182,7 @@ final class LibraryRecord {
         case .files: return references.map(\.path).joined(separator: " · ")
         }
     }
-    var deletionTitle: String { isProtected ? "移到最近删除" : "彻底删除" }
+    var deletionTitle: String { isProtected ? uiText("移到最近删除", "Move to Recently Deleted") : uiText("彻底删除", "Delete Permanently") }
     func matches(_ query: String, filter: LibraryFilter, options: LibraryOptions = .init()) -> Bool {
         if filter == .trash {
             guard deletedAt != nil else { return false }
@@ -231,10 +231,10 @@ struct LibraryNotice: Identifiable, Equatable {
 
         var title: String {
             switch self {
-            case .retrySave: "重试保存"
-            case .undoDelete: "撤销"
-            case .viewConflict: "查看副本"
-            case .relocate: "重新定位"
+            case .retrySave: uiText("重试保存", "Retry Save")
+            case .undoDelete: uiText("撤销", "Undo")
+            case .viewConflict: uiText("查看副本", "View Copy")
+            case .relocate: uiText("重新定位", "Locate")
             }
         }
         case relocate(recordID: UUID, referenceID: UUID)
@@ -259,15 +259,15 @@ enum LibraryError: LocalizedError {
     case invalidFile, missingFile, missingImage, tooLarge, exceedsHistory, emptyClipboard, invalidImage, invalidNoteDocument, invalidRequest
     var errorDescription: String? {
         switch self {
-        case .invalidFile: "无法添加这个文件。"
-        case .missingFile: "找不到文件，请重新定位。"
-        case .missingImage: "找不到已保存的图片。"
-        case .tooLarge: "内容超过 20 MB，未自动保存。"
-        case .exceedsHistory: "单条内容超过历史容量上限，未自动保存。"
-        case .emptyClipboard: "剪贴板中没有可记录的内容。"
-        case .invalidImage: "无法读取这张图片。"
-        case .invalidNoteDocument: "无法读取便签内容。"
-        case .invalidRequest: "操作参数无效。"
+        case .invalidFile: uiText("无法添加这个文件。", "Couldn’t add this file.")
+        case .missingFile: uiText("找不到文件，请重新定位。", "File not found. Locate it again.")
+        case .missingImage: uiText("找不到已保存的图片。", "Saved image not found.")
+        case .tooLarge: uiText("内容超过 20 MB，未自动保存。", "Content exceeds 20 MB and wasn’t saved automatically.")
+        case .exceedsHistory: uiText("单条内容超过历史容量上限，未自动保存。", "Item exceeds history capacity and wasn’t saved automatically.")
+        case .emptyClipboard: uiText("剪贴板中没有可记录的内容。", "Nothing to save on the clipboard.")
+        case .invalidImage: uiText("无法读取这张图片。", "Couldn’t read this image.")
+        case .invalidNoteDocument: uiText("无法读取便签内容。", "Couldn’t read note content.")
+        case .invalidRequest: uiText("操作参数无效。", "Invalid action parameters.")
         }
     }
 }
@@ -340,9 +340,9 @@ enum DockMode: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .automatic: "自动"
-        case .always: "始终显示"
-        case .never: "始终隐藏"
+        case .automatic: uiText("自动", "Auto")
+        case .always: uiText("始终显示", "Always Show")
+        case .never: uiText("始终隐藏", "Always Hide")
         }
     }
 
@@ -373,6 +373,9 @@ final class AppSettings {
             defaults.set(workspaceTheme.preset.rawValue, forKey: "appearancePreset")
         }
     }
+    var interfaceLanguage: AppLanguage {
+        didSet { defaults.set(interfaceLanguage.rawValue, forKey: "interfaceLanguage") }
+    }
     var dockMode: DockMode { didSet { defaults.set(dockMode.rawValue, forKey: "dockMode") } }
     var automaticImageOCR: Bool { didSet { defaults.set(automaticImageOCR, forKey: "automaticImageOCR") } }
     var autoPinNotes: Bool { didSet { defaults.set(autoPinNotes, forKey: "autoPinNotes") } }
@@ -399,6 +402,7 @@ final class AppSettings {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        interfaceLanguage = defaults.string(forKey: "interfaceLanguage").flatMap(AppLanguage.init(rawValue:)) ?? .system
         dockMode = defaults.string(forKey: "dockMode").flatMap(DockMode.init(rawValue:))
             ?? (defaults.object(forKey: "showInDock") as? Bool == true ? .always : .automatic)
         automaticImageOCR = defaults.object(forKey: "automaticImageOCR") as? Bool ?? true

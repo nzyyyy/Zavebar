@@ -46,6 +46,12 @@ final class TranslationController: NSObject, NSWindowDelegate {
         self.model = model
     }
 
+    func refreshLanguage() {
+        panel?.title = uiText("Zavebar 翻译", "Zavebar Translate")
+        native?.editor?.setAccessibilityLabel(uiText("原文", "Source"))
+        native?.editor?.needsDisplay = true
+    }
+
     func applyWorkspaceTheme() {
         panel?.applyWorkspaceTheme(settings.workspaceTheme)
         native?.refreshTheme()
@@ -280,7 +286,7 @@ final class TranslationController: NSObject, NSWindowDelegate {
         if panel == nil {
             let window = QuickPanel(contentRect: NSRect(x: 0, y: 0, width: 510, height: Self.normalPanelHeight),
                                     styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel], backing: .buffered, defer: false)
-            window.title = "Zavebar 翻译"
+            window.title = uiText("Zavebar 翻译", "Zavebar Translate")
             window.titleVisibility = .hidden
             window.titlebarAppearsTransparent = true
             window.isOpaque = false

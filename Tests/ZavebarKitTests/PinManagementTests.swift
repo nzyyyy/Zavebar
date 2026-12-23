@@ -8,7 +8,7 @@ struct PinManagementTests {
     private func panel(_ shelf: PinShelf, frame: CGRect) throws -> NSWindow {
         let old = Set(NSApp.windows.map(ObjectIdentifier.init))
         try shelf.openImage(MarkupDocument.decode(samplePNG()), marks: [], near: frame)
-        return try #require(NSApp.windows.first { !old.contains(ObjectIdentifier($0)) && $0.title == "Zavebar 贴图" })
+        return try #require(NSApp.windows.first { !old.contains(ObjectIdentifier($0)) && $0.title == uiText("Zavebar 贴图", "Zavebar Pin") })
     }
 
     private func positions() throws -> (center: CGRect, docked: CGRect) {
@@ -33,15 +33,15 @@ struct PinManagementTests {
         let root = NSMenu()
         let app = NSMenu()
         root.addItem(withTitle: "Zavebar", action: nil, keyEquivalent: "").submenu = app
-        let note = app.addItem(withTitle: "新建便签", action: nil, keyEquivalent: "n")
-        let files = app.addItem(withTitle: "添加文件…", action: nil, keyEquivalent: "o")
+        let note = app.addItem(withTitle: uiText("新建便签", "New Note"), action: nil, keyEquivalent: "n")
+        let files = app.addItem(withTitle: uiText("添加文件…", "Add Files…"), action: nil, keyEquivalent: "o")
         try delegate.withStatusMenu(in: app, pins: shelf) { menu in
             #expect(menu === root.items.first?.submenu)
             #expect(menu.items.filter { !$0.isSeparatorItem }.map(\.title) == [
-                "打开管理窗口", "新建桌面便签", "开始截图", "贴剪贴板", "窗口画中画…", "翻译", "设置…", "退出 Zavebar"
+                uiText("打开管理窗口", "Open Library"), uiText("新建桌面便签", "New Desktop Note"), uiText("开始截图", "Take Screenshot"), uiText("贴剪贴板", "Pin Clipboard"), uiText("窗口画中画…", "Window Picture in Picture…"), uiText("翻译", "Translate"), uiText("设置…", "Settings…"), uiText("退出 Zavebar", "Quit Zavebar")
             ])
             #expect(menu.items.filter(\.isSeparatorItem).count == 2)
-            let translations = try #require(menu.item(withTitle: "翻译")?.submenu)
+            let translations = try #require(menu.item(withTitle: uiText("翻译", "Translate"))?.submenu)
             #expect(translations.items.map(\.title) == HotKeyAction.translationActions.map(\.title))
             for item in translations.items {
                 #expect(item.target === delegate && item.action != nil)
@@ -52,35 +52,35 @@ struct PinManagementTests {
         #expect(app.items.map(\.keyEquivalent) == ["n", "o"])
         func actions() -> [String] {
             delegate.withStatusMenu(in: app, pins: shelf) { menu in
-                let submenu = menu.item(withTitle: "贴图管理")?.submenu
+                let submenu = menu.item(withTitle: uiText("贴图管理", "Manage Pins"))?.submenu
                 return submenu?.items.map { $0.isSeparatorItem ? "-" : $0.title } ?? []
             }
         }
         let frame = CGRect(x: 120, y: 120, width: 300, height: 200)
         let first = try panel(shelf, frame: frame)
-        #expect(actions() == ["隐藏全部贴图"])
+        #expect(actions() == [uiText("隐藏全部贴图", "Hide All Pins")])
         shelf.setPinsVisible(false)
-        #expect(actions() == ["显示全部贴图"])
+        #expect(actions() == [uiText("显示全部贴图", "Show All Pins")])
         shelf.beginPeek()
-        #expect(actions() == ["显示全部贴图"])
+        #expect(actions() == [uiText("显示全部贴图", "Show All Pins")])
         shelf.endPeek()
         let second = try panel(shelf, frame: frame)
-        #expect(actions() == ["平铺贴图", "-", "显示全部贴图", "隐藏全部贴图"])
+        #expect(actions() == [uiText("平铺贴图", "Tile Pins"), "-", uiText("显示全部贴图", "Show All Pins"), uiText("隐藏全部贴图", "Hide All Pins")])
         shelf.tile()
-        #expect(actions() == ["平铺贴图", "恢复上次排列", "-", "隐藏全部贴图"])
+        #expect(actions() == [uiText("平铺贴图", "Tile Pins"), uiText("恢复上次排列", "Restore Last Layout"), "-", uiText("隐藏全部贴图", "Hide All Pins")])
         shelf.restoreLayout()
         let context = try #require(second.contentView?.menu)
         context.delegate?.menuNeedsUpdate?(context)
-        for title in ["锁定", "开启鼠标穿透"] {
+        for title in [uiText("锁定", "Lock"), uiText("开启鼠标穿透", "Enable Click-Through")] {
             let item = try #require(context.item(withTitle: title))
             context.performActionForItem(at: context.index(of: item))
         }
-        #expect(actions() == ["显示全部贴图", "隐藏全部贴图", "解除所有贴图的鼠标穿透"])
+        #expect(actions() == [uiText("显示全部贴图", "Show All Pins"), uiText("隐藏全部贴图", "Hide All Pins"), uiText("解除所有贴图的鼠标穿透", "Disable Click-Through for All Pins")])
         shelf.disablePassThrough()
         second.close()
-        #expect(actions() == ["恢复最近贴图", "-", "显示全部贴图"])
+        #expect(actions() == [uiText("恢复最近贴图", "Restore Last Pin"), "-", uiText("显示全部贴图", "Show All Pins")])
         first.close()
-        #expect(actions() == ["恢复最近贴图"])
+        #expect(actions() == [uiText("恢复最近贴图", "Restore Last Pin")])
     }
 
     @Test func stackWheelTileUndoPeekAndReopen() throws {

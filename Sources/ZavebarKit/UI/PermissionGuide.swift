@@ -9,19 +9,19 @@ final class PermissionGuide {
 
         var title: String {
             switch self {
-            case .clipboard: "剪贴板访问"
-            case .screen: "屏幕与系统音频录制"
-            case .accessibility: "辅助功能"
-            case .microphone: "麦克风"
+            case .clipboard: uiText("剪贴板访问", "Clipboard Access")
+            case .screen: uiText("屏幕与系统音频录制", "Screen & System Audio Recording")
+            case .accessibility: uiText("辅助功能", "Accessibility")
+            case .microphone: uiText("麦克风", "Microphone")
             }
         }
 
         var instruction: String {
             switch self {
-            case .clipboard: "找到 Zavebar，将剪贴板访问设为「始终允许」。"
-            case .screen: "打开 Zavebar 旁的开关。列表中没有时，先复制应用路径，再点「+」。"
-            case .accessibility: "点「+」，从最近请求的应用中选择 Zavebar。找不到时可复制应用路径。"
-            case .microphone: "在麦克风列表中打开 Zavebar 旁的开关。"
+            case .clipboard: uiText("找到 Zavebar，将剪贴板访问设为「始终允许」。", "Find Zavebar and set clipboard access to Always Allow.")
+            case .screen: uiText("打开 Zavebar 旁的开关。列表中没有时，先复制应用路径，再点「+」。", "Turn on Zavebar. If missing, copy the app path and click “+”.")
+            case .accessibility: uiText("点「+」，从最近请求的应用中选择 Zavebar。找不到时可复制应用路径。", "Click “+” and select Zavebar from recent requests. If missing, copy the app path.")
+            case .microphone: uiText("在麦克风列表中打开 Zavebar 旁的开关。", "Turn on Zavebar in the Microphone list.")
             }
         }
     }
@@ -48,10 +48,10 @@ final class PermissionGuide {
     }
 
     var instruction: String {
-        if status == .restart { return "请在系统提示中选「退出并重新打开」。若选了「稍后」，可返回 Zavebar 手动重启。" }
-        if completed { return "授权成功，正在返回 Zavebar…" }
-        if copyFailed { return "路径复制失败，请重试。" }
-        if pathCopied { return "点「+」后按 ⇧⌘G，按 ⌘V 粘贴路径，回车后点「打开」。" }
+        if status == .restart { return uiText("请在系统提示中选「退出并重新打开」。若选了「稍后」，可返回 Zavebar 手动重启。", "Choose Quit & Reopen when prompted. If you chose Later, return to Zavebar and reopen manually.") }
+        if completed { return uiText("授权成功，正在返回 Zavebar…", "Access granted. Returning to Zavebar…") }
+        if copyFailed { return uiText("路径复制失败，请重试。", "Couldn’t copy the path. Try again.") }
+        if pathCopied { return uiText("点「+」后按 ⇧⌘G，按 ⌘V 粘贴路径，回车后点「打开」。", "Click “+”, press ⇧⌘G, paste with ⌘V, press Return and click Open.") }
         return pane.instruction
     }
 
@@ -183,7 +183,7 @@ private struct PermissionGuideCard: View {
                 Text(guide.pane.title).font(theme.titleFont(15))
                 Spacer()
                 Button { guide.finish(returning: false) } label: { FoldIcon("xmark", size: 13) }
-                    .accessibilityLabel("关闭授权引导").help("关闭授权引导")
+                    .accessibilityLabel(uiText("关闭授权引导", "Close Permission Guide")).help(uiText("关闭授权引导", "Close Permission Guide"))
             }
             Text(guide.instruction)
                 .font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
@@ -193,13 +193,13 @@ private struct PermissionGuideCard: View {
                         Image(nsImage: FoldBrand.image).resizable().frame(width: 25, height: 25)
                         Text("Zavebar.app").font(.system(size: 13, weight: .medium))
                         Spacer()
-                        Text(guide.pathCopied ? "已复制路径" : "复制应用路径")
+                        Text(guide.pathCopied ? uiText("已复制路径", "Path copied") : uiText("复制应用路径", "Copy App Path"))
                             .font(.system(size: 12, weight: .medium)).foregroundStyle(theme.accent)
                     }
                 }
                 .background(theme.surface, in: FoldShape())
-                .accessibilityLabel("复制 Zavebar 应用路径")
-                .help("复制当前运行的 Zavebar.app 的完整路径")
+                .accessibilityLabel(uiText("复制 Zavebar 应用路径", "Copy Zavebar App Path"))
+                .help(uiText("复制当前运行的 Zavebar.app 的完整路径", "Copy the full path of the running Zavebar.app"))
             }
             Spacer(minLength: 0)
             HStack(spacing: 6) {
@@ -207,10 +207,10 @@ private struct PermissionGuideCard: View {
                     FoldIcon("checkmark.circle", size: 17)
                         .transition(reduceMotion ? .identity : .scale.combined(with: .opacity))
                 }
-                Text(guide.status == .restart ? "需重新打开" : guide.completed ? "已授权" : "等待授权")
+                Text(guide.status == .restart ? uiText("需重新打开", "Reopen required") : guide.completed ? uiText("已授权", "Allowed") : uiText("等待授权", "Waiting for access"))
                     .font(.system(size: 12, weight: .medium))
                 Spacer()
-                Button("返回 Zavebar") { guide.finish(returning: true) }
+                Button(uiText("返回 Zavebar", "Return to Zavebar")) { guide.finish(returning: true) }
             }
             .foregroundStyle(guide.completed ? theme.accent : theme.muted)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: guide.completed)

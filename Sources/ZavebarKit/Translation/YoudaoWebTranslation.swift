@@ -172,14 +172,14 @@ enum YoudaoWebTranslation {
                 return .init(label: name, text: value)
             }
             tags = response.ec?.examType ?? []
-            pronunciation = [(entry.usphone, "美", "en-US"), (entry.ukphone, "英", "en-GB")].compactMap { phonetic, label, voice in
+            pronunciation = [(entry.usphone, uiText("美", "US"), "en-US"), (entry.ukphone, uiText("英", "UK"), "en-GB")].compactMap { phonetic, label, voice in
                 guard let phonetic, !phonetic.isEmpty else { return nil }
                 return .init(label: label, phonetic: phonetic, language: voice)
             }
         } else if let entry = response.ce?.word {
             definitions = (entry.trs ?? []).compactMap { line(for: $0.text, $0.tran) }
             if let phone = entry.phone, !phone.isEmpty {
-                pronunciation = [.init(label: "拼音", phonetic: phone, language: "zh-CN")]
+                pronunciation = [.init(label: uiText("拼音", "Pinyin"), phonetic: phone, language: "zh-CN")]
             }
         }
         guard !definitions.isEmpty else { return nil }

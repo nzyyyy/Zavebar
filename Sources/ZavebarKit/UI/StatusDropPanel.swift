@@ -105,13 +105,13 @@ private struct StatusDropView: View {
                 .accessibilityHidden(true)
                 .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.55), value: targeted)
             ZStack(alignment: .leading) {
-                Text("拖入文件以添加引用")
+                Text(uiText("拖入文件以添加引用", "Drop files to add references"))
                     .scaleEffect(targeted && !reduceMotion ? 0.12 : 1, anchor: .leading)
                     .offset(x: targeted && !reduceMotion ? -19 : 0)
                     .opacity(targeted ? 0 : 1)
                     .accessibilityHidden(targeted)
                     .animation(reduceMotion ? nil : .easeIn(duration: 0.19), value: targeted)
-                Text("松开以添加引用")
+                Text(uiText("松开以添加引用", "Release to add references"))
                     .opacity(targeted ? 1 : 0)
                     .accessibilityHidden(!targeted)
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.14).delay(targeted ? 0.15 : 0), value: targeted)
@@ -122,6 +122,6 @@ private struct StatusDropView: View {
         .background(theme.canvas, in: shape)
         .overlay { shape.strokeBorder(targeted ? theme.accent : theme.line, lineWidth: targeted ? 1.5 : 1) }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(targeted ? "松开以添加引用" : "拖入文件以添加引用")
+        .accessibilityLabel(targeted ? uiText("松开以添加引用", "Release to add references") : uiText("拖入文件以添加引用", "Drop files to add references"))
     }
 }

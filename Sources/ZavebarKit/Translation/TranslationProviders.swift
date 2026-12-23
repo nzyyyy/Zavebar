@@ -264,14 +264,14 @@ enum YoudaoTranslation {
             let title = entry.returnPhrase?.first ?? word
             let voice = TranslationDictionaryEntry.voiceLanguage(source)
             var pronunciation: [TranslationDictionaryEntry.Pronunciation] = [
-                (basic?.usPhonetic, "美", "en-US"), (basic?.ukPhonetic, "英", "en-GB"),
+                (basic?.usPhonetic, uiText("美", "US"), "en-US"), (basic?.ukPhonetic, uiText("英", "UK"), "en-GB"),
             ].compactMap { phonetic, label, language in
                 guard let phonetic, !phonetic.isEmpty else { return nil }
                 return .init(label: label, phonetic: phonetic, language: language)
             }
             if pronunciation.isEmpty, let phonetic = basic?.phonetic ?? basic?.phonetics?.first?.phonetic ?? wordNet.first?.phonetic,
                !phonetic.isEmpty {
-                pronunciation = [.init(label: "发音", phonetic: phonetic, language: voice)]
+                pronunciation = [.init(label: uiText("发音", "Pronunciation"), phonetic: phonetic, language: voice)]
             }
             let forms = (basic?.wordFormats ?? []).map { TranslationDictionaryEntry.Detail(label: $0.name, text: $0.value) }
             var seen = Set([title.lowercased()])

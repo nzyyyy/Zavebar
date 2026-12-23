@@ -6,7 +6,7 @@ protocol CaptureStyleOption: CaseIterable, Equatable, Codable {
 
 enum CaptureLineStyle: Int, CaptureStyleOption {
     case solid, dash, dot, dashDot, dashDotDot
-    var title: String { ["实线", "虚线", "点线", "点划线", "双点划线"][rawValue] }
+    var title: String { [uiText("实线", "Solid"), uiText("虚线", "Dashed"), uiText("点线", "Dotted"), uiText("点划线", "Dash-dot"), uiText("双点划线", "Dash-dot-dot")][rawValue] }
 
     func apply(to path: NSBezierPath, width: CGFloat) {
         let pattern: [CGFloat]
@@ -25,39 +25,39 @@ enum CaptureLineStyle: Int, CaptureStyleOption {
 enum CaptureArrowStyle: Int, CaptureStyleOption {
     case open, openDouble, classic, classicDouble, solid, solidDouble, outline, filled, dimensionLine, dimensionArrow
     var title: String {
-        ["线条箭头", "线条双向箭头", "直箭头", "直双向箭头", "实心箭头", "实心双向箭头",
-         "箭头轮廓", "箭头填充", "尺寸标注线", "尺寸标注箭头"][rawValue]
+        [uiText("线条箭头", "Open arrow"), uiText("线条双向箭头", "Double open arrow"), uiText("直箭头", "Straight arrow"), uiText("直双向箭头", "Double straight arrow"), uiText("实心箭头", "Solid arrow"), uiText("实心双向箭头", "Double solid arrow"),
+         uiText("箭头轮廓", "Arrow outline"), uiText("箭头填充", "Arrow fill"), uiText("尺寸标注线", "Dimension line"), uiText("尺寸标注箭头", "Dimension arrow")][rawValue]
     }
 }
 
 enum CaptureEndpoint: Int, CaptureStyleOption {
     case none, arrow, triangle, dot, diamond, slash, cross
-    var title: String { ["无", "线条箭头", "实心箭头", "圆点", "菱形", "斜线", "十字"][rawValue] }
+    var title: String { [uiText("无", "None"), uiText("线条箭头", "Open arrow"), uiText("实心箭头", "Solid arrow"), uiText("圆点", "Dot"), uiText("菱形", "Diamond"), uiText("斜线", "Slash"), uiText("十字", "Crosshair")][rawValue] }
 }
 
 enum CaptureLineMode: Int, CaptureStyleOption {
     case straight, polyline, curve, wave, fill
-    var title: String { ["直线", "折线", "曲线", "波浪线", "填充"][rawValue] }
+    var title: String { [uiText("直线", "Line"), uiText("折线", "Polyline"), uiText("曲线", "Curve"), uiText("波浪线", "Wave"), uiText("填充", "Fill")][rawValue] }
 }
 
 enum CaptureArea: Int, CaptureStyleOption {
     case rectangle, brush, ellipse
-    var title: String { ["矩形", "画笔", "椭圆"][rawValue] }
+    var title: String { [uiText("矩形", "Rectangle"), uiText("画笔", "Brush"), uiText("椭圆", "Ellipse")][rawValue] }
 }
 
 enum CaptureRedaction: Int, CaptureStyleOption {
     case pixelate, blur, repair
-    var title: String { ["马赛克", "模糊", "智能擦除"][rawValue] }
+    var title: String { [uiText("马赛克", "Mosaic"), uiText("模糊", "Blur"), uiText("智能擦除", "Smart Erase")][rawValue] }
 }
 
 enum CaptureTextWrap: Int, CaptureStyleOption {
     case word, character, none
-    var title: String { ["按单词或字符换行", "按字符换行", "不自动换行"][rawValue] }
+    var title: String { [uiText("按单词或字符换行", "Wrap words or characters"), uiText("按字符换行", "Wrap characters"), uiText("不自动换行", "No wrapping")][rawValue] }
 }
 
 enum CaptureNumberFormat: Int, CaptureStyleOption {
     case decimal, roman, lower, upper, chinese
-    var title: String { ["数字", "罗马数字", "小写字母", "大写字母", "中文数字"][rawValue] }
+    var title: String { [uiText("数字", "Numbers"), uiText("罗马数字", "Roman numerals"), uiText("小写字母", "Lowercase letters"), uiText("大写字母", "Uppercase letters"), uiText("中文数字", "Chinese numerals")][rawValue] }
 
     func label(_ value: Int) -> String {
         switch self {
@@ -93,22 +93,22 @@ enum CaptureNumberFormat: Int, CaptureStyleOption {
 
 enum CaptureBadge: Int, CaptureStyleOption {
     case solid, outlined, hollow, text, roundedSquare
-    var title: String { ["实心圆", "带描边圆", "空心圆", "仅文字", "圆角方块"][rawValue] }
+    var title: String { [uiText("实心圆", "Solid circle"), uiText("带描边圆", "Bordered circle"), uiText("空心圆", "Hollow circle"), uiText("仅文字", "Text only"), uiText("圆角方块", "Rounded square")][rawValue] }
 }
 
 enum CaptureMagnifierLink: Int, CaptureStyleOption {
     case line, dot, outline, none
-    var title: String { ["直线", "点线", "形状", "隐藏"][rawValue] }
+    var title: String { [uiText("直线", "Line"), uiText("点线", "Dotted"), uiText("形状", "Shape"), uiText("隐藏", "Hide")][rawValue] }
 }
 
 enum CaptureWatermarkPosition: Int, CaptureStyleOption {
     case tiled, topLeft, top, topRight, bottomLeft, bottom, bottomRight, center
-    var title: String { ["平铺", "左上", "顶部居中", "右上", "左下", "底部居中", "右下", "居中"][rawValue] }
+    var title: String { [uiText("平铺", "Tile"), uiText("左上", "Top left"), uiText("顶部居中", "Top center"), uiText("右上", "Top right"), uiText("左下", "Bottom left"), uiText("底部居中", "Bottom center"), uiText("右下", "Bottom right"), uiText("居中", "Center")][rawValue] }
 }
 
 enum CaptureOutputEffect: Int, CaptureStyleOption {
     case none, shadow, border
-    var title: String { ["无", "阴影", "边框"][rawValue] }
+    var title: String { [uiText("无", "None"), uiText("阴影", "Shadow"), uiText("边框", "Border")][rawValue] }
 }
 
 struct CaptureColor: Codable, Equatable {
@@ -221,7 +221,7 @@ struct CaptureImageEffect: Codable, Equatable {
 
 enum CaptureReediting: Int, CaptureStyleOption {
     case enabled, justCreated, disabled, textOnly
-    var title: String { ["启用", "仅刚绘制的标注", "关闭", "仅文字可用"][rawValue] }
+    var title: String { [uiText("启用", "Enable"), uiText("仅刚绘制的标注", "Most recent only"), uiText("关闭", "Off"), uiText("仅文字可用", "Text only")][rawValue] }
 }
 
 struct CaptureAnnotationPreferences: Codable {

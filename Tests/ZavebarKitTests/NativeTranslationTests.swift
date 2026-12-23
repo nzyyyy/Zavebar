@@ -18,14 +18,14 @@ struct NativeTranslationTests {
         #expect(translation.model.runs.isEmpty)
 
         let panel = try #require(NSApp.windows.first {
-            $0.title == "Zavebar 翻译" && !existingWindows.contains(ObjectIdentifier($0))
+            $0.title == uiText("Zavebar 翻译", "Zavebar Translate") && !existingWindows.contains(ObjectIdentifier($0))
         })
         panel.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
         let host = try #require(translation.nativeHost)
         #expect(panel.frame.size == NSSize(width: 510, height: 560))
         let editor = try await waitForEditor(in: panel)
         #expect(editor.string == "Original text")
-        #expect(editor.accessibilityLabel() == "原文")
+        #expect(editor.accessibilityLabel() == uiText("原文", "Source"))
         try await waitUntil { panel.firstResponder === editor }
 
         let frame = panel.frame
@@ -68,7 +68,7 @@ struct NativeTranslationTests {
         translation.open(.clipboard, from: nil, menuAnchor: nil)
         #expect(translation.model.text == "Clipboard replacement")
         #expect(translation.model.output(for: id)?.text == "译文")
-        #expect(host.clipboardHint == "剪贴板中没有文本")
+        #expect(host.clipboardHint == uiText("剪贴板中没有文本", "No text on the clipboard"))
         #expect(editor.string == "Clipboard replacement")
         editor.insertText("New text", replacementRange: NSRange(location: 0, length: (editor.string as NSString).length))
         try await waitUntil { translation.model.text == "New text" }
@@ -126,7 +126,7 @@ struct NativeTranslationTests {
         let host = try #require(translation.nativeHost)
 
         let sourceMenu = host.makeSourceLanguageMenu()
-        #expect(sourceMenu.items.first?.title == "自动识别")
+        #expect(sourceMenu.items.first?.title == uiText("自动识别", "Detect Language"))
         #expect(sourceMenu.items.first?.state == .on)
         #expect(sourceMenu.items.count > 1)
         #expect(sourceMenu.items.first?.target === host)
@@ -134,8 +134,8 @@ struct NativeTranslationTests {
         translation.model.text = "Hello world, this is a test."
         try await waitUntil { translation.model.detectedSource != nil }
         let detected = try #require(translation.model.detectedSource)
-        #expect(host.sourceLabel() == "自动 · \(TranslationLanguages.label(detected))")
-        #expect(host.makeSourceLanguageMenu().items.first?.title == "自动 · \(TranslationLanguages.label(detected))")
+        #expect(host.sourceLabel() == uiText("自动", "Auto") + " · \(TranslationLanguages.label(detected))")
+        #expect(host.makeSourceLanguageMenu().items.first?.title == uiText("自动", "Auto") + " · \(TranslationLanguages.label(detected))")
 
         host.selectSource(Locale.Language(identifier: "sr-Latn-BA"))
         host.selectTarget(.language(Locale.Language(identifier: "en-GB")))
@@ -160,7 +160,7 @@ struct NativeTranslationTests {
 
         host.selectTarget(.automatic)
         #expect(translation.model.target == .automatic)
-        #expect(host.targetLabel() == "自动 · \(TranslationLanguages.label(translation.model.resolvedTarget))")
+        #expect(host.targetLabel() == uiText("自动", "Auto") + " · \(TranslationLanguages.label(translation.model.resolvedTarget))")
         let autoMenu = host.makeTargetLanguageMenu()
         #expect(autoMenu.items.first?.title == host.targetLabel())
         #expect(autoMenu.items.first?.state == .on)
@@ -188,7 +188,7 @@ struct NativeTranslationTests {
         translation.open(.input, from: nil, menuAnchor: nil)
         translation.isPinned = true
         let panel = try #require(NSApp.windows.first {
-            $0.title == "Zavebar 翻译" && !existingWindows.contains(ObjectIdentifier($0))
+            $0.title == uiText("Zavebar 翻译", "Zavebar Translate") && !existingWindows.contains(ObjectIdentifier($0))
         })
         panel.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
         let editor = try await waitForEditor(in: panel)
@@ -266,7 +266,7 @@ struct NativeTranslationTests {
         model.text = "timeout"
         translation.translate(deepL)
         try await waitUntil { model.run(for: deepL)?.failure != nil }
-        #expect(model.run(for: deepL)?.failure == "在线翻译超时，请重试。")
+        #expect(model.run(for: deepL)?.failure == uiText("在线翻译超时，请重试。", "Translation timed out. Try again."))
         #expect(model.output(for: deepL)?.text == "DeepL 译文")
         translation.toggleEngine(deepLEntry)
         #expect(model.needsUpdate(deepL))
@@ -386,7 +386,7 @@ struct NativeTranslationTests {
         let translation = env.controller.translation
         translation.open(.input, from: nil, menuAnchor: nil)
         translation.isPinned = true
-        let panel = try #require(NSApp.windows.first { $0.title == "Zavebar 翻译" })
+        let panel = try #require(NSApp.windows.first { $0.title == uiText("Zavebar 翻译", "Zavebar Translate") })
         panel.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
         let host = try #require(translation.nativeHost)
         let editor = try await waitForEditor(in: panel)
@@ -436,7 +436,7 @@ struct NativeTranslationTests {
         let controller = env.controller
         let translation = controller.translation
         translation.open(.input, from: nil, menuAnchor: nil)
-        let panel = try #require(NSApp.windows.first { $0.title == "Zavebar 翻译" })
+        let panel = try #require(NSApp.windows.first { $0.title == uiText("Zavebar 翻译", "Zavebar Translate") })
         panel.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
         let resign = Notification(name: NSWindow.didResignKeyNotification, object: panel)
 

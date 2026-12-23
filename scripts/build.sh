@@ -23,6 +23,10 @@ cp "$binary_dir/Zavebar" "$executable"
 xcrun strip -S -x "$executable"
 ditto "$binary_dir/Zavebar_ZavebarKit.bundle" "$bundle/Contents/Resources/Zavebar_ZavebarKit.bundle"
 cp "$project_dir/Resources/Info.plist" "$bundle/Contents/Info.plist"
+for language in en zh-Hans zh-Hant; do
+    source_language="${language/zh-Hant/zh-Hans}"
+    ditto "$project_dir/Resources/$source_language.lproj" "$bundle/Contents/Resources/$language.lproj"
+done
 mkdir -p "$bundle/Contents/Resources/libwebp"
 cp "$project_dir"/Sources/CWebP/{AUTHORS,COPYING,PATENTS} "$bundle/Contents/Resources/libwebp/"
 swift "$project_dir/scripts/make-icon.swift" "$project_dir/Resources/IconDesign/Zavebar-AppIcon.png" "$stage_dir/AppIcon.iconset"

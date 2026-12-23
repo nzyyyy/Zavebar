@@ -47,7 +47,7 @@ final class WindowPinPickerModel {
     var sources: [WindowPinSource] = []
     var index = 0
     var columns = 3
-    var message = "正在获取窗口…"
+    var message = uiText("正在获取窗口…", "Loading windows…")
     var revision = 0
     private let defaults: UserDefaults
     private static let desktopsKey = "windowPinShowOtherDesktops"
@@ -76,7 +76,7 @@ final class WindowPinPickerModel {
         sources = []
         navigating = false
         index = 0
-        message = "正在获取窗口…"
+        message = uiText("正在获取窗口…", "Loading windows…")
         do {
             let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: !showOtherDesktops)
             guard !Task.isCancelled else { return }
@@ -119,7 +119,7 @@ final class WindowPinPicker: NSPanel {
         let height = min(540, available.height)
         let frame = CGRect(x: available.midX - width / 2, y: available.midY - height / 2, width: width, height: height)
         super.init(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        title = "选择画中画窗口"
+        title = uiText("选择画中画窗口", "Choose a Picture in Picture Window")
         level = .normal
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
@@ -176,29 +176,29 @@ private struct WindowPinGrid: View {
         let results = model.matches
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Label { Text("选择画中画窗口") } icon: { FoldIcon("pip.enter") }.font(theme.titleFont(15))
+                Label { Text(uiText("选择画中画窗口", "Choose a Picture in Picture Window")) } icon: { FoldIcon("pip.enter") }.font(theme.titleFont(15))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 16)
                     .contentShape(Rectangle())
                     .gesture(WindowDragGesture())
                 Button { model.revision += 1 } label: { FoldIcon("arrow.clockwise") }
-                    .help("刷新窗口列表").accessibilityLabel("刷新窗口列表")
+                    .help(uiText("刷新窗口列表", "Refresh Windows")).accessibilityLabel(uiText("刷新窗口列表", "Refresh Windows"))
                 Button { model.dismiss?() } label: { FoldIcon("xmark") }
-                    .help("关闭").accessibilityLabel("关闭")
+                    .help(uiText("关闭", "Close")).accessibilityLabel(uiText("关闭", "Close"))
             }
             .buttonStyle(.plain).padding(.horizontal, PanelScrollStyling.columnInset).foregroundStyle(theme.chromeInk).background(theme.chrome)
             HStack(spacing: 12) {
                 HStack {
                     FoldIcon("magnifyingglass").foregroundStyle(theme.muted)
-                    TextField("搜索应用或窗口名称", text: $model.query).literalInput(.zavebarSearch).textFieldStyle(.plain).focused($searching)
+                    TextField(uiText("搜索应用或窗口名称", "Search apps or windows"), text: $model.query).literalInput(.zavebarSearch).textFieldStyle(.plain).focused($searching)
                     if !model.query.isEmpty {
                         Button { model.query = "" } label: { FoldIcon("xmark.circle.fill") }
-                            .buttonStyle(.plain).accessibilityLabel("清除搜索")
+                            .buttonStyle(.plain).accessibilityLabel(uiText("清除搜索", "Clear Search"))
                     }
                 }
                 .padding(10).background(theme.surface, in: RoundedRectangle(cornerRadius: theme.buttonRadius))
                 .overlay(RoundedRectangle(cornerRadius: theme.buttonRadius).stroke(theme.line))
-                Toggle("显示其他桌面窗口", isOn: $model.showOtherDesktops)
+                Toggle(uiText("显示其他桌面窗口", "Include other desktops"), isOn: $model.showOtherDesktops)
                     .toggleStyle(.switch).controlSize(.small).fixedSize()
             }
             .padding(.horizontal, PanelScrollStyling.columnInset).padding(.vertical, 10)
@@ -214,7 +214,7 @@ private struct WindowPinGrid: View {
                 }
                 .overlay {
                     if results.isEmpty {
-                        Text(model.sources.isEmpty ? model.message : "没有匹配的窗口").foregroundStyle(theme.muted)
+                        Text(model.sources.isEmpty ? model.message : uiText("没有匹配的窗口", "No matching windows")).foregroundStyle(theme.muted)
                     }
                 }
                 .onChange(of: model.index) {
@@ -225,9 +225,9 @@ private struct WindowPinGrid: View {
                 }
             }
             HStack {
-                Text("\(results.count) 个可用窗口")
+                Text(uiText("\(results.count) 个可用窗口", "Available windows: \(results.count)"))
                 Spacer()
-                if model.navigating && !results.isEmpty { Text("↩ 打开    Esc 关闭") }
+                if model.navigating && !results.isEmpty { Text(uiText("↩ 打开    Esc 关闭", "↩ Open    Esc Close")) }
             }.font(.caption).foregroundStyle(theme.muted).padding(.horizontal, PanelScrollStyling.columnInset).padding(.vertical, 10)
         }
         .foregroundStyle(theme.ink).background(theme.canvas)
@@ -257,7 +257,7 @@ private struct WindowPinCard: View {
                         if let image {
                             Image(decorative: image, scale: 1).resizable().scaledToFit()
                         } else if failed {
-                            Text("预览不可用").font(.caption).foregroundStyle(theme.muted)
+                            Text(uiText("预览不可用", "Preview unavailable")).font(.caption).foregroundStyle(theme.muted)
                         } else { ProgressView().controlSize(.small) }
                     }.clipShape(shape)
                 HStack(spacing: 7) {

@@ -45,8 +45,8 @@ struct WindowPinTests {
         let delegate = AppDelegate()
         let app = NSMenu()
         delegate.withStatusMenu(in: app, pins: shelf) { menu in
-            #expect(menu.item(withTitle: "恢复画中画") != nil)
-            #expect(menu.item(withTitle: "贴图管理") == nil)
+            #expect(menu.item(withTitle: uiText("恢复画中画", "Resume Picture in Picture")) != nil)
+            #expect(menu.item(withTitle: uiText("贴图管理", "Manage Pins")) == nil)
         }
         let still = try #require((panel.dockTile.contentView as? NSImageView)?.image)
         #expect(still.size == CGSize(width: 256, height: 160))
@@ -55,7 +55,7 @@ struct WindowPinTests {
         shelf.windowDidDeminiaturize(Notification(name: NSWindow.didDeminiaturizeNotification, object: panel))
         #expect(!shelf.hasMinimizedPreview)
         delegate.withStatusMenu(in: app, pins: shelf) { menu in
-            #expect(menu.item(withTitle: "恢复画中画") == nil)
+            #expect(menu.item(withTitle: uiText("恢复画中画", "Resume Picture in Picture")) == nil)
         }
         #expect(panel.dockTile.contentView == nil)
         #expect(dockChanges == 2)

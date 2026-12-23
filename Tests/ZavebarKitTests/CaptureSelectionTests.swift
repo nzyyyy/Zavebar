@@ -90,7 +90,7 @@ struct CaptureSelectionTests {
         #expect(selection.showsEntryHint)
         selection.entryHintEnabled = false
         #expect(!selection.showsEntryHint)
-        #expect(selection.accessibilityHelp()?.contains("拖动框选") == true)
+        #expect(selection.accessibilityHelp()?.contains(uiText("拖动框选", "Drag to select")) == true)
         selection.entryHintEnabled = true
         var copies = 0
         selection.onCommand = { if case .copy = $0 { copies += 1 } }
@@ -244,7 +244,7 @@ struct CaptureSelectionTests {
         toolbar.canvas = canvas
         canvas.toolChanged = { [weak toolbar] in toolbar?.refreshTool() }
         func descendants(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(descendants) }
-        let sizeSlider = try #require(descendants(toolbar).compactMap { $0 as? NSSlider }.first { $0.accessibilityLabel() == "字号滑条" })
+        let sizeSlider = try #require(descendants(toolbar).compactMap { $0 as? NSSlider }.first { $0.accessibilityLabel() == uiText("字号滑条", "Font size slider") })
         func edit(at point: CGPoint, clicks: Int) throws -> NSTextView {
             let event = try #require(NSEvent.mouseEvent(with: .leftMouseDown, location: canvas.convert(point, to: nil),
                                                          modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
@@ -325,19 +325,19 @@ struct CaptureSelectionTests {
         func rect(_ button: NSButton) -> CGRect { toolbar.convert(button.bounds, from: button) }
 
         #expect(!descendants(toolbar).contains { $0.accessibilityLabel() == "选择标注" })
-        let brush = try button("画笔")
-        let brushOptions = try button("画笔选项")
-        let arrow = try button("箭头")
-        let text = try button("文字")
+        let brush = try button(uiText("画笔", "Brush"))
+        let brushOptions = try button(uiText("画笔选项", "Brush options"))
+        let arrow = try button(uiText("箭头", "Arrow"))
+        let text = try button(uiText("文字", "Text"))
         #expect(rect(brush).width == 32)
         #expect(rect(brushOptions).width == 18)
         #expect(rect(brushOptions).minX == rect(brush).maxX)
         #expect(rect(arrow).minX - rect(brushOptions).maxX == 9)
-        let arrowOptions = try button("箭头选项")
+        let arrowOptions = try button(uiText("箭头选项", "Arrow options"))
         #expect(rect(text).minX - rect(arrowOptions).maxX == 9)
-        let save = try button("保存到本地 (⌘S)")
-        let cancel = try button("退出截图 (Esc)")
-        let copy = try button("复制 (⌘C)")
+        let save = try button(uiText("保存到本地 (⌘S)", "Save As (⌘S)"))
+        let cancel = try button(uiText("退出截图 (Esc)", "Exit Capture (Esc)"))
+        let copy = try button(uiText("复制 (⌘C)", "Copy (⌘C)"))
         #expect(rect(save).midX < rect(cancel).midX && rect(cancel).midX < rect(copy).midX)
         func paintedBounds(_ button: NSView, hoverSamples: [Int] = []) throws -> CGRect {
             let bitmap = try #require(CGContext(data: nil, width: Int(button.bounds.width), height: Int(button.bounds.height),
@@ -408,7 +408,7 @@ struct CaptureSelectionTests {
         let canvas = try #require(selection.canvas)
         let shape = CaptureMark(tool: .rectangle, points: [CGPoint(x: 0.2, y: 0.2), CGPoint(x: 0.5, y: 0.5)])
         canvas.commit([shape])
-        try button("矩形").performClick(nil)
+        try button(uiText("矩形", "Rectangle")).performClick(nil)
         let point = canvas.convert(CGPoint(x: 240, y: 70), to: nil)
         func event(_ type: NSEvent.EventType) throws -> NSEvent {
             try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: 0,
@@ -417,7 +417,7 @@ struct CaptureSelectionTests {
         canvas.mouseDown(with: try event(.leftMouseDown))
         canvas.mouseUp(with: try event(.leftMouseUp))
         #expect(canvas.selectedAnnotation == shape)
-        try button("蓝").performClick(nil)
+        try button(uiText("蓝", "Blue")).performClick(nil)
         field.stringValue = "11"
         #expect(field.sendAction(field.action, to: field.target))
         #expect(canvas.selectedAnnotation?.color == 3)
@@ -438,21 +438,21 @@ struct CaptureSelectionTests {
             descendants(toolbar).compactMap { $0 as? NSButton }.first { $0.accessibilityLabel() == label }
         }
         canvas.tool = .rectangle
-        let line = try #require(preview("线型，实线"))
-        let fill = try #require(preview("填充"))
-        #expect(fill.title == "填充")
+        let line = try #require(preview(uiText("线型，实线", "Line style, Solid")))
+        let fill = try #require(preview(uiText("填充", "Fill")))
+        #expect(fill.title == uiText("填充", "Fill"))
         let outlineIcon = try #require(fill.image)
         fill.performClick(nil)
         #expect(canvas.toolStyle.fill == true)
-        #expect(fill.accessibilityValue() as? String == "已启用")
+        #expect(fill.accessibilityValue() as? String == uiText("已启用", "Enabled"))
         #expect(fill.image != nil && fill.image !== outlineIcon)
         #expect(line.isHidden)
         fill.performClick(nil)
         #expect(canvas.toolStyle.fill == false)
-        #expect(fill.accessibilityValue() as? String == "未启用")
+        #expect(fill.accessibilityValue() as? String == uiText("未启用", "Disabled"))
         #expect(!line.isHidden)
         canvas.updateAppearance { $0.line = .dot }
-        #expect(preview("线型，点线") === line)
+        #expect(preview(uiText("线型，点线", "Line style, Dotted")) === line)
 
         let shape = CaptureMark(tool: .rectangle, points: [CGPoint(x: 0.15, y: 0.15), CGPoint(x: 0.65, y: 0.55)],
                                 style: CaptureStyle(line: .dashDot))
@@ -463,13 +463,13 @@ struct CaptureSelectionTests {
                 timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
             if type == .leftMouseDown { canvas.mouseDown(with: event) } else { canvas.mouseUp(with: event) }
         }
-        #expect(preview("线型，点划线") === line)
+        #expect(preview(uiText("线型，点划线", "Line style, Dash-dot")) === line)
         #expect(canvas.deselectAnnotation())
-        #expect(preview("线型，点线") === line)
+        #expect(preview(uiText("线型，点线", "Line style, Dotted")) === line)
         canvas.tool = .arrow
-        #expect(preview("箭头外形，直箭头") === line)
+        #expect(preview(uiText("箭头外形，直箭头", "Arrow style, Straight arrow")) === line)
         canvas.updateAppearance { $0.arrow = .solidDouble }
-        #expect(preview("箭头外形，实心双向箭头") === line)
+        #expect(preview(uiText("箭头外形，实心双向箭头", "Arrow style, Double solid arrow")) === line)
 
         let thumbnails = try CaptureLineStyle.allCases.map {
             try #require(CaptureStylePreview(.native).choice($0).preview?.tiffRepresentation)
@@ -477,12 +477,12 @@ struct CaptureSelectionTests {
         #expect(Set(thumbnails).count == CaptureLineStyle.allCases.count)
         var chosen: Int?
         let options = CaptureOptions(inspector: true) {
-            $0.gallery("线型", choices: CaptureLineStyle.allCases.map(CaptureStylePreview(.native).choice), selected: 2) { chosen = $0 }
+            $0.gallery(uiText("线型", "Line style"), choices: CaptureLineStyle.allCases.map(CaptureStylePreview(.native).choice), selected: 2) { chosen = $0 }
         }
         let rows = descendants(options.view).compactMap { $0 as? CaptureStyleMenuRow }
         #expect(rows.count == CaptureLineStyle.allCases.count)
         #expect(rows.allSatisfy { $0.focusRingType == .none })
-        #expect(rows[2].accessibilityValue() as? String == "已选择")
+        #expect(rows[2].accessibilityValue() as? String == uiText("已选择", "Selected"))
         rows[3].performClick(nil)
         #expect(chosen == 3)
 
@@ -514,7 +514,7 @@ struct CaptureSelectionTests {
         func buttons(_ view: NSView) -> [NSButton] {
             view.subviews.compactMap { $0 as? NSButton } + view.subviews.flatMap(buttons)
         }
-        let dropdown = try #require(buttons(toolbar).first { $0.accessibilityLabel() == "画笔选项" })
+        let dropdown = try #require(buttons(toolbar).first { $0.accessibilityLabel() == uiText("画笔选项", "Brush options") })
         let group = try #require(dropdown.superview as? CaptureToolGroup)
         #expect(!group.isExpanded)
         dropdown.performClick(nil)
@@ -529,7 +529,7 @@ struct CaptureSelectionTests {
         #expect(panel.parent == nil && !panel.isVisible)
         dropdown.performClick(nil)
         let menu = try #require(host.childWindows?.first?.contentView)
-        try #require(buttons(menu).first { $0.accessibilityLabel() == "荧光笔" }).performClick(nil)
+        try #require(buttons(menu).first { $0.accessibilityLabel() == uiText("荧光笔", "Highlighter") }).performClick(nil)
         #expect(canvas.tool == .highlight)
         #expect(!group.isExpanded)
         #expect(host.childWindows?.isEmpty != false)
@@ -538,7 +538,7 @@ struct CaptureSelectionTests {
     @Test @MainActor func annotationMenusUseOpaqueThemeColors() throws {
         for theme in WorkspaceTheme.allCases {
             let options = CaptureOptions(inspector: true) { options in
-                options.gallery("标注工具", choices: [CaptureStyleChoice(title: "橡皮擦")], selected: 0) { _ in }
+                options.gallery(uiText("标注工具", "Markup Tools"), choices: [CaptureStyleChoice(title: uiText("橡皮擦", "Eraser"))], selected: 0) { _ in }
             }
             options.workspaceTheme = theme
             let scroll = try #require(options.view as? NSScrollView)
@@ -563,9 +563,9 @@ struct CaptureSelectionTests {
 
         var effect = CaptureOutputEffect.none
         let options = CaptureOptions(inspector: true, maximumHeight: top.height) {
-            $0.choices("截图效果", effect) { effect = $0 }
-            if effect != .none { $0.slider("强度", 12, 1...100) { _ in } }
-            $0.toggle("每次截图都使用", false) { _ in }
+            $0.choices(uiText("截图效果", "Screenshot effects"), effect) { effect = $0 }
+            if effect != .none { $0.slider(uiText("强度", "Strength"), 12, 1...100) { _ in } }
+            $0.toggle(uiText("每次截图都使用", "Apply to every screenshot"), false) { _ in }
         }
         let anchor = CGRect(x: 780, y: 36, width: 18, height: 26)
         var frame = CGRect.zero
@@ -586,7 +586,7 @@ struct CaptureSelectionTests {
         rows.layoutSubtreeIfNeeded()
         let list = try #require(rows.arrangedSubviews.last as? NSStackView)
         let effectRows = list.arrangedSubviews.compactMap { $0 as? CaptureStyleMenuRow }
-        #expect(effectRows.compactMap { $0.accessibilityLabel() } == ["无", "阴影", "边框"])
+        #expect(effectRows.compactMap { $0.accessibilityLabel() } == [uiText("无", "None"), uiText("阴影", "Shadow"), uiText("边框", "Border")])
         #expect(frame.size.height > initialSize.height)
         #expect(frame.size == options.preferredContentSize)
         #expect(effectRows.allSatisfy { scroll.documentVisibleRect.contains(rows.convert($0.frame, from: list)) })

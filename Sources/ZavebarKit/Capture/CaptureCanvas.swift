@@ -112,7 +112,7 @@ final class CaptureCanvas: NSView, NSTextViewDelegate {
         self.directEditing = directEditing
         super.init(frame: .zero)
         setAccessibilityRole(.image)
-        setAccessibilityLabel("图像标注")
+        setAccessibilityLabel(uiText("图像标注", "Image annotation"))
     }
 
     required init?(coder: NSCoder) { nil }
@@ -431,7 +431,7 @@ final class CaptureCanvas: NSView, NSTextViewDelegate {
     private static let rotationCursor: NSCursor = {
         let config = NSImage.SymbolConfiguration(pointSize: 17, weight: .semibold)
             .applying(.init(paletteColors: [.black, .white]))
-        guard let image = NSImage(systemSymbolName: "arrow.clockwise.circle.fill", accessibilityDescription: "旋转")?
+        guard let image = NSImage(systemSymbolName: "arrow.clockwise.circle.fill", accessibilityDescription: uiText("旋转", "Rotate"))?
             .withSymbolConfiguration(config) else { return .crosshair }
         return NSCursor(image: image, hotSpot: CGPoint(x: image.size.width / 2, y: image.size.height / 2))
     }()
@@ -721,7 +721,7 @@ final class CaptureCanvas: NSView, NSTextViewDelegate {
 
     private func drawPrivacyHints() {
         if recognizingPrivacy || privacyError {
-            let text = recognizingPrivacy ? "正在识别隐私目标…" : "未能识别隐私目标，切换工具后可重试"
+            let text = recognizingPrivacy ? uiText("正在识别隐私目标…", "Detecting sensitive content…") : uiText("未能识别隐私目标，切换工具后可重试", "Detection failed. Switch tools to retry.")
             let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor.white]
             let label = NSAttributedString(string: text, attributes: attributes)
             let size = label.size()

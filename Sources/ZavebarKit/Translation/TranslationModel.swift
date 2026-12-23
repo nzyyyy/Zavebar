@@ -9,17 +9,17 @@ enum TranslationEngine: String, CaseIterable, Codable, Identifiable, Sendable {
     var id: Self { self }
     var title: String {
         switch self {
-        case .apple: "Apple 翻译"
-        case .online: "大模型兼容接口"
-        case .youdao: "有道"
+        case .apple: uiText("Apple 翻译", "Apple Translate")
+        case .online: uiText("大模型兼容接口", "LLM API")
+        case .youdao: uiText("有道", "Youdao")
         case .deepL: "DeepL"
         }
     }
     var shortTitle: String {
         switch self {
         case .apple: "Apple"
-        case .online: "大模型"
-        case .youdao: "有道"
+        case .online: uiText("大模型", "LLM")
+        case .youdao: uiText("有道", "Youdao")
         case .deepL: "DeepL"
         }
     }
@@ -32,7 +32,7 @@ enum TranslationEngine: String, CaseIterable, Codable, Identifiable, Sendable {
         }
     }
     var isOnline: Bool { self != .apple }
-    var location: String { isOnline ? "在线翻译" : "设备端翻译" }
+    var location: String { isOnline ? uiText("在线翻译", "Online Translation") : uiText("设备端翻译", "On-Device Translation") }
 }
 
 enum TranslationEngineID: Hashable, Sendable {
@@ -122,7 +122,7 @@ struct TranslationJob: Equatable, Sendable {
 struct TranslationOutput: Equatable, Sendable {
     let text: String
     var dictionary: TranslationDictionaryEntry?
-    var label: String { dictionary == nil ? "译文" : "词条" }
+    var label: String { dictionary == nil ? uiText("译文", "Translation") : uiText("词条", "Entry") }
 
     init(text: String) { self.text = text }
 
@@ -258,7 +258,7 @@ final class TranslationModel {
         copiedEngines.remove(engineID)
         copyErrors[engineID] = nil
         guard !engine.isOnline || service != nil else {
-            setRun(TranslationRun(job: request, state: .failure("请先在设置中配置\(engine.title)。")))
+            setRun(TranslationRun(job: request, state: .failure(uiText("请先在设置中配置\(engine.title)。", "Configure \(engine.title) in Settings first."))))
             return
         }
         setRun(TranslationRun(job: request, state: .running))
@@ -288,7 +288,7 @@ final class TranslationModel {
             copyErrors[engine] = nil
         } catch {
             copiedEngines.remove(engine)
-            copyErrors[engine] = "无法复制\(output.label)，请重试。"
+            copyErrors[engine] = uiText("无法复制\(output.label)，请重试。", "Couldn’t copy \(output.label). Try again.")
         }
     }
 
@@ -404,15 +404,15 @@ final class TranslationModel {
             nil
         case TranslationError.unableToIdentifyLanguage, TranslationError.unsupportedSourceLanguage,
              TranslationError.unsupportedTargetLanguage, TranslationError.unsupportedLanguagePairing:
-            "无法翻译这组语言，请手动选择源语言或目标语言。"
+            uiText("无法翻译这组语言，请手动选择源语言或目标语言。", "Unsupported language pair. Select a source or target language.")
         case TranslationError.notInstalled:
-            "语言包尚未下载。请重试并完成系统的下载提示。"
+            uiText("语言包尚未下载。请重试并完成系统的下载提示。", "Language pack missing. Retry and follow the download prompt.")
         case let failure as OnlineTranslationError:
             failure.errorDescription
         case let networkError as URLError:
-            networkError.code == .timedOut ? "在线翻译超时，请重试。" : "无法连接在线服务，请检查网络和服务地址。"
+            networkError.code == .timedOut ? uiText("在线翻译超时，请重试。", "Translation timed out. Try again.") : uiText("无法连接在线服务，请检查网络和服务地址。", "Couldn’t connect. Check your network and service URL.")
         default:
-            "翻译失败，请重试。"
+            uiText("翻译失败，请重试。", "Translation failed. Try again.")
         }
     }
 }
@@ -654,19 +654,19 @@ enum OnlineTranslationError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .missingKey: "请先在设置中保存此服务的 API Key。"
-        case .keychain: "无法访问钥匙串，请检查授权后重试。"
-        case .authentication: "无法验证账号，请检查密钥和服务权限。"
-        case .rateLimited: "请求过于频繁，请稍后重试。"
-        case .server: "在线服务未能完成翻译，请检查服务配置后重试。"
-        case .emptyResult: "未获取到译文，请重试。"
-        case .unsupportedLanguages: "此引擎无法翻译这组语言，请更换源语言或目标语言。"
-        case .textTooLong: "原文超过此引擎的单次长度限制，请分段翻译。"
-        case .quota: "在线服务账号额度不足，请检查服务账户。"
-        case .invalidAPIKey: "API Key 不能包含换行。"
-        case .invalidModelConfiguration: "请填写与所选协议匹配的 HTTPS 服务地址及模型 ID。"
-        case .incomplete: "译文未完成，请缩短原文后重试。"
-        case .refused: "模型拒绝翻译这段文字。"
+        case .missingKey: uiText("请先在设置中保存此服务的 API Key。", "Save an API key for this service in Settings first.")
+        case .keychain: uiText("无法访问钥匙串，请检查授权后重试。", "Can’t access Keychain. Check permissions and retry.")
+        case .authentication: uiText("无法验证账号，请检查密钥和服务权限。", "Authentication failed. Check your key and service permissions.")
+        case .rateLimited: uiText("请求过于频繁，请稍后重试。", "Too many requests. Try again later.")
+        case .server: uiText("在线服务未能完成翻译，请检查服务配置后重试。", "Translation failed. Check service settings and retry.")
+        case .emptyResult: uiText("未获取到译文，请重试。", "No translation returned. Try again.")
+        case .unsupportedLanguages: uiText("此引擎无法翻译这组语言，请更换源语言或目标语言。", "Unsupported language pair. Change the source or target language.")
+        case .textTooLong: uiText("原文超过此引擎的单次长度限制，请分段翻译。", "Text exceeds this engine’s limit. Translate in smaller sections.")
+        case .quota: uiText("在线服务账号额度不足，请检查服务账户。", "Service quota exceeded. Check your account.")
+        case .invalidAPIKey: uiText("API Key 不能包含换行。", "API keys cannot contain line breaks.")
+        case .invalidModelConfiguration: uiText("请填写与所选协议匹配的 HTTPS 服务地址及模型 ID。", "Enter an HTTPS URL and model ID for the selected protocol.")
+        case .incomplete: uiText("译文未完成，请缩短原文后重试。", "Incomplete translation. Shorten the text and retry.")
+        case .refused: uiText("模型拒绝翻译这段文字。", "The model declined to translate this text.")
         }
     }
 }

@@ -79,7 +79,7 @@ final class ImageOCRIndex {
 
     var progressLabel: String? {
         guard pending > 0 else { return nil }
-        return paused ? "后台识别已暂停" : "待识别 \(pending) 张"
+        return paused ? uiText("后台识别已暂停", "Background recognition paused") : uiText("待识别 \(pending) 张", "Pending images: \(pending)")
     }
 
     struct Stats: Encodable, Equatable {

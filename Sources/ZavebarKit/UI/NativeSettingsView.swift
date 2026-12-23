@@ -19,23 +19,12 @@ struct NativeSettingsView: View {
     private var groupBorderWidth: CGFloat { 1 }
     private var groupBorderColor: Color { style.line }
 
-    private let settingsTabs: [(page: SettingsPage, title: String, symbol: String)] = [
-        (.general, "通用", "gearshape"),
-        (.history, "剪贴板历史", "doc.on.clipboard"),
-        (.capture, "屏幕捕获", "crop"),
-        (.translate, "翻译", "character.bubble"),
-        (.appearance, "外观", "sun.max"),
-        (.permissions, "权限管理", "shield"),
+    private let settingsTabs: [(page: SettingsPage, symbol: String)] = [
+        (.general, "gearshape"), (.history, "doc.on.clipboard"), (.capture, "crop"),
+        (.translate, "character.bubble"), (.appearance, "sun.max"), (.permissions, "shield"),
     ]
 
-    private let annotationPages: [(page: SettingsPage, title: String)] = [
-        (.annotationGeneral, "通用"),
-        (.tools, "工具栏"),
-        (.style, "默认样式"),
-        (.behavior, "工具行为"),
-        (.palette, "色板"),
-        (.shortcuts, "快捷键"),
-    ]
+    private let annotationPages: [SettingsPage] = [.annotationGeneral, .tools, .style, .behavior, .palette, .shortcuts]
 
     var body: some View {
         VStack(spacing: 0) {
@@ -86,7 +75,7 @@ struct NativeSettingsView: View {
                 } label: {
                     HStack(spacing: 7) {
                         FoldIcon(tab.symbol).foregroundStyle(selected ? theme.highlight : style.ink)
-                        Text(tab.title).lineLimit(1)
+                        Text(model.title(for: tab.page)).lineLimit(1)
                         Spacer(minLength: 0)
                     }
                     .font(.system(size: 14, weight: .medium))
@@ -101,7 +90,7 @@ struct NativeSettingsView: View {
             }
             Spacer(minLength: 0)
             Button { model.returnToLibrary() } label: {
-                HStack { FoldIcon("chevron.left"); Text("返回内容库") }
+                HStack { FoldIcon("chevron.left"); Text(uiText("返回内容库", "Back to Library")) }
             }.buttonStyle(WorkspaceControlStyle())
         }
         .padding(.horizontal, 13).padding(.top, FoldBrand.topInset).padding(.bottom, 10)
@@ -133,7 +122,7 @@ struct NativeSettingsView: View {
                 FoldIcon("chevron.left")
             }
             .buttonStyle(SettingsButtonStyle(iconOnly: true))
-            .accessibilityLabel("返回上一级").help("返回上一级")
+            .accessibilityLabel(uiText("返回上一级", "Back")).help(uiText("返回上一级", "Back"))
             ForEach(Array(path.enumerated()), id: \.offset) { index, item in
                 if index > 0 { Text("/").foregroundStyle(style.muted) }
                 if index == path.count - 1 {
@@ -174,7 +163,7 @@ struct NativeSettingsView: View {
                         Text(model.title(for: model.page)).font(pageTitleFont)
                         if model.page == .permissions {
                             Spacer()
-                            Button("打开权限引导") { model.navigate(.permissionSetup) }
+                            Button(uiText("打开权限引导", "Open Permission Guide")) { model.navigate(.permissionSetup) }
                                 .buttonStyle(SettingsButtonStyle())
                         }
                     }
@@ -214,17 +203,17 @@ struct NativeSettingsView: View {
         let access = model.permissions
         return VStack(alignment: .leading, spacing: 0) {
             if model.page == .permissionSetup {
-                Text("按需开启，稍后也可以在设置中管理权限。")
+                Text(uiText("按需开启，稍后也可以在设置中管理权限。", "Enable what you need. You can change permissions later in Settings."))
                     .foregroundStyle(style.muted).padding(.bottom, 16)
             }
             settingGroup {
-                permissionRow("剪贴板访问", "开启记录会保存当前和之后复制的内容，包括密码或验证码。", "clipboard",
-                              access.clipboard, initial: "开启记录", action: access.requestClipboard)
-                permissionRow("屏幕与系统音频录制", access.screen == .restart ? "若已在系统中选择「稍后」，可在此重新打开 Zavebar。" : "截图、录屏和窗口画中画。", "crop",
+                permissionRow(uiText("剪贴板访问", "Clipboard Access"), uiText("开启记录会保存当前和之后复制的内容，包括密码或验证码。", "History saves current and future clipboard contents, including passwords or verification codes."), "clipboard",
+                              access.clipboard, initial: uiText("开启记录", "Enable History"), action: access.requestClipboard)
+                permissionRow(uiText("屏幕与系统音频录制", "Screen & System Audio Recording"), access.screen == .restart ? uiText("若已在系统中选择「稍后」，可在此重新打开 Zavebar。", "If you chose Later, reopen Zavebar here.") : uiText("截图、录屏和窗口画中画。", "For screenshots, recordings and window picture in picture."), "crop",
                               access.screen, action: access.requestScreen)
-                permissionRow("辅助功能", "识别界面控件，读取选中文字用于划词翻译。", "shield",
+                permissionRow(uiText("辅助功能", "Accessibility"), uiText("识别界面控件，读取选中文字用于划词翻译。", "Detect interface elements and read selected text for translation."), "shield",
                               access.accessibility, action: access.requestAccessibility)
-                permissionRow("麦克风", "录屏时录制你的声音。", "mic", access.microphone,
+                permissionRow(uiText("麦克风", "Microphone"), uiText("录屏时录制你的声音。", "Record your voice during screen recordings."), "mic", access.microphone,
                               last: true, action: access.requestMicrophone)
             }
             if let message = access.message {
@@ -233,14 +222,14 @@ struct NativeSettingsView: View {
             if model.page == .permissionSetup {
                 HStack(spacing: 10) {
                     if let shortcut = controller.hotKey.registeredShortcut(for: .quickPanel) {
-                        Text("快捷面板  \(shortcut.label)").foregroundStyle(style.muted)
+                        Text(uiText("快捷面板  \(shortcut.label)", "Quick Panel  \(shortcut.label)")).foregroundStyle(style.muted)
                     } else {
-                        Text("点击菜单栏图标打开快捷面板").foregroundStyle(style.muted)
+                        Text(uiText("点击菜单栏图标打开快捷面板", "Click the menu bar icon to open Quick Panel")).foregroundStyle(style.muted)
                     }
                     Spacer()
-                    Button("稍后设置") { model.finishSetup(openPanel: false) }
+                    Button(uiText("稍后设置", "Set Up Later")) { model.finishSetup(openPanel: false) }
                         .buttonStyle(SettingsButtonStyle())
-                    Button("开始使用") { model.finishSetup(openPanel: true) }
+                    Button(uiText("开始使用", "Get Started")) { model.finishSetup(openPanel: true) }
                         .buttonStyle(SettingsButtonStyle(prominent: true))
                 }
             }
@@ -248,26 +237,26 @@ struct NativeSettingsView: View {
     }
 
     private func permissionRow(_ title: String, _ hint: String, _ symbol: String,
-                               _ status: PermissionCenter.Status, initial: String = "去授权",
+                               _ status: PermissionCenter.Status, initial: String = uiText("去授权", "Allow"),
                                last: Bool = false, action: @escaping () -> Void) -> some View {
         formRow(title, hint: hint, symbol: symbol, last: last) {
             HStack(spacing: 6) {
                 if status == .granted {
                     FoldIcon("checkmark.circle", size: 16).foregroundStyle(style.accent)
                 }
-                Text(status.rawValue).foregroundStyle(status == .granted ? style.ink : style.muted)
+                Text(status.title).foregroundStyle(status == .granted ? style.ink : style.muted)
                     .fixedSize()
-                    .accessibilityLabel("\(title)，\(status.rawValue)")
+                    .accessibilityLabel("\(title)\(uiText("，", ", "))\(status.title)")
                 if status != .granted && status != .checking && status != .restricted {
                     let label = switch status {
-                    case .restart: "重新打开"
-                    case .unknown: "重新检查"
-                    case .denied, .ask: "前往设置"
+                    case .restart: uiText("重新打开", "Reopen")
+                    case .unknown: uiText("重新检查", "Check Again")
+                    case .denied, .ask: uiText("前往设置", "Open Settings")
                     default: initial
                     }
                     Button(label, action: action)
                         .buttonStyle(SettingsButtonStyle())
-                        .accessibilityLabel("\(title)，\(label)")
+                        .accessibilityLabel("\(title)\(uiText("，", ", "))\(label)")
                 }
             }.padding(.vertical, 7)
         }
@@ -275,17 +264,17 @@ struct NativeSettingsView: View {
 
     private var generalContent: some View {
         settingGroup {
-            formRow("登录时启动", last: false) {
-                toggleControl(title: "登录时启动", value: controller.loginItems.enabled) { model.setLogin($0) }
+            formRow(uiText("登录时启动", "Launch at login"), last: false) {
+                toggleControl(title: uiText("登录时启动", "Launch at login"), value: controller.loginItems.enabled) { model.setLogin($0) }
             }
             if controller.loginItems.needsApproval {
-                formRow("系统授权", last: false) {
-                    Button("在系统设置中允许启动…") { model.openLoginSettings() }
+                formRow(uiText("系统授权", "System permission"), last: false) {
+                    Button(uiText("在系统设置中允许启动…", "Allow in System Settings…")) { model.openLoginSettings() }
                         .buttonStyle(SettingsButtonStyle())
                 }
             }
             if let error = controller.loginItems.error {
-                formRow("登录启动", last: false) {
+                formRow(uiText("登录启动", "Launch at Login"), last: false) {
                     Text(error)
                         .font(.system(size: 11))
                         .foregroundStyle(dangerColor)
@@ -293,19 +282,25 @@ struct NativeSettingsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            formRow("Dock 图标", last: false) {
+            formRow(uiText("界面语言", "Language"), last: false) {
+                ThemedMenu(options: AppLanguage.allCases.map { ($0.rawValue, $0.title) },
+                           selected: controller.settings.interfaceLanguage.rawValue, label: uiText("界面语言", "Language")) { value in
+                    if let language = AppLanguage(rawValue: value) { controller.setInterfaceLanguage(language) }
+                }
+            }
+            formRow(uiText("Dock 图标", "Dock Icon"), last: false) {
                 ThemedMenu(options: DockMode.allCases.map { ($0.rawValue, $0.title) },
-                           selected: controller.settings.dockMode.rawValue, label: "Dock 图标") { value in
+                           selected: controller.settings.dockMode.rawValue, label: uiText("Dock 图标", "Dock Icon")) { value in
                     if let mode = DockMode(rawValue: value) { controller.setDockMode(mode) }
                 }
             }
-            .help("自动模式下，打开内容库、设置、独立便签编辑器或最小化画中画时显示。")
-            formRow("快捷面板", last: false) { shortcutControl(.quickPanel) }
-            formRow("打开便签时固定快捷面板", last: false) {
-                toggleControl(title: "打开便签时固定快捷面板", value: controller.settings.autoPinNotes) { model.setAutoPinNotes($0) }
+            .help(uiText("自动模式下，打开内容库、设置、独立便签编辑器或最小化画中画时显示。", "Auto shows the icon when the library, settings or a separate note editor is open, or picture in picture is minimized."))
+            formRow(uiText("快捷面板", "Quick Panel"), last: false) { shortcutControl(.quickPanel) }
+            formRow(uiText("打开便签时固定快捷面板", "Keep Quick Panel open with notes"), last: false) {
+                toggleControl(title: uiText("打开便签时固定快捷面板", "Keep Quick Panel open with notes"), value: controller.settings.autoPinNotes) { model.setAutoPinNotes($0) }
             }
-            formRow("内容库位置", last: true) {
-                Button("在 Finder 中显示") { model.revealLibrary() }
+            formRow(uiText("内容库位置", "Library Location"), last: true) {
+                Button(uiText("在 Finder 中显示", "Show in Finder")) { model.revealLibrary() }
                     .help(controller.store.directory.path)
                     .buttonStyle(SettingsButtonStyle())
             }
@@ -316,39 +311,39 @@ struct NativeSettingsView: View {
         let clipboard = controller.clipboard.state
         let stats = controller.store.imageOCR.stats
         return settingGroup {
-            formRow("剪贴板访问", last: false) {
+            formRow(uiText("剪贴板访问", "Clipboard Access"), last: false) {
                 if clipboard == .running {
-                    chip("记录中")
+                    chip(uiText("记录中", "Recording"))
                 } else {
                     HStack(spacing: 7) {
-                        Button(clipboard == .needsConsent ? "开启记录" : "重试") { model.resumeClipboard() }
+                        Button(clipboard == .needsConsent ? uiText("开启记录", "Enable History") : uiText("重试", "Retry")) { model.resumeClipboard() }
                             .buttonStyle(SettingsButtonStyle())
-                        Button("系统设置") { model.openClipboardSettings() }
+                        Button(uiText("系统设置", "System Settings")) { model.openClipboardSettings() }
                             .buttonStyle(SettingsButtonStyle())
                     }
                 }
             }
-            formRow("保留天数", last: false) {
+            formRow(uiText("保留天数", "Days to keep"), last: false) {
                 themedField(text: Binding(get: { model.historyDaysDraft }, set: { model.historyDaysDraft = $0 }),
-                            width: 70, label: "保留天数")
+                            width: 70, label: uiText("保留天数", "Days to keep"))
             }
-            formRow("最多记录数", last: false) {
+            formRow(uiText("最多记录数", "Max records"), last: false) {
                 themedField(text: Binding(get: { model.historyCountDraft }, set: { model.historyCountDraft = $0 }),
-                            width: 70, label: "最多记录数")
+                            width: 70, label: uiText("最多记录数", "Max records"))
             }
-            formRow("容量上限（MB）", last: false) {
+            formRow(uiText("容量上限（MB）", "Capacity (MB)"), last: false) {
                 themedField(text: Binding(get: { model.historyMegabytesDraft }, set: { model.historyMegabytesDraft = $0 }),
-                            width: 70, label: "容量上限（MB）")
+                            width: 70, label: uiText("容量上限（MB）", "Capacity (MB)"))
             }
-            formRow("保留规则", hint: "收藏和手动保存的记录长期保留。", last: false) {
-                Button("应用") { Task { await model.applyHistoryDrafts() } }
+            formRow(uiText("保留规则", "Retention"), hint: uiText("收藏和手动保存的记录长期保留。", "Favorites and manually saved records are kept indefinitely."), last: false) {
+                Button(uiText("应用", "Apply")) { Task { await model.applyHistoryDrafts() } }
                     .buttonStyle(SettingsButtonStyle(prominent: model.historyChanged))
                     .disabled(!model.historyChanged)
             }
-            formRow("自动识别图片文字", hint: "仅在本机处理新图片。关闭后保留已有结果。", last: false) {
-                toggleControl(title: "自动识别图片文字", value: controller.settings.automaticImageOCR) { model.setAutomaticImageOCR($0) }
+            formRow(uiText("自动识别图片文字", "Recognize image text automatically"), hint: uiText("仅在本机处理新图片。关闭后保留已有结果。", "New images are processed locally. Turning this off keeps existing results."), last: false) {
+                toggleControl(title: uiText("自动识别图片文字", "Recognize image text automatically"), value: controller.settings.automaticImageOCR) { model.setAutomaticImageOCR($0) }
             }
-            destinationRow("管理图片文字识别", hint: controller.store.imageOCR.progressLabel ?? "已识别 \(stats.ready) 张图片", last: true) {
+            destinationRow(uiText("管理图片文字识别", "Manage Image Text"), hint: controller.store.imageOCR.progressLabel ?? uiText("已识别 \(stats.ready) 张图片", "Images processed: \(stats.ready)"), last: true) {
                 model.navigate(.imageOCR)
             }
         }
@@ -358,27 +353,27 @@ struct NativeSettingsView: View {
         let stats = controller.store.imageOCR.stats
         return settingGroup {
             if stats.pending > 0 {
-                formRow(stats.paused ? "后台识别已暂停" : "正在识别", hint: "剩余 \(stats.pending) 张", last: false) {
-                    Button(stats.paused ? "继续" : "暂停") { model.togglePauseImages() }
+                formRow(stats.paused ? uiText("后台识别已暂停", "Background recognition paused") : uiText("正在识别", "Recognizing"), hint: uiText("剩余 \(stats.pending) 张", "Remaining: \(stats.pending)"), last: false) {
+                    Button(stats.paused ? uiText("继续", "Resume") : uiText("暂停", "Pause")) { model.togglePauseImages() }
                         .buttonStyle(SettingsButtonStyle())
                 }
             }
-            formRow("已识别", last: false) { Text("\(stats.ready) 张") }
-            formRow("未发现文字", last: false) { Text("\(stats.empty) 张") }
-            formRow("未识别", last: false) {
-                Text("\(stats.missing) 张")
-                Button("识别历史图片…") { confirmingBackfill = true }
+            formRow(uiText("已识别", "Recognized"), last: false) { Text(uiText("\(stats.ready) 张", "\(stats.ready)")) }
+            formRow(uiText("未发现文字", "No text found"), last: false) { Text(uiText("\(stats.empty) 张", "\(stats.empty)")) }
+            formRow(uiText("未识别", "Unprocessed"), last: false) {
+                Text(uiText("\(stats.missing) 张", "\(stats.missing)"))
+                Button(uiText("识别历史图片…", "Process Existing Images…")) { confirmingBackfill = true }
                     .buttonStyle(SettingsButtonStyle())
                     .disabled(stats.missing == 0)
                     .popover(isPresented: $confirmingBackfill) {
                         VStack(alignment: .leading, spacing: 12) {
-                            Text("在本机识别 \(stats.missing) 张图片？").font(theme.titleFont(15))
-                            Text("识别结果仅保存在本机。").font(.system(size: 13))
+                            Text(uiText("在本机识别 \(stats.missing) 张图片？", "Process \(englishCount(stats.missing, "image")) on this Mac?")).font(theme.titleFont(15))
+                            Text(uiText("识别结果仅保存在本机。", "Results are stored only on this Mac.")).font(.system(size: 13))
                                 .fixedSize(horizontal: false, vertical: true)
                             HStack {
-                                Button("取消") { confirmingBackfill = false }.keyboardShortcut(.cancelAction)
+                                Button(uiText("取消", "Cancel")) { confirmingBackfill = false }.keyboardShortcut(.cancelAction)
                                 Spacer()
-                                Button("开始识别") {
+                                Button(uiText("开始识别", "Start Recognition")) {
                                     confirmingBackfill = false
                                     model.backfillImages(failed: false)
                                 }.buttonStyle(SettingsButtonStyle(prominent: true)).disabled(stats.missing == 0)
@@ -387,14 +382,14 @@ struct NativeSettingsView: View {
                     }
             }
             if stats.failed > 0 {
-                formRow("识别失败", last: false) {
-                    Text("\(stats.failed) 张")
-                    Button("重试") { model.backfillImages(failed: true) }
+                formRow(uiText("识别失败", "Recognition failed"), last: false) {
+                    Text(uiText("\(stats.failed) 张", "\(stats.failed)"))
+                    Button(uiText("重试", "Retry")) { model.backfillImages(failed: true) }
                         .buttonStyle(SettingsButtonStyle())
                 }
             }
-            formRow("识别结果", hint: "清除后会关闭自动识别，原图将保留。") {
-                Button("清除识别结果…") { model.requestClearImageIndex() }
+            formRow(uiText("识别结果", "Recognized Text"), hint: uiText("清除后会关闭自动识别，原图将保留。", "Clearing disables automatic recognition and keeps original images.")) {
+                Button(uiText("清除识别结果…", "Clear Results…")) { model.requestClearImageIndex() }
                     .buttonStyle(SettingsButtonStyle(destructive: true))
             }
         }
@@ -402,25 +397,25 @@ struct NativeSettingsView: View {
 
     private var captureContent: some View {
         settingGroup {
-            formRow("桌面悬浮球", last: false) {
-                toggleControl(title: "桌面悬浮球", value: controller.settings.desktopFloatingBallEnabled) {
+            formRow(uiText("桌面悬浮球", "Floating Button"), last: false) {
+                toggleControl(title: uiText("桌面悬浮球", "Floating Button"), value: controller.settings.desktopFloatingBallEnabled) {
                     model.setDesktopFloatingBall($0)
                 }
             }
-            formRow("智能选区", hint: "识别界面元素需要辅助功能权限", last: false) {
-                toggleControl(title: "智能选区", value: controller.settings.smartSelectionEnabled) {
+            formRow(uiText("智能选区", "Smart Selection"), hint: uiText("识别界面元素需要辅助功能权限", "Detecting interface elements requires Accessibility access"), last: false) {
+                toggleControl(title: uiText("智能选区", "Smart Selection"), value: controller.settings.smartSelectionEnabled) {
                     model.setSmartSelection($0)
                 }
             }
-            formRow("开始截图", last: false) { shortcutControl(.screenshot) }
-            formRow("剪贴板贴图", last: false) { shortcutControl(.pinClipboard) }
-            formRow("恢复最近贴图", last: false) { shortcutControl(.restorePin) }
-            formRow("按住显示全部贴图", last: false) { shortcutControl(.peekPins) }
-            destinationRow("截图标注设置", hint: nil, last: false) {
+            formRow(uiText("开始截图", "Take Screenshot"), last: false) { shortcutControl(.screenshot) }
+            formRow(uiText("剪贴板贴图", "Pin Clipboard"), last: false) { shortcutControl(.pinClipboard) }
+            formRow(uiText("恢复最近贴图", "Restore Last Pin"), last: false) { shortcutControl(.restorePin) }
+            formRow(uiText("按住显示全部贴图", "Hold to Show All Pins"), last: false) { shortcutControl(.peekPins) }
+            destinationRow(uiText("截图标注设置", "Screenshot Markup"), hint: nil, last: false) {
                 model.navigate(.annotation)
             }
-            formRow("系统授权", last: true) {
-                Button("管理权限") { model.openAccessibilitySettings() }
+            formRow(uiText("系统授权", "System permission"), last: true) {
+                Button(uiText("管理权限", "Manage Permissions")) { model.openAccessibilitySettings() }
                     .buttonStyle(SettingsButtonStyle())
             }
         }
@@ -428,14 +423,14 @@ struct NativeSettingsView: View {
 
     private var translateContent: some View {
         settingGroup {
-            destinationRow("翻译引擎管理", hint: translationSummary, last: false) {
+            destinationRow(uiText("翻译引擎管理", "Translation Engines"), hint: translationSummary, last: false) {
                 model.navigate(.engines)
             }
-            formRow("输入翻译", last: false) { shortcutControl(.translateInput) }
-            formRow("剪贴板翻译", last: false) { shortcutControl(.translateClipboard) }
-            formRow("划词翻译", last: false) { shortcutControl(.translateSelection) }
-            formRow("划词翻译授权", last: true) {
-                Button("系统设置…") { model.openAccessibilitySettings() }
+            formRow(uiText("输入翻译", "Translate Text"), last: false) { shortcutControl(.translateInput) }
+            formRow(uiText("剪贴板翻译", "Translate Clipboard"), last: false) { shortcutControl(.translateClipboard) }
+            formRow(uiText("划词翻译", "Translate Selection"), last: false) { shortcutControl(.translateSelection) }
+            formRow(uiText("划词翻译授权", "Selection Translation Access"), last: true) {
+                Button(uiText("系统设置…", "System Settings…")) { model.openAccessibilitySettings() }
                     .buttonStyle(SettingsButtonStyle())
             }
         }
@@ -443,7 +438,7 @@ struct NativeSettingsView: View {
 
     private var translationSummary: String {
         let enabled = controller.settings.enabledTranslationEntries
-        return enabled.isEmpty ? "未启用" : enabled.map(\.shortTitle).joined(separator: "、")
+        return enabled.isEmpty ? uiText("未启用", "Disabled") : enabled.map(\.shortTitle).joined(separator: "、")
     }
 
     private var appearanceContent: some View {
@@ -468,7 +463,7 @@ struct NativeSettingsView: View {
             }
             WorkspaceDivider()
             VStack(alignment: .leading, spacing: 10) {
-                Text("主题配色").font(.headline)
+                Text(uiText("主题配色", "Accent color")).font(.headline)
                 HStack(spacing: 8) {
                     ForEach(WorkspaceTheme.Preset.allCases, id: \.self) { preset in
                         let sample = WorkspaceTheme(mode: theme.mode, preset: preset)
@@ -501,12 +496,12 @@ struct NativeSettingsView: View {
             WorkspaceDivider()
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("使用液态玻璃效果").font(.headline)
-                    Text(reduceTransparency ? "系统已开启“降低透明度”" : "边栏和浮动面板使用半透明背景。")
+                    Text(uiText("使用液态玻璃效果", "Use Liquid Glass")).font(.headline)
+                    Text(reduceTransparency ? uiText("系统已开启“降低透明度”", "Reduce Transparency is on") : uiText("边栏和浮动面板使用半透明背景。", "Use translucent sidebars and floating panels."))
                         .font(.system(size: 12)).foregroundStyle(theme.muted)
                 }
                 Spacer()
-                toggleControl(title: "使用液态玻璃效果", value: controller.settings.liquidGlassEnabled,
+                toggleControl(title: uiText("使用液态玻璃效果", "Use Liquid Glass"), value: controller.settings.liquidGlassEnabled,
                               action: controller.setLiquidGlass)
             }
         }.padding(.top, 12)
@@ -515,8 +510,8 @@ struct NativeSettingsView: View {
     private var annotationDirectory: some View {
         settingGroup {
             ForEach(Array(annotationPages.enumerated()), id: \.offset) { index, item in
-                destinationRow(item.title, hint: nil, last: index == annotationPages.count - 1) {
-                    model.navigate(item.page)
+                destinationRow(model.title(for: item), hint: nil, last: index == annotationPages.count - 1) {
+                    model.navigate(item)
                 }
             }
         }
@@ -526,7 +521,7 @@ struct NativeSettingsView: View {
         let rows = model.annotationRows
         if rows.isEmpty {
             settingGroup {
-                Text("没有可配置的标注选项")
+                Text(uiText("没有可配置的标注选项", "No markup options available"))
                     .font(.system(size: 12))
                     .foregroundStyle(style.muted)
                     .padding(12)
@@ -600,9 +595,9 @@ struct NativeSettingsView: View {
     private var enginesContent: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
-                Text("优先使用排序靠前的可用引擎").font(.system(size: 12)).foregroundStyle(style.muted)
+                Text(uiText("优先使用排序靠前的可用引擎", "Available engines are used in order of priority")).font(.system(size: 12)).foregroundStyle(style.muted)
                 Spacer(minLength: 0)
-                Button { model.beginAddModel() } label: { Label { Text("添加模型") } icon: { FoldIcon("plus") } }
+                Button { model.beginAddModel() } label: { Label { Text(uiText("添加模型", "Add Model")) } icon: { FoldIcon("plus") } }
                     .buttonStyle(SettingsButtonStyle(prominent: true))
             }
             .padding(.bottom, 14)
@@ -611,8 +606,8 @@ struct NativeSettingsView: View {
                 settingGroup {
                     VStack(spacing: 8) {
                         FoldIcon("sparkles").font(.system(size: 24)).foregroundStyle(style.muted)
-                        Text("没有可管理的翻译引擎").font(.system(size: 13, weight: .semibold))
-                        Button { model.beginAddModel() } label: { Label { Text("添加模型…") } icon: { FoldIcon("plus") } }
+                        Text(uiText("没有可管理的翻译引擎", "No translation engines available")).font(.system(size: 13, weight: .semibold))
+                        Button { model.beginAddModel() } label: { Label { Text(uiText("添加模型…", "Add Model…")) } icon: { FoldIcon("plus") } }
                             .buttonStyle(SettingsButtonStyle(prominent: true))
                     }
                     .frame(maxWidth: .infinity)
@@ -632,14 +627,14 @@ struct NativeSettingsView: View {
             let hasCredentialRows = entry.engine == .youdao || entry.engine == .deepL
             VStack(alignment: .leading, spacing: 0) {
                 settingGroup {
-                    formRow("在浮窗中显示", last: !hasModelRows && !hasCredentialRows) {
-                        toggleControl(title: "启用 \(entry.title)", value: entry.enabled) { enabled in
+                    formRow(uiText("在浮窗中显示", "Show in floating panel"), last: !hasModelRows && !hasCredentialRows) {
+                        toggleControl(title: uiText("启用 \(entry.title)", "Enable \(entry.title)"), value: entry.enabled) { enabled in
                             try? model.setEngineEnabled(entry.id, enabled: enabled)
                         }
                     }
                     if let configuration = entry.configuration {
-                        formRow("协议", last: false) { chip(configuration.apiProtocol.title) }
-                        formRow("服务地址", last: false) {
+                        formRow(uiText("协议", "Protocol"), last: false) { chip(configuration.apiProtocol.title) }
+                        formRow(uiText("服务地址", "Service URL"), last: false) {
                             Text(configuration.address)
                                 .font(.system(size: 12, design: .monospaced))
                                 .foregroundStyle(style.ink)
@@ -647,7 +642,7 @@ struct NativeSettingsView: View {
                                 .textSelection(.enabled)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        formRow("模型 ID", last: !hasCredentialRows) {
+                        formRow(uiText("模型 ID", "Model ID"), last: !hasCredentialRows) {
                             Text(configuration.model)
                                 .font(.system(size: 12, design: .monospaced))
                                 .foregroundStyle(style.ink)
@@ -655,29 +650,29 @@ struct NativeSettingsView: View {
                         }
                     }
                     if hasCredentialRows {
-                        formRow("官方 API", last: false) {
-                            toggleControl(title: "使用官方 API", value: model.engineUsesOfficialAPI(entry)) { enabled in
+                        formRow(uiText("官方 API", "Official API"), last: false) {
+                            toggleControl(title: uiText("使用官方 API", "Use official API"), value: model.engineUsesOfficialAPI(entry)) { enabled in
                                 try? model.setOfficialAPI(entry.id, enabled: enabled)
                             }
                         }
-                        formRow("服务凭据", hint: model.engineIsConfigured(entry) ? "已保存" : "尚未设置", last: true) {
-                            Button("配置…") { try? model.beginCredentials(entry.id) }
+                        formRow(uiText("服务凭据", "Service Credentials"), hint: model.engineIsConfigured(entry) ? uiText("已保存", "Saved") : uiText("尚未设置", "Not set"), last: true) {
+                            Button(uiText("配置…", "Configure…")) { try? model.beginCredentials(entry.id) }
                                 .buttonStyle(SettingsButtonStyle())
                         }
                     }
                 }
                 if hasModelRows {
                     HStack(spacing: 7) {
-                        Button("编辑模型…") { try? model.beginEditModel(entry.id) }
+                        Button(uiText("编辑模型…", "Edit Model…")) { try? model.beginEditModel(entry.id) }
                             .buttonStyle(SettingsButtonStyle())
-                        Button("删除模型…") { model.requestDeleteModel(entry.id) }
+                        Button(uiText("删除模型…", "Delete Model…")) { model.requestDeleteModel(entry.id) }
                             .buttonStyle(SettingsButtonStyle(destructive: true))
                         Spacer(minLength: 0)
                     }
                 }
             }
         } else {
-            Text("找不到对应的引擎")
+            Text(uiText("找不到对应的引擎", "Engine not found"))
                 .font(.system(size: 12))
                 .foregroundStyle(style.muted)
         }
@@ -709,7 +704,7 @@ struct NativeSettingsView: View {
                 .padding(.top, 10)
                 .padding(.bottom, 20)
             } else {
-                Text("找不到对应的模型配置")
+                Text(uiText("找不到对应的模型配置", "Model configuration not found"))
                     .font(.system(size: 12))
                     .foregroundStyle(style.muted)
                     .padding(20)
@@ -800,7 +795,7 @@ struct NativeSettingsView: View {
         .overlay(alignment: .bottom) {
             if !last { Rectangle().fill(style.line).frame(height: 1) }
         }
-        .accessibilityLabel(hint.map { "\(title)，\($0)" } ?? title)
+        .accessibilityLabel(hint.map { "\(title)\(uiText("，", ", "))\($0)" } ?? title)
     }
 
     private func toggleControl(title: String, value: Bool, action: @escaping (Bool) -> Void) -> some View {
@@ -812,12 +807,12 @@ struct NativeSettingsView: View {
     }
 
     private func shortcutControl(_ action: HotKeyAction) -> some View {
-        let label = model.recordingAction == action ? "请按快捷键…" : controller.settings.shortcut(for: action).label
+        let label = model.recordingAction == action ? uiText("请按快捷键…", "Press shortcut…") : controller.settings.shortcut(for: action).label
         return VStack(alignment: .trailing, spacing: 4) {
             Button(label) { model.beginRecording(action) }
                 .font(.system(size: 12, design: .monospaced))
                 .buttonStyle(SettingsButtonStyle())
-                .accessibilityLabel("录制\(action.title)快捷键，当前 \(label)")
+                .accessibilityLabel(uiText("录制\(action.title)快捷键，当前 \(label)", "Record shortcut for \(action.title), currently \(label)"))
             if let conflict = model.shortcutError, conflict.action == action {
                 Text(conflict.message).font(.caption).foregroundStyle(theme.dangerColor)
                     .fixedSize(horizontal: false, vertical: true)
@@ -882,7 +877,7 @@ private struct EnginePriorityList: View {
                     try? model.moveEngine(entries[move.source].id, by: move.target - move.source)
                 }
                 .frame(width: 26, height: list.size.height)
-                .help("拖动调整优先级")
+                .help(uiText("拖动调整优先级", "Drag to reorder"))
                 .accessibilityHidden(true)
             }
         }
@@ -1025,7 +1020,7 @@ private struct EnginePriorityRow: View {
                 }
                 .buttonStyle(.plain)
                 .focused($focus, equals: .detail)
-                .accessibilityLabel("\(index + 1)，\(entry.title)，\(model.engineStatus(entry))，\(state)")
+                .accessibilityLabel([String(index + 1), entry.title, model.engineStatus(entry), state].joined(separator: uiText("，", ", ")))
                 .accessibilitySortPriority(1)
             }
         }
@@ -1038,7 +1033,7 @@ private struct EnginePriorityRow: View {
     }
 
     private func moveButton(up: Bool) -> some View {
-        let title = up ? "上移" : "下移"
+        let title = up ? uiText("上移", "Move Up") : uiText("下移", "Move Down")
         let control: Control = up ? .up : .down
         let disabled = up ? index == 0 : last
         return Button { try? model.moveEngine(entry.id, up: up) } label: {
@@ -1245,7 +1240,7 @@ private struct FoldSwitch: ToggleStyle {
                 .background(configuration.isOn ? theme.detail : Color(nsColor: WorkspaceTheme.Palette.color(0x938c9c)),
                             in: RoundedRectangle(cornerRadius: 6))
                 .padding(.vertical, 6)
-        }.buttonStyle(.plain).accessibilityValue(configuration.isOn ? "开启" : "关闭")
+        }.buttonStyle(.plain).accessibilityValue(configuration.isOn ? uiText("开启", "On") : uiText("关闭", "Off"))
     }
 }
 

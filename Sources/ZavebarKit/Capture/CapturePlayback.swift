@@ -27,7 +27,7 @@ struct RecordingClip {
     init(start: Double, end: Double, duration: Double) throws {
         guard start.isFinite, end.isFinite, duration.isFinite,
               start >= 0, end <= duration, end - start >= 0.01 else {
-            throw CaptureFailure.export("请选择至少 0.01 秒的有效片段。")
+            throw CaptureFailure.export(uiText("请选择至少 0.01 秒的有效片段。", "Select a valid clip of at least 0.01 seconds."))
         }
         coversFullDuration = start == 0 && end == duration
         let time = CMTime(seconds: start, preferredTimescale: 60_000)
@@ -46,7 +46,7 @@ enum RecordingExport {
             switch format {
             case .mp4:
                 guard let export = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality) else {
-                    throw CaptureFailure.export("无法创建 MP4 导出任务。")
+                    throw CaptureFailure.export(uiText("无法创建 MP4 导出任务。", "Couldn’t create the MP4 export session."))
                 }
                 export.timeRange = clip.range
                 export.audioMix = try await audioMix(for: asset)
@@ -89,7 +89,7 @@ enum RecordingExport {
         generator.requestedTimeToleranceBefore = CMTime(seconds: step / 2, preferredTimescale: 60_000)
         generator.requestedTimeToleranceAfter = generator.requestedTimeToleranceBefore
         let gif = format == .gif ? CGImageDestinationCreateWithURL(destination as CFURL, UTType.gif.identifier as CFString, count, nil) : nil
-        if format == .gif && gif == nil { throw CaptureFailure.export("无法创建 GIF 导出文件。") }
+        if format == .gif && gif == nil { throw CaptureFailure.export(uiText("无法创建 GIF 导出文件。", "Couldn’t create the GIF file.")) }
         if let gif {
             CGImageDestinationSetProperties(gif, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary)
         }
@@ -108,7 +108,7 @@ enum RecordingExport {
             }
         }
         if let gif {
-            guard CGImageDestinationFinalize(gif) else { throw CaptureFailure.export("GIF 编码失败。") }
+            guard CGImageDestinationFinalize(gif) else { throw CaptureFailure.export(uiText("GIF 编码失败。", "GIF encoding failed.")) }
         } else if let webp {
             try webp.finalize(milliseconds: Int32(clamping: Int((length * 1000).rounded()))).write(to: destination)
         }
@@ -126,7 +126,7 @@ private final class AnimatedWebP {
         var options = WebPAnimEncoderOptions()
         guard WebPAnimEncoderOptionsInit(&options) != 0,
               let encoder = WebPAnimEncoderNew(Int32(width), Int32(height), &options) else {
-            throw CaptureFailure.export("无法初始化 WebP 编码器。")
+            throw CaptureFailure.export(uiText("无法初始化 WebP 编码器。", "Couldn’t initialize the WebP encoder."))
         }
         self.encoder = encoder
     }
@@ -137,7 +137,7 @@ private final class AnimatedWebP {
         var picture = WebPPicture()
         var configuration = WebPConfig()
         guard WebPPictureInit(&picture) != 0, WebPConfigInit(&configuration) != 0 else {
-            throw CaptureFailure.export("无法配置 WebP 编码器。")
+            throw CaptureFailure.export(uiText("无法配置 WebP 编码器。", "Couldn’t configure the WebP encoder."))
         }
         defer { WebPPictureFree(&picture) }
         configuration.quality = 80
@@ -148,11 +148,11 @@ private final class AnimatedWebP {
         guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: stride,
                                       space: CGColorSpaceCreateDeviceRGB(),
                                       bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.noneSkipFirst.rawValue),
-              let bytes = context.data else { throw CaptureFailure.export("无法读取 WebP 帧的像素。") }
+              let bytes = context.data else { throw CaptureFailure.export(uiText("无法读取 WebP 帧的像素。", "Couldn’t read WebP frame pixels.")) }
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         guard WebPPictureImportBGRX(&picture, bytes.assumingMemoryBound(to: UInt8.self), Int32(stride)) != 0,
               WebPAnimEncoderAdd(encoder, &picture, milliseconds, &configuration) != 0 else {
-            throw CaptureFailure.export("WebP 帧编码失败。")
+            throw CaptureFailure.export(uiText("WebP 帧编码失败。", "WebP frame encoding failed."))
         }
     }
 
@@ -162,7 +162,7 @@ private final class AnimatedWebP {
         defer { WebPDataClear(&output) }
         guard WebPAnimEncoderAdd(encoder, nil, milliseconds, nil) != 0,
               WebPAnimEncoderAssemble(encoder, &output) != 0, let bytes = output.bytes else {
-            throw CaptureFailure.export("WebP 文件输出失败。")
+            throw CaptureFailure.export(uiText("WebP 文件输出失败。", "Couldn’t write the WebP file."))
         }
         return Data(bytes: bytes, count: output.size)
     }
@@ -198,12 +198,16 @@ final class RecordingPlayback: NSObject, NSWindowDelegate {
         super.init()
     }
 
+    func refreshLanguage() {
+        window?.title = uiText("录屏回放", "Recording Playback")
+    }
+
     func show() {
         let view = NSHostingView(rootView: RecordingPlaybackView(playback: self))
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 700, height: 528),
                               styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
         window.minSize = CGSize(width: 435, height: 360)
-        window.title = "录屏回放"
+        window.title = uiText("录屏回放", "Recording Playback")
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.contentView = view
@@ -219,7 +223,7 @@ final class RecordingPlayback: NSObject, NSWindowDelegate {
                 let duration = try await item.asset.load(.duration).seconds
                 let audio = try await RecordingExport.audioMix(for: item.asset)
                 guard !Task.isCancelled else { return }
-                guard duration.isFinite, duration >= 0.01 else { throw CaptureFailure.recording("录制太短，无法回放。") }
+                guard duration.isFinite, duration >= 0.01 else { throw CaptureFailure.recording(uiText("录制太短，无法回放。", "Recording too short to play.")) }
                 self.duration = duration
                 end = duration
                 item.audioMix = audio
@@ -254,7 +258,7 @@ final class RecordingPlayback: NSObject, NSWindowDelegate {
             let format = format
             let panel = NSSavePanel()
             panel.allowedContentTypes = [format.fileType]
-            panel.nameFieldStringValue = "Zavebar 录屏.\(format.rawValue)"
+            panel.nameFieldStringValue = uiText("Zavebar 录屏.\(format.rawValue)", "Zavebar Recording.\(format.rawValue)")
             panel.beginSheetModal(for: window) { [weak self] result in
                 MainActor.assumeIsolated {
                     guard let self, result == .OK, let destination = panel.url else { return }
@@ -266,7 +270,7 @@ final class RecordingPlayback: NSObject, NSWindowDelegate {
 
     func write(_ destination: URL, clip: RecordingClip, format: RecordingFormat) {
         guard !exporting, destination.standardizedFileURL != source.standardizedFileURL else {
-            message = "请选择其他导出位置"
+            message = uiText("请选择其他导出位置", "Choose another export location")
             return
         }
         exporting = true
@@ -283,7 +287,7 @@ final class RecordingPlayback: NSObject, NSWindowDelegate {
                 }
                 self?.lastExport = destination
                 self?.exportSucceeded = true
-                self?.message = "已导出 \(destination.lastPathComponent)"
+                self?.message = uiText("已导出 \(destination.lastPathComponent)", "Exported \(destination.lastPathComponent)")
             } catch {
                 self?.message = error.localizedDescription
             }
@@ -294,17 +298,17 @@ final class RecordingPlayback: NSObject, NSWindowDelegate {
     func favorite() { if let lastExport { onFavorite?(lastExport) } }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        guard !exporting else { message = "正在导出，请完成后再关闭"; return false }
+        guard !exporting else { message = uiText("正在导出，请完成后再关闭", "Wait for export to finish before closing"); return false }
         guard needsOriginal else { return true }
         guard sender.attachedSheet == nil else { return false }
         let alert = NSAlert()
-        alert.messageText = "要保留完整录屏吗？"
+        alert.messageText = uiText("要保留完整录屏吗？", "Keep the full recording?")
         alert.informativeText = lastExport == nil
-            ? "这段录屏尚未导出。删除原片后将无法恢复。"
-            : "未找到完整的 MP4 导出。删除原片后只保留已导出的文件，无法再从原片裁剪。"
-        alert.addButton(withTitle: "继续编辑")
-        alert.addButton(withTitle: "保留到下次启动")
-        alert.addButton(withTitle: "删除原片").hasDestructiveAction = true
+            ? uiText("这段录屏尚未导出。删除原片后将无法恢复。", "This recording hasn’t been exported. Deleting the original cannot be undone.")
+            : uiText("未找到完整的 MP4 导出。删除原片后只保留已导出的文件，无法再从原片裁剪。", "No full MP4 export was found. Deleting the original keeps only exported files and prevents further trimming.")
+        alert.addButton(withTitle: uiText("继续编辑", "Keep Editing"))
+        alert.addButton(withTitle: uiText("保留到下次启动", "Keep Until Next Launch"))
+        alert.addButton(withTitle: uiText("删除原片", "Delete Original")).hasDestructiveAction = true
         alert.beginSheetModal(for: sender) { [weak self, weak sender] result in
             if result == .alertSecondButtonReturn { self?.keepSource = true }
             if result == .alertSecondButtonReturn || result == .alertThirdButtonReturn { sender?.close() }
@@ -433,7 +437,7 @@ final class NativePlaybackBar: NSView {
     var onExport: (() -> Void)?
     var onFavorite: (() -> Void)?
 
-    private lazy var playButton = CaptureBarButton(title: "播放", symbol: "play.fill") { [weak self] in
+    private lazy var playButton = CaptureBarButton(title: uiText("播放", "Play"), symbol: "play.fill") { [weak self] in
         self?.onPlayPause?()
     }
     var onTrim: (() -> Void)?
@@ -447,17 +451,17 @@ final class NativePlaybackBar: NSView {
     private let selectionLabel = NSTextField(labelWithString: "")
     private let currentLabel = NSTextField(labelWithString: "")
     private let totalLabel = NSTextField(labelWithString: "")
-    private lazy var positionSlider = makeSlider(tag: 0, label: "播放位置")
-    private lazy var volume = makeSlider(tag: 1, label: "音量")
+    private lazy var positionSlider = makeSlider(tag: 0, label: uiText("播放位置", "Playback position"))
+    private lazy var volume = makeSlider(tag: 1, label: uiText("音量", "Volume"))
     private let speaker = NSImageView(image: FoldIcon.image("speaker.wave.2"))
     private let route = AVRoutePickerView()
-    private lazy var pipButton = iconButton("画中画", "pip", #selector(togglePip))
-    private lazy var fullScreen = iconButton("切换全屏", "arrow.up.left.and.arrow.down.right", #selector(toggleScreen))
-    private lazy var trim = CaptureBarButton(title: "裁剪", symbol: "scissors") { [weak self] in
+    private lazy var pipButton = iconButton(uiText("画中画", "Picture in Picture"), "pip", #selector(togglePip))
+    private lazy var fullScreen = iconButton(uiText("切换全屏", "Toggle Full Screen"), "arrow.up.left.and.arrow.down.right", #selector(toggleScreen))
+    private lazy var trim = CaptureBarButton(title: uiText("裁剪", "Trim"), symbol: "scissors") { [weak self] in
         self?.finishTimeEditing()
         self?.onTrim?()
     }
-    private lazy var reset = CaptureBarButton(title: "重置") { [weak self] in
+    private lazy var reset = CaptureBarButton(title: uiText("重置", "Reset")) { [weak self] in
         self?.finishTimeEditing()
         self?.onReset?()
     }
@@ -501,7 +505,7 @@ final class NativePlaybackBar: NSView {
 
     private let messageLabel = NSTextField(labelWithString: "")
     private lazy var revealButton: NSButton = {
-        let button = NSButton(title: "在 Finder 中显示", target: self, action: #selector(reveal))
+        let button = NSButton(title: uiText("在 Finder 中显示", "Show in Finder"), target: self, action: #selector(reveal))
         button.isBordered = false
         button.font = .systemFont(ofSize: 11)
         button.isHidden = true
@@ -512,9 +516,9 @@ final class NativePlaybackBar: NSView {
         if let exportedURL { NSWorkspace.shared.activateFileViewerSelecting([exportedURL]) }
     }
     private let formatPopup = NSPopUpButton(frame: .zero, pullsDown: false)
-    private lazy var favoriteButton = iconButton("收藏导出文件", "star", #selector(favoriteExport))
+    private lazy var favoriteButton = iconButton(uiText("收藏导出文件", "Favorite Export"), "star", #selector(favoriteExport))
     @objc private func favoriteExport() { onFavorite?() }
-    private lazy var exportButton = CaptureBarButton(title: "导出…", symbol: "square.and.arrow.up", prominent: true) {
+    private lazy var exportButton = CaptureBarButton(title: uiText("导出…", "Export…"), symbol: "square.and.arrow.up", prominent: true) {
         [weak self] in
         self?.finishTimeEditing()
         self?.onExport?()
@@ -531,9 +535,7 @@ final class NativePlaybackBar: NSView {
             label.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
             label.alignment = .center
         }
-        for (field, title) in [(startField, "裁剪起点"), (endField, "裁剪终点")] {
-            field.setAccessibilityLabel(title)
-            field.toolTip = title + "（分:秒或秒数）"
+        for field in [startField, endField] {
             field.target = self
             field.action = #selector(editTime(_:))
             field.cell?.sendsActionOnEndEditing = true
@@ -544,7 +546,6 @@ final class NativePlaybackBar: NSView {
             if first { self?.onClipStart?(time) } else { self?.onClipEnd?(time) }
         }
         volume.doubleValue = 1
-        speaker.toolTip = "音量"
         messageLabel.font = .systemFont(ofSize: 11)
         messageLabel.lineBreakMode = .byTruncatingTail
         messageLabel.isHidden = true
@@ -553,7 +554,7 @@ final class NativePlaybackBar: NSView {
         formatPopup.target = self
         formatPopup.action = #selector(formatChanged)
         formatPopup.controlSize = .small
-        formatPopup.setAccessibilityLabel("导出格式")
+        refreshLanguage()
         for view in [playButton, currentLabel, positionSlider, totalLabel, speaker, volume, route, pipButton, fullScreen,
                      trim, reset, track, startField, rangeSeparator, endField, selectionLabel,
                      messageLabel, revealButton, formatPopup, favoriteButton, exportButton] as [NSView] {
@@ -564,6 +565,27 @@ final class NativePlaybackBar: NSView {
 
     required init?(coder: NSCoder) { nil }
 
+    private var chinese = AppLanguage.usesChinese
+
+    private func refreshLanguage() {
+        reset.setTitle(uiText("重置", "Reset"))
+        revealButton.title = uiText("在 Finder 中显示", "Show in Finder")
+        positionSlider.setAccessibilityLabel(uiText("播放位置", "Playback position"))
+        volume.setAccessibilityLabel(uiText("音量", "Volume"))
+        speaker.toolTip = uiText("音量", "Volume")
+        formatPopup.setAccessibilityLabel(uiText("导出格式", "Export format"))
+        for (button, label) in [(pipButton, uiText("画中画", "Picture in Picture")),
+                                (fullScreen, uiText("切换全屏", "Toggle Full Screen")),
+                                (favoriteButton, uiText("收藏导出文件", "Favorite Export"))] {
+            button.toolTip = label
+            button.setAccessibilityLabel(label)
+        }
+        for (field, title) in [(startField, uiText("裁剪起点", "Trim start")), (endField, uiText("裁剪终点", "Trim end"))] {
+            field.setAccessibilityLabel(title)
+            field.toolTip = title + uiText("（分:秒或秒数）", " (mm:ss or seconds)")
+        }
+    }
+
     func update(theme: WorkspaceTheme, duration: Double, position: Double, playing: Bool,
                 start: Double, end: Double, format: RecordingFormat, exporting: Bool,
                 hasExport: Bool, message: String, trimming: Bool = false) {
@@ -572,7 +594,11 @@ final class NativePlaybackBar: NSView {
         let unavailable = duration < 0.01
         let current = position.isFinite ? min(max(position, 0), max(0, duration)) : 0
         self.trimming = trimming
-        playButton.setTitle(playing ? "暂停" : "播放", symbol: playing ? "pause.fill" : "play.fill")
+        if chinese != AppLanguage.usesChinese {
+            chinese = AppLanguage.usesChinese
+            refreshLanguage()
+        }
+        playButton.setTitle(playing ? uiText("暂停", "Pause") : uiText("播放", "Play"), symbol: playing ? "pause.fill" : "play.fill")
         playButton.isEnabled = !unavailable
         currentLabel.stringValue = CaptureTimeFormat.precise(current)
         totalLabel.stringValue = CaptureTimeFormat.precise(duration)
@@ -580,7 +606,7 @@ final class NativePlaybackBar: NSView {
         if !positionSlider.isTracking { positionSlider.doubleValue = current }
         positionSlider.isEnabled = !unavailable
         trim.isEnabled = !unavailable
-        trim.setTitle(trimming ? "完成" : "裁剪", symbol: trimming ? "checkmark" : "scissors")
+        trim.setTitle(trimming ? uiText("完成", "Done") : uiText("裁剪", "Trim"), symbol: trimming ? "checkmark" : "scissors")
         for view in [track, reset, startField, rangeSeparator, endField] as [NSView] { view.isHidden = !trimming }
         track.duration = duration
         track.start = start
@@ -590,7 +616,7 @@ final class NativePlaybackBar: NSView {
         if startField.currentEditor() == nil { startField.stringValue = CaptureTimeFormat.precise(start) }
         if endField.currentEditor() == nil { endField.stringValue = CaptureTimeFormat.precise(end) }
         selectionLabel.isHidden = !trimming && start == 0 && end == duration
-        selectionLabel.stringValue = (trimming ? "已选 " : "已裁剪 ") + CaptureTimeFormat.precise(end - start)
+        selectionLabel.stringValue = (trimming ? uiText("已选 ", "Selected ") : uiText("已裁剪 ", "Trimmed ")) + CaptureTimeFormat.precise(end - start)
         if messageLabel.stringValue != message {
             messageLabel.stringValue = message
             messageLabel.toolTip = message.isEmpty ? nil : message
@@ -599,7 +625,7 @@ final class NativePlaybackBar: NSView {
         let formatIndex = RecordingFormat.allCases.firstIndex(of: format) ?? 0
         if formatPopup.indexOfSelectedItem != formatIndex { formatPopup.selectItem(at: formatIndex) }
         if favoriteButton.isHidden == hasExport { favoriteButton.isHidden = !hasExport }
-        exportButton.setTitle(exporting ? "正在导出…" : "导出…", symbol: "square.and.arrow.up")
+        exportButton.setTitle(exporting ? uiText("正在导出…", "Exporting…") : uiText("导出…", "Export…"), symbol: "square.and.arrow.up")
         if exportButton.isEnabled == (unavailable || exporting) { exportButton.isEnabled = !unavailable && !exporting }
         if themeChanged { applyTheme() }
         revealButton.isHidden = exportedURL == nil

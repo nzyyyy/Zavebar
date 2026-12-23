@@ -36,6 +36,15 @@ final class CaptureTools {
         pins.onCommand = { [weak self] command, canvas, window in self?.perform(command, canvas: canvas, host: window) }
     }
 
+    func refreshLanguage() {
+        for panel in panels { (panel.contentView as? CaptureSelection)?.refreshLanguage() }
+        pins.refreshLanguage()
+        windowPicker?.title = uiText("选择画中画窗口", "Choose a Picture in Picture Window")
+        ocrWindow?.refreshLanguage()
+        recorder?.refreshLanguage()
+        for playback in playbacks.values { playback.refreshLanguage() }
+    }
+
     func applyWorkspaceTheme() {
         let theme = store.settings.workspaceTheme
         pins.workspaceTheme = theme
@@ -257,7 +266,7 @@ final class CaptureTools {
 
     private func perform(_ command: CaptureCommand, canvas: CaptureCanvas, host: NSWindow) {
         if canvas.recognizingPrivacy, [.copy, .save, .pin, .favorite, .ocr].contains(command) {
-            showCaptureFeedback("正在识别隐私目标，请等待完成后再输出", in: host)
+            showCaptureFeedback(uiText("正在识别隐私目标，请等待完成后再输出", "Wait for sensitive content detection to finish before exporting"), in: host)
             return
         }
         host.contentView?.subviews.compactMap { $0 as? CaptureFeedback }.forEach { $0.removeFromSuperview() }
@@ -280,7 +289,7 @@ final class CaptureTools {
                 try recognize(canvas, host: host, isSelection: isSelection)
             case .favorite:
                 _ = try store.capture(.image(canvas.document.png()), favorite: true)
-                if !isSelection { showCaptureFeedback("已收藏", in: host) }
+                if !isSelection { showCaptureFeedback(uiText("已收藏", "Added to favorites"), in: host) }
                 if isSelection { endSelection(restoreFocus: true) }
             case .record, .fullScreen:
                 break
@@ -292,7 +301,7 @@ final class CaptureTools {
         guard host.attachedSheet == nil else { return }
         let save = NSSavePanel()
         save.allowedContentTypes = [.png]
-        save.nameFieldStringValue = "Zavebar 截图.png"
+        save.nameFieldStringValue = uiText("Zavebar 截图.png", "Zavebar Screenshot.png")
         save.beginSheetModal(for: host) { [weak self] response in
             MainActor.assumeIsolated {
                 guard let self, response == .OK, let url = save.url else { return }
@@ -336,10 +345,10 @@ final class CaptureTools {
             return
         }
         let alert = NSAlert()
-        alert.messageText = settings ? "需要屏幕录制权限" : "操作未完成"
+        alert.messageText = settings ? uiText("需要屏幕录制权限", "Screen Recording Permission Required") : uiText("操作未完成", "Action Failed")
         alert.informativeText = error.localizedDescription
-        if settings { alert.addButton(withTitle: "打开系统设置") }
-        alert.addButton(withTitle: settings ? "稍后" : "好")
+        if settings { alert.addButton(withTitle: uiText("打开系统设置", "Open System Settings")) }
+        alert.addButton(withTitle: settings ? uiText("稍后", "Later") : uiText("好", "OK"))
         NSApp.activate()
         if alert.runModal() == .alertFirstButtonReturn, settings { openPrivacySettings("Privacy_ScreenCapture") }
     }
@@ -390,7 +399,7 @@ private final class CaptureFeedback: NSStackView {
             let close = NSButton(image: FoldIcon.image("xmark", size: 14) ?? NSImage(), target: self, action: #selector(dismiss))
             close.isBordered = false
             close.contentTintColor = theme.nsInk
-            close.setAccessibilityLabel("关闭提示")
+            close.setAccessibilityLabel(uiText("关闭提示", "Dismiss"))
             addArrangedSubview(close)
         } else {
             Task { [weak self] in

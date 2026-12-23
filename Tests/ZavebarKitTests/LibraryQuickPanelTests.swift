@@ -86,7 +86,7 @@ struct LibraryQuickPanelTests {
         #expect(controller.translation.model.text == "Original text")
         #expect(controller.translation.model.runs.isEmpty)
         let panel = try #require(application.windows.first {
-            $0.title == "Zavebar 翻译" && !existingWindows.contains(ObjectIdentifier($0))
+            $0.title == uiText("Zavebar 翻译", "Zavebar Translate") && !existingWindows.contains(ObjectIdentifier($0))
         })
         try await Task.sleep(for: .milliseconds(50))
         #expect(panel.isVisible)
@@ -132,7 +132,7 @@ struct LibraryQuickPanelTests {
 
         translation.open(.input, from: nil, menuAnchor: nil)
         let panel = try #require(application.windows.first {
-            $0.title == "Zavebar 翻译" && !existingWindows.contains(ObjectIdentifier($0))
+            $0.title == uiText("Zavebar 翻译", "Zavebar Translate") && !existingWindows.contains(ObjectIdentifier($0))
         })
         let resignKey = Notification(name: NSWindow.didResignKeyNotification, object: panel)
 

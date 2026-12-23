@@ -35,7 +35,7 @@ struct WorkspaceFeedback: View {
             }
             if !success { Spacer(minLength: 0) }
             if !success && notice.message.count > 18 {
-                Button(expanded ? "收起" : "详情") { expanded.toggle() }.fixedSize()
+                Button(expanded ? uiText("收起", "Collapse") : uiText("详情", "Details")) { expanded.toggle() }.fixedSize()
                     .focused($focused, equals: .details)
             }
             if let action = notice.action {
@@ -46,7 +46,7 @@ struct WorkspaceFeedback: View {
             if !success {
                 Button { controller.store.clearNotice(notice) } label: {
                     FoldIcon("xmark", size: 14).frame(width: 24, height: 24).contentShape(Rectangle())
-                }.focused($focused, equals: .close).accessibilityLabel("关闭提示").help("关闭提示")
+                }.focused($focused, equals: .close).accessibilityLabel(uiText("关闭提示", "Dismiss")).help(uiText("关闭提示", "Dismiss"))
             }
         }
         .font(.system(size: success ? 12 : 13))
@@ -75,10 +75,10 @@ struct ClipboardStatus: View {
         let denied = clipboard.state == .denied
         HStack(spacing: 8) {
             FoldIcon("shield", size: 16)
-            Text(denied ? "剪贴板访问被拒绝" : "等待剪贴板授权")
+            Text(denied ? uiText("剪贴板访问被拒绝", "Clipboard access denied") : uiText("等待剪贴板授权", "Waiting for clipboard access"))
             Spacer(minLength: 0)
-            Button(denied ? "重试" : "开启记录") { clipboard.resumeByUser() }
-            Button("系统设置", action: ClipboardMonitor.openClipboardSettings)
+            Button(denied ? uiText("重试", "Retry") : uiText("开启记录", "Enable History")) { clipboard.resumeByUser() }
+            Button(uiText("系统设置", "System Settings"), action: ClipboardMonitor.openClipboardSettings)
         }
         .font(.system(size: 12)).foregroundStyle(theme.ink)
         .buttonStyle(.borderless)

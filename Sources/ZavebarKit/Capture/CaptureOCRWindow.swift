@@ -18,6 +18,24 @@ final class CaptureOCRWindow: NSWindow, NSWindowDelegate, NSTextViewDelegate {
     private var workspaceTheme: WorkspaceTheme = .native
     var onClose: (() -> Void)?
 
+    private var statusText: () -> String = { "" }
+
+    func refreshLanguage() {
+        statusLabel.stringValue = statusText()
+        title = uiText("识别文字", "Recognize Text")
+        textView.setAccessibilityLabel(uiText("识别结果", "Recognized Text"))
+        imageView.setAccessibilityLabel(uiText("原始图像", "Original Image"))
+        retryButton.title = uiText("重试", "Retry")
+        updateFooter()
+        let menu = NSMenu()
+        for (title, action) in [(uiText("复制所选", "Copy Selection"), #selector(copySelection)), (uiText("复制全文", "Copy All"), #selector(copyAll)),
+                                (uiText("收藏文字", "Favorite Text"), #selector(favorite))] {
+            let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
+            item.target = self
+        }
+        textView.menu = menu
+    }
+
     func applyWorkspaceTheme(_ theme: WorkspaceTheme) {
         workspaceTheme = theme
         theme.apply(to: self, opaque: true)
@@ -43,7 +61,6 @@ final class CaptureOCRWindow: NSWindow, NSWindowDelegate, NSTextViewDelegate {
         super.init(contentRect: NSRect(x: 0, y: 0, width: 820, height: 465),
                    styleMask: [.titled, .closable, .resizable, .miniaturizable],
                    backing: .buffered, defer: false)
-        title = "识别文字"
         isReleasedWhenClosed = false
         contentMinSize = NSSize(width: 560, height: 280)
         delegate = self
@@ -62,16 +79,9 @@ final class CaptureOCRWindow: NSWindow, NSWindowDelegate, NSTextViewDelegate {
         textView.font = .systemFont(ofSize: 14)
         textView.textContainerInset = NSSize(width: 19, height: 19)
         textView.textContainer?.widthTracksTextView = true
-        textView.setAccessibilityLabel("识别结果")
         textView.delegate = self
         textView.onCopy = { [weak self] in self?.copyCurrent() }
-        let menu = NSMenu()
-        for (title, action) in [("复制所选", #selector(copySelection)), ("复制全文", #selector(copyAll)),
-                                ("收藏文字", #selector(favorite))] {
-            let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
-            item.target = self
-        }
-        textView.menu = menu
+        refreshLanguage()
 
         let scroll = NSScrollView()
         scroll.hasVerticalScroller = true
@@ -81,7 +91,7 @@ final class CaptureOCRWindow: NSWindow, NSWindowDelegate, NSTextViewDelegate {
         let right = NSView()
         right.addSubview(scroll)
 
-        configure(retryButton, title: "重试", action: #selector(retry))
+        configure(retryButton, title: uiText("重试", "Retry"), action: #selector(retry))
         footerModel.onCopySelection = { [weak self] in self?.copySelection() }
         footerModel.onCopyAll = { [weak self] in self?.copyAll() }
         footerModel.onFavorite = { [weak self] in self?.favorite() }
@@ -168,7 +178,7 @@ final class CaptureOCRWindow: NSWindow, NSWindowDelegate, NSTextViewDelegate {
     func load(_ image: CGImage) -> Task<Void, Never> {
         snapshot = image
         imageView.image = NSImage(cgImage: image, size: NSSize(width: image.width, height: image.height))
-        update(result: nil, status: "正在识别…")
+        update(result: nil, status: uiText("正在识别…", "Recognizing…"))
         let previous = task
         previous?.cancel()
         let id = UUID()
@@ -184,26 +194,27 @@ final class CaptureOCRWindow: NSWindow, NSWindowDelegate, NSTextViewDelegate {
                 let result = try await recognize(image)
                 guard !Task.isCancelled, self?.requestID == id else { return }
                 if result.words.isEmpty {
-                    self?.update(result: nil, status: "未识别到文字")
+                    self?.update(result: nil, status: uiText("未识别到文字", "No text found"))
                 } else {
                     self?.update(result: result, status: "")
                 }
             } catch {
                 guard !Task.isCancelled, self?.requestID == id else { return }
-                self?.update(result: nil, status: "文字识别失败", canRetry: true)
+                self?.update(result: nil, status: uiText("文字识别失败", "Text recognition failed"), canRetry: true)
             }
         }
         task = work
         return work
     }
 
-    private func update(result: CaptureOCRResult?, status: String, canRetry: Bool = false) {
+    private func update(result: CaptureOCRResult?, status: @escaping @autoclosure () -> String, canRetry: Bool = false) {
         footerModel.resetFeedback()
         imageView.result = result
         textView.string = result?.text ?? ""
         select(NSRange(location: 0, length: 0))
-        statusLabel.stringValue = status
-        statusLabel.isHidden = status.isEmpty
+        statusText = status
+        statusLabel.stringValue = status()
+        statusLabel.isHidden = statusLabel.stringValue.isEmpty
         retryButton.isHidden = !canRetry
         updateFooter()
     }
@@ -224,7 +235,7 @@ final class CaptureOCRWindow: NSWindow, NSWindowDelegate, NSTextViewDelegate {
         let hasSelection = textView.selectedRange().length > 0
         footerModel.lineCount = lines
         footerModel.hasSelection = hasSelection
-        footerModel.statusText = lines > 0 ? "识别结果 · \(lines) 行" : "识别未完成"
+        footerModel.statusText = lines > 0 ? uiText("识别结果 · \(lines) 行", "Recognized text · \(englishCount(lines, "line"))") : uiText("识别未完成", "Recognition incomplete")
     }
 
     func textViewDidChangeSelection(_ notification: Notification) { syncSelection() }
@@ -302,7 +313,7 @@ final class CaptureOCRFooterModel {
     var theme: WorkspaceTheme = .native
     var lineCount = 0
     var hasSelection = false
-    var statusText = "识别未完成"
+    var statusText = uiText("识别未完成", "Recognition incomplete")
     enum Action { case selection, all, favorite }
     var completed: Action?
     var failure: String?
@@ -324,7 +335,7 @@ final class CaptureOCRFooterModel {
                 self?.completed = nil
             }
         } catch {
-            failure = (action == .favorite ? "收藏失败" : "复制失败") + "，请重试。" + error.localizedDescription
+            failure = (action == .favorite ? uiText("收藏失败", "Couldn’t favorite") : uiText("复制失败", "Copy failed")) + uiText("，请重试。", ". Please try again. ") + error.localizedDescription
             AccessibilityNotification.Announcement(failure ?? "").post()
         }
     }
@@ -347,20 +358,20 @@ private struct CaptureOCRFooterView: View {
                 .accessibilityLabel(model.failure ?? model.statusText)
                 .help(model.failure ?? model.statusText)
             Spacer(minLength: 0)
-            Button(model.completed == .selection ? "已复制 ✓" : "复制所选") { model.onCopySelection?() }
+            Button(model.completed == .selection ? uiText("已复制 ✓", "Copied ✓") : uiText("复制所选", "Copy Selection")) { model.onCopySelection?() }
                 .buttonStyle(CaptureControlButtonStyle())
                 .disabled(!model.hasSelection)
-                .accessibilityLabel("复制所选")
-            Button(model.completed == .all ? "已复制 ✓" : "复制全文") { model.onCopyAll?() }
+                .accessibilityLabel(uiText("复制所选", "Copy Selection"))
+            Button(model.completed == .all ? uiText("已复制 ✓", "Copied ✓") : uiText("复制全文", "Copy All")) { model.onCopyAll?() }
                 .buttonStyle(CaptureControlButtonStyle(prominent: true))
                 .disabled(model.lineCount == 0)
-                .accessibilityLabel("复制全文")
+                .accessibilityLabel(uiText("复制全文", "Copy All"))
             Button { model.onFavorite?() } label: {
                 FoldIcon(model.completed == .favorite ? "checkmark" : "star")
             }
             .buttonStyle(CaptureControlButtonStyle(kind: .icon))
             .disabled(model.lineCount == 0)
-            .accessibilityLabel("收藏").help("收藏所选文字或全文")
+            .accessibilityLabel(uiText("收藏", "Favorite")).help(uiText("收藏所选文字或全文", "Favorite selected text or all text"))
         }
         .padding(.horizontal, 13)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -430,7 +441,7 @@ private final class CaptureOCRImageView: NSView {
         addSubview(highlight)
         setAccessibilityElement(true)
         setAccessibilityRole(.image)
-        setAccessibilityLabel("原始图像")
+        setAccessibilityLabel(uiText("原始图像", "Original Image"))
     }
 
     required init?(coder: NSCoder) { nil }

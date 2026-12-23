@@ -33,7 +33,7 @@ final class RecordActionService {
     func openFile(_ record: LibraryRecord) {
         do {
             for url in try store.resolvedFiles(for: record) {
-                if !NSWorkspace.shared.open(url) { store.notify("无法打开 \(url.lastPathComponent)") }
+                if !NSWorkspace.shared.open(url) { store.notify(uiText("无法打开 \(url.lastPathComponent)", "Couldn’t open \(url.lastPathComponent)")) }
             }
         } catch { store.report(error, record: record) }
     }

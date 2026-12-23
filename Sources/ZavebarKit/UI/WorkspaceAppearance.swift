@@ -7,9 +7,9 @@ struct WorkspaceTheme: Hashable, CaseIterable {
 
         var title: String {
             switch self {
-            case .native: "跟随系统"
-            case .light: "浅色"
-            case .dark: "深色"
+            case .native: uiText("跟随系统", "System")
+            case .light: uiText("浅色", "Light")
+            case .dark: uiText("深色", "Dark")
             }
         }
     }
@@ -19,11 +19,11 @@ struct WorkspaceTheme: Hashable, CaseIterable {
 
         var title: String {
             switch self {
-            case .violet: "折光紫"
-            case .cobalt: "钴蓝"
-            case .teal: "松石绿"
-            case .terracotta: "陶土橙"
-            case .berry: "莓果红"
+            case .violet: uiText("折光紫", "Prism Violet")
+            case .cobalt: uiText("钴蓝", "Cobalt Blue")
+            case .teal: uiText("松石绿", "Turquoise")
+            case .terracotta: uiText("陶土橙", "Terracotta")
+            case .berry: uiText("莓果红", "Berry Red")
             }
         }
 

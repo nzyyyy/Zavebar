@@ -19,7 +19,7 @@ final class DesktopFloatingBall: NSPanel {
     private let surface = Surface()
     private let handle = BallButton(frame: .zero)
     private let countdown = Button()
-    private let dropLabel = NSTextField(labelWithString: "松手贴到桌面")
+    private let dropLabel = NSTextField(labelWithString: uiText("松手贴到桌面", "Release to pin"))
     private let toolbarGlass = NSGlassEffectView()
     private var useGlass = true
     private var toolbarColor: NSColor?
@@ -72,17 +72,11 @@ final class DesktopFloatingBall: NSPanel {
         toolbarGlass.autoresizingMask = [.width, .height]
         toolbarGlass.cornerRadius = Self.diameter / 2
         surface.addSubview(toolbarGlass)
-        configure(handle, symbol: nil, label: "展开桌面工具", action: #selector(toggleTools))
-        handle.toolTip = "Zavebar · 单击展开，双击截图"
-        configure(countdown, symbol: "xmark", label: "取消延时截图", action: #selector(toggleCountdown))
+        configure(handle, symbol: nil, label: uiText("展开桌面工具", "Show desktop tools"), action: #selector(toggleTools))
+        handle.toolTip = uiText("Zavebar · 单击展开，双击截图", "Zavebar · Click to expand, double-click to capture")
+        configure(countdown, symbol: "xmark", label: uiText("取消延时截图", "Cancel Timed Capture"), action: #selector(toggleCountdown))
         countdown.imagePosition = .imageLeading
-        let actions: [(String, String, Selector)] = [
-            ("viewfinder", "开始截图", #selector(screenshot)),
-            ("pin", "贴剪贴板", #selector(pinClipboard)),
-            ("timer", "延时截图", #selector(toggleCountdown)),
-            ("list.bullet.rectangle", "快捷面板", #selector(quickPanel))
-        ]
-        for (symbol, label, action) in actions {
+        for (symbol, label, action) in toolActions {
             let button = Button()
             configure(button, symbol: symbol, label: label, action: action)
             tools.append(button)
@@ -98,6 +92,25 @@ final class DesktopFloatingBall: NSPanel {
     required init?(coder: NSCoder) { nil }
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
+
+    private var toolActions: [(String, String, Selector)] {
+        [
+            ("viewfinder", uiText("开始截图", "Take Screenshot"), #selector(screenshot)),
+            ("pin", uiText("贴剪贴板", "Pin Clipboard"), #selector(pinClipboard)),
+            ("timer", uiText("延时截图", "Timed Capture"), #selector(toggleCountdown)),
+            ("list.bullet.rectangle", uiText("快捷面板", "Quick Panel"), #selector(quickPanel))
+        ]
+    }
+
+    func refreshLanguage() {
+        for (button, action) in zip(tools, toolActions) {
+            button.toolTip = action.1
+            button.setAccessibilityLabel(action.1)
+        }
+        dropLabel.stringValue = uiText("松手贴到桌面", "Release to pin")
+        countdown.toolTip = uiText("取消延时截图", "Cancel Timed Capture")
+        if let screen = anchorScreen { updateLayout(on: screen) }
+    }
 
     private func configure(_ button: Button, symbol: String?, label: String, action: Selector) {
         button.title = ""
@@ -213,17 +226,17 @@ final class DesktopFloatingBall: NSPanel {
             }
         }
         handle.frame = CGRect(x: handleOrigin, y: 0, width: diameter, height: diameter)
-        let label = secondsRemaining > 0 ? "取消延时截图" : expanded ? "收起桌面工具" : "展开桌面工具"
+        let label = secondsRemaining > 0 ? uiText("取消延时截图", "Cancel Timed Capture") : expanded ? uiText("收起桌面工具", "Hide desktop tools") : uiText("展开桌面工具", "Show desktop tools")
         handle.setAccessibilityLabel(label)
-        handle.toolTip = secondsRemaining > 0 ? label : "\(label) · 双击截图"
+        handle.toolTip = secondsRemaining > 0 ? label : uiText("\(label) · 双击截图", "\(label) · Double-click to capture")
         let toolOrigin = opensLeft ? 4.0 : diameter + 4
         for (index, button) in tools.enumerated() {
             button.frame = CGRect(x: toolOrigin + CGFloat(index) * 34, y: 4, width: 34, height: 34)
             button.isHidden = !showingTools
         }
         countdown.frame = CGRect(x: toolOrigin, y: 4, width: 136, height: 34)
-        countdown.title = "\(secondsRemaining) 秒 · 取消"
-        countdown.setAccessibilityLabel("\(secondsRemaining) 秒，取消延时截图")
+        countdown.title = uiText("\(secondsRemaining) 秒 · 取消", "\(secondsRemaining)s · Cancel")
+        countdown.setAccessibilityLabel(uiText("\(secondsRemaining) 秒，取消延时截图", "\(secondsRemaining)s, Cancel Timed Capture"))
         countdown.isHidden = secondsRemaining == 0
         dropLabel.frame = CGRect(x: toolOrigin, y: 12, width: 136, height: 18)
         dropLabel.isHidden = !dropTargeted
@@ -346,7 +359,7 @@ final class DesktopFloatingBall: NSPanel {
         animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
         mask.add(animation, forKey: "reveal")
         if !expanded {
-            handle.setAccessibilityLabel("展开桌面工具")
+            handle.setAccessibilityLabel(uiText("展开桌面工具", "Show desktop tools"))
             for button in tools { button.isEnabled = false }
         }
         revealTask = Task { [weak self] in

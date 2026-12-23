@@ -6,8 +6,20 @@ import ScreenCaptureKit
 @MainActor @Observable
 final class PermissionCenter {
     enum Status: String {
-        case granted = "已授权", missing = "未授权", denied = "已拒绝", restricted = "受限制"
-        case ask = "每次询问", checking = "检查中…", restart = "需重新打开", unknown = "检查失败"
+        case granted, missing, denied, restricted, ask, checking, restart, unknown
+
+        var title: String {
+            switch self {
+            case .granted: uiText("已授权", "Allowed")
+            case .missing: uiText("未授权", "Not allowed")
+            case .denied: uiText("已拒绝", "Denied")
+            case .restricted: uiText("受限制", "Restricted")
+            case .ask: uiText("每次询问", "Ask Each Time")
+            case .checking: uiText("检查中…", "Checking…")
+            case .restart: uiText("需重新打开", "Reopen required")
+            case .unknown: uiText("检查失败", "Check failed")
+            }
+        }
     }
 
     private(set) var screen: Status = .checking
@@ -100,7 +112,7 @@ final class PermissionCenter {
         if clipboard == .missing {
             host?.controller.clipboard.resumeByUser()
             refresh()
-            if clipboard == .missing { message = "请先复制一段普通文字，再点击开启记录。" }
+            if clipboard == .missing { message = uiText("请先复制一段普通文字，再点击开启记录。", "Copy plain text first, then click Enable History.") }
         }
         if clipboard == .ask || clipboard == .denied { open(.clipboard) }
     }
@@ -139,7 +151,7 @@ final class PermissionCenter {
         host.cancelFrontRequest()
         let link = "x-apple.systempreferences:com.apple.preference.security?Privacy_" + pane.rawValue
         guard let url = URL(string: link), openSettings(url) else {
-            message = "请打开系统设置 → 隐私与安全性，手动允许 Zavebar 访问。"
+            message = uiText("请打开系统设置 → 隐私与安全性，手动允许 Zavebar 访问。", "Allow Zavebar in System Settings → Privacy & Security.")
             return
         }
         let card = PermissionGuide(pane, theme: host.controller.settings.workspaceTheme, center: self)

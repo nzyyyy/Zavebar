@@ -209,7 +209,7 @@ struct CaptureOutputTests {
         let existing = Set(NSApp.windows.map(ObjectIdentifier.init))
         playback.show()
         let window = try #require(NSApp.windows.first {
-            $0.title == "录屏回放" && !existing.contains(ObjectIdentifier($0))
+            $0.title == uiText("录屏回放", "Recording Playback") && !existing.contains(ObjectIdentifier($0))
         })
         window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
         try await Task.sleep(for: .milliseconds(300))

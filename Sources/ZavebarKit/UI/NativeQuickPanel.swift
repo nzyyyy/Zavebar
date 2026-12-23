@@ -182,7 +182,7 @@ struct NativeQuickPanel: View {
         .clipShape(RoundedRectangle(cornerRadius: theme.panelRadius))
         .workspaceTheme(theme)
         .ignoresSafeArea()
-        .alert(controller.pendingDeletion?.title ?? "删除记录？", isPresented: Binding(
+        .alert(controller.pendingDeletion?.title ?? uiText("删除记录？", "Delete record?"), isPresented: Binding(
             get: { controller.pendingDeletion?.origin == .quickPanel },
             set: { if !$0, controller.pendingDeletion?.origin == .quickPanel { controller.pendingDeletion = nil } }
         ), presenting: controller.pendingDeletion) { request in
@@ -190,7 +190,7 @@ struct NativeQuickPanel: View {
                 guard controller.pendingDeletion?.id == request.id else { return }
                 controller.confirmPendingDeletion()
             }
-            Button("取消", role: .cancel) {}
+            Button(uiText("取消", "Cancel"), role: .cancel) {}
         } message: { request in Text(request.message) }
     }
 
@@ -217,15 +217,15 @@ struct NativeQuickPanel: View {
             let detail = controller.quickDetail != nil
             HStack(spacing: 9) {
                 FoldIcon(detail ? "note.text" : "bolt", size: 21)
-                Text(detail ? "记录详情" : "快捷面板").font(theme.titleFont(18))
+                Text(detail ? uiText("记录详情", "Record Details") : uiText("快捷面板", "Quick Panel")).font(theme.titleFont(18))
             }
                 .frame(maxWidth: .infinity, alignment: .leading).frame(height: 48)
                 .contentShape(Rectangle()).gesture(WindowDragGesture())
             if detail {
-                style.tool("chevron.left", label: "返回列表", action: controller.closeQuickDetail)
+                style.tool("chevron.left", label: uiText("返回列表", "Back to List"), action: controller.closeQuickDetail)
             }
-            style.tool(controller.isPinned ? "pin.fill" : "pin", label: controller.isPinned ? "取消置顶" : "置顶", selected: controller.isPinned) { controller.isPinned.toggle() }
-            style.tool("rectangle.split.3x1", label: "打开内容库", action: controller.showManager)
+            style.tool(controller.isPinned ? "pin.fill" : "pin", label: controller.isPinned ? uiText("取消置顶", "Stop Keeping on Top") : uiText("置顶", "Keep on Top"), selected: controller.isPinned) { controller.isPinned.toggle() }
+            style.tool("rectangle.split.3x1", label: uiText("打开内容库", "Open Library"), action: controller.showManager)
         }
         .foregroundStyle(style.ink)
         .padding(.horizontal, 18).frame(height: 60)
@@ -244,7 +244,7 @@ struct NativeQuickPanel: View {
                     LazyVStack(spacing: style.metrics.gap) {
                         if model.rows.isEmpty {
                             if controller.quickQuery.isEmpty {
-                                style.message("暂无记录", symbol: "square.stack.3d.up").padding(.top, 28)
+                                style.message(uiText("暂无记录", "No records"), symbol: "square.stack.3d.up").padding(.top, 28)
                             } else {
                                 style.emptySearch(scoped: controller.quickFilter != .all, searchAll: {
                                     model.setFilter(.all)
@@ -270,10 +270,10 @@ struct NativeQuickPanel: View {
                 WorkspaceFeedback(controller: controller, notice: notice)
             } else if controller.quickDetail == nil {
                 Group {
-                    let count = Text("\(model.rows.count) 条记录")
+                    let count = Text(uiText("\(model.rows.count) 条记录", "Records: \(model.rows.count)"))
                     if model.keyboardID != nil {
                         ViewThatFits(in: .horizontal) {
-                            Text("↵  查看详情　 ⌘ C  复制")
+                            Text(uiText("↵  查看详情　 ⌘ C  复制", "↵  Details    ⌘ C  Copy"))
                             count
                         }
                     } else {
@@ -286,9 +286,9 @@ struct NativeQuickPanel: View {
                 }
             }
             Spacer()
-            style.tool("plus", label: "添加文件") { controller.chooseFiles(origin: .quickPanel) }
-            style.tool("note.text", label: "新建便签") { controller.newNote() }
-            style.tool("gear", label: "设置") { controller.showSettings() }
+            style.tool("plus", label: uiText("添加文件", "Add Files")) { controller.chooseFiles(origin: .quickPanel) }
+            style.tool("note.text", label: uiText("新建便签", "New Note")) { controller.newNote() }
+            style.tool("gear", label: uiText("设置", "Settings")) { controller.showSettings() }
         }
         .padding(.horizontal, 13).frame(height: 45)
         .background(style.chrome)
@@ -322,7 +322,7 @@ private struct NativeQuickRow: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { model.open(record.id) }
-            .accessibilityAction(named: record.kind == .note ? "复制正文" : "复制") { model.copy(record.id) }
+            .accessibilityAction(named: record.kind == .note ? uiText("复制正文", "Copy Body") : uiText("复制", "Copy")) { model.copy(record.id) }
             .task(id: record.imageName) {
                 thumbnail = nil
                 guard let name = record.imageName, let url = controller.store.imageURL(for: record) else { return }

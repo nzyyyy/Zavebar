@@ -13,14 +13,14 @@ enum HotKeyAction: UInt32, CaseIterable, Identifiable {
     static let translationActions: [Self] = [.translateInput, .translateClipboard, .translateSelection]
     var title: String {
         switch self {
-        case .quickPanel: "快捷面板"
-        case .screenshot: "开始截图"
-        case .pinClipboard: "贴剪贴板"
-        case .restorePin: "恢复最近贴图"
-        case .translateInput: "输入翻译"
-        case .translateClipboard: "剪贴板翻译"
-        case .translateSelection: "划词翻译"
-        case .peekPins: "按住显示全部贴图"
+        case .quickPanel: uiText("快捷面板", "Quick Panel")
+        case .screenshot: uiText("开始截图", "Take Screenshot")
+        case .pinClipboard: uiText("贴剪贴板", "Pin Clipboard")
+        case .restorePin: uiText("恢复最近贴图", "Restore Last Pin")
+        case .translateInput: uiText("输入翻译", "Translate Text")
+        case .translateClipboard: uiText("剪贴板翻译", "Translate Clipboard")
+        case .translateSelection: uiText("划词翻译", "Translate Selection")
+        case .peekPins: uiText("按住显示全部贴图", "Hold to Show All Pins")
         }
     }
 
@@ -95,7 +95,7 @@ final class GlobalHotKey {
         let status = RegisterEventHotKey(shortcut.code, shortcut.modifiers, EventHotKeyID(signature: 0x5A766272, id: nextID),
                                          GetApplicationEventTarget(), UInt32(kEventHotKeyExclusive), &candidate)
         guard status == noErr, let candidate else {
-            throw NSError(domain: "Zavebar.HotKey", code: Int(status), userInfo: [NSLocalizedDescriptionKey: "快捷键已被占用或不受系统支持，请换一个组合。"])
+            throw NSError(domain: "Zavebar.HotKey", code: Int(status), userInfo: [NSLocalizedDescriptionKey: uiText("快捷键已被占用或不受系统支持，请换一个组合。", "Shortcut unavailable or unsupported. Choose another combination.")])
         }
         if let old = references[action] { UnregisterEventHotKey(old.reference) }
         references[action] = (candidate, shortcut, nextID)
@@ -171,7 +171,7 @@ final class LoginItemSettings {
         do {
             try update(value)
             error = nil
-        } catch { self.error = "登录启动未更改：\(error.localizedDescription)" }
+        } catch { self.error = uiText("登录启动未更改：\(error.localizedDescription)", "Login setting unchanged: \(error.localizedDescription)") }
         refresh()
     }
     func openSystemSettings() { SMAppService.openSystemSettingsLoginItems() }

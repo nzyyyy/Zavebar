@@ -149,7 +149,7 @@ final class PinDockTab: NSPanel {
 
     func updateHint(stacking: Bool) {
         button.image = FoldIcon.image(stacking ? "square.stack.3d.up" : edge.arrow, size: 15)
-        let label = stacking ? "松开堆叠" : "松开停靠"
+        let label = stacking ? uiText("松开堆叠", "Release to stack") : uiText("松开停靠", "Release to dock")
         button.toolTip = label
         button.setAccessibilityLabel(label)
         button.layer?.backgroundColor = (stacking ? NSColor.systemGreen : NSColor.systemBlue).cgColor
@@ -191,7 +191,7 @@ final class PinDockTab: NSPanel {
     }
 
     func setStack(index: Int, count: Int, title: String) {
-        let label = count > 1 ? "第 \(index + 1) 张，共 \(count) 张。滚动或点击箭头切换" : title
+        let label = count > 1 ? uiText("第 \(index + 1) 张，共 \(count) 张。滚动或点击箭头切换", "\(index + 1) of \(count). Scroll or click arrows to switch") : title
         button.toolTip = label
         button.setAccessibilityLabel(label)
         guard count > 1 else {
@@ -323,7 +323,7 @@ final class DockDrag {
         }
         if hint?.edge != edge {
             hint?.orderOut(nil)
-            hint = PinDockTab(edge: edge, frame: frame, title: "松开停靠", hint: true)
+            hint = PinDockTab(edge: edge, frame: frame, title: uiText("松开停靠", "Release to dock"), hint: true)
         }
         hint?.updateHint(stacking: stack != nil)
         hint?.setFrame(frame, display: true)

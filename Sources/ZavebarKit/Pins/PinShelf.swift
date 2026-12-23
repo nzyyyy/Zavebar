@@ -28,6 +28,13 @@ final class PinShelf: NSObject, NSWindowDelegate {
             name: NSApplication.didChangeScreenParametersNotification, object: nil)
     }
 
+    func refreshLanguage() {
+        for (id, panel) in windows {
+            panel.refreshLanguage()
+            if let tab = tabs[id], tab.selected == id { configure(tab, selected: id) }
+        }
+    }
+
     func restoreOpen() {
         guard load() else { return }
         var groups: [UUID: PinDockTab] = [:]
@@ -234,7 +241,7 @@ final class PinShelf: NSObject, NSWindowDelegate {
         guard !targets.isEmpty else { return }
         let grid = grid(for: Set(targets.keys))
         guard grid.count == targets.count else {
-            report?(NSError(domain: "Zavebar.PinLayout", code: 1, userInfo: [NSLocalizedDescriptionKey: "屏幕空间不足，请减少贴图数量后重试。"]))
+            report?(NSError(domain: "Zavebar.PinLayout", code: 1, userInfo: [NSLocalizedDescriptionKey: uiText("屏幕空间不足，请减少贴图数量后重试。", "Not enough screen space. Reduce the number of pins and retry.")]))
             return
         }
         guard targets.contains(where: { id, state in
@@ -324,7 +331,7 @@ final class PinShelf: NSObject, NSWindowDelegate {
         let ids = members(of: tab)
         guard let index = ids.firstIndex(of: selected), let panel = windows[selected] else { return }
         tab.selected = selected
-        tab.setStack(index: index, count: ids.count, title: "展开" + panel.dockTitle)
+        tab.setStack(index: index, count: ids.count, title: uiText("展开", "Expand ") + panel.dockTitle)
         tab.onExpand = { [weak self] in self?.expand(selected) }
         tab.onDrag = { [weak self, weak tab] point, finished in
             guard let self, let tab else { return }
@@ -424,7 +431,7 @@ final class PinShelf: NSObject, NSWindowDelegate {
         guard let panel = windows[id], panel.preview == nil,
               let position = edge.placement(panel.frame, on: screen, excluding: tabs[panel.pinID]) else { return false }
         clearDock(id)
-        let tab = PinDockTab(edge: edge, frame: position.tab, title: "展开" + panel.dockTitle)
+        let tab = PinDockTab(edge: edge, frame: position.tab, title: uiText("展开", "Expand ") + panel.dockTitle)
         tabs[id] = tab
         configure(tab, selected: id)
         panel.setFrame(position.window, display: false)
@@ -687,9 +694,9 @@ private final class PinPanel: NSPanel, NSMenuDelegate {
     }
 
     var dockTitle: String {
-        if let textView { return "文本贴图 · " + String(textView.string.prefix(32)) }
-        if let file { return "文件贴图 · " + file.name }
-        return "图片贴图"
+        if let textView { return uiText("文本贴图 · ", "Text Pin · ") + String(textView.string.prefix(32)) }
+        if let file { return uiText("文件贴图 · ", "File Pin · ") + file.name }
+        return uiText("图片贴图", "Image Pin")
     }
 
     private var annotationTools: CaptureToolbar?
@@ -711,7 +718,7 @@ private final class PinPanel: NSPanel, NSMenuDelegate {
         if miniaturizable { style.insert(.miniaturizable) }
         super.init(contentRect: frame, styleMask: style, backing: .buffered, defer: false)
         animationBehavior = .none
-        title = "Zavebar 贴图"
+        title = uiText("Zavebar 贴图", "Zavebar Pin")
         titleVisibility = .hidden
         titlebarAppearsTransparent = true
         hidesOnDeactivate = false
@@ -758,6 +765,13 @@ private final class PinPanel: NSPanel, NSMenuDelegate {
         } else { orderFrontRegardless() }
     }
 
+    func refreshLanguage() {
+        if let preview { preview.refreshLanguage(); updateSource() }
+        else { title = uiText("Zavebar 贴图", "Zavebar Pin") }
+        nativeChrome?.refreshLanguage()
+        annotationTools?.refreshLanguage()
+    }
+
     func applyWorkspaceTheme(_ theme: WorkspaceTheme) {
         workspaceTheme = theme
         bodyView.theme = theme
@@ -781,7 +795,7 @@ private final class PinPanel: NSPanel, NSMenuDelegate {
 
     private func updateSource() {
         guard let preview else { return }
-        title = "窗口画中画 · " + preview.appName
+        title = uiText("窗口画中画 · ", "Picture in Picture · ") + preview.appName
         bodyView.imageSize = preview.size
         bodyView.needsLayout = true
         updateChrome()
@@ -837,28 +851,28 @@ private final class PinPanel: NSPanel, NSMenuDelegate {
             item.target = self
         }
         preview?.addControls(to: menu)
-        if canvas != nil || textView != nil { add("复制", #selector(copyPin)) }
+        if canvas != nil || textView != nil { add(uiText("复制", "Copy"), #selector(copyPin)) }
         if canvas != nil {
-            add(annotationTools == nil ? "显示标注工具" : "隐藏标注工具", #selector(toggleMarkup))
-            add("识别文字", #selector(recognize))
-            add("另存为 PNG…", #selector(savePNG))
-            add("收藏图片", #selector(favorite))
+            add(annotationTools == nil ? uiText("显示标注工具", "Show Markup Tools") : uiText("隐藏标注工具", "Hide Markup Tools"), #selector(toggleMarkup))
+            add(uiText("识别文字", "Recognize Text"), #selector(recognize))
+            add(uiText("另存为 PNG…", "Save as PNG…"), #selector(savePNG))
+            add(uiText("收藏图片", "Favorite Image"), #selector(favorite))
         }
-        if file != nil { add("打开文件", #selector(openFile)) }
+        if file != nil { add(uiText("打开文件", "Open File"), #selector(openFile)) }
         if !locked, let tab = (delegate as? PinShelf)?.tabs[pinID] {
             if tab.onStep != nil {
-                add("上一张", #selector(previousPin))
-                add("下一张", #selector(nextPin))
-                add("解散堆叠", #selector(splitStack))
+                add(uiText("上一张", "Previous"), #selector(previousPin))
+                add(uiText("下一张", "Next"), #selector(nextPin))
+                add(uiText("解散堆叠", "Unstack"), #selector(splitStack))
             }
-            add("解除边缘停靠", #selector(undock))
+            add(uiText("解除边缘停靠", "Undock"), #selector(undock))
         } else if !locked, preview == nil, annotationTools == nil {
-            add("收纳到边缘", #selector(stashPin))
+            add(uiText("收纳到边缘", "Dock to Edge"), #selector(stashPin))
         }
         menu.addItem(.separator())
-        add(locked ? "解锁" : "锁定", #selector(toggleLock))
-        add("开启鼠标穿透", #selector(passThrough))
-        add("关闭贴图", #selector(closePin))
+        add(locked ? uiText("解锁", "Unlock") : uiText("锁定", "Lock"), #selector(toggleLock))
+        add(uiText("开启鼠标穿透", "Enable Click-Through"), #selector(passThrough))
+        add(uiText("关闭贴图", "Close Pin"), #selector(closePin))
     }
 
     override func sendEvent(_ event: NSEvent) {

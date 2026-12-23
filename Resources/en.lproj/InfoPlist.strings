@@ -1,0 +1,4 @@
+"NSDocumentsFolderUsageDescription" = "Open documents you saved in Zavebar.";
+"NSDesktopFolderUsageDescription" = "Open desktop files you saved in Zavebar.";
+"NSDownloadsFolderUsageDescription" = "Open downloads you saved in Zavebar.";
+"NSMicrophoneUsageDescription" = "Record audio when you enable the microphone for a screen recording.";

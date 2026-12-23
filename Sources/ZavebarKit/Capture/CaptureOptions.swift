@@ -109,7 +109,7 @@ final class CaptureOptions: NSViewController {
         guard choices.indices.contains(selected) else { return }
         let current = choices[selected]
         let button = CaptureStyleMenuRow(current, disclosure: true, width: 182)
-        button.setAccessibilityLabel(title + "，" + current.title)
+        button.setAccessibilityLabel(title + uiText("，", ", ") + current.title)
         connect(button) { [weak self] _ in
             guard let self else { return }
             picker = { options in options.pickerPage(title, choices: choices, selected: selected, action: action) }
@@ -119,7 +119,7 @@ final class CaptureOptions: NSViewController {
     }
 
     private func pickerPage(_ title: String, choices: [CaptureStyleChoice], selected: Int, action: @escaping (Int) -> Void) {
-        let back = CaptureStyleMenuRow(CaptureStyleChoice(title: "返回" + (title == "字体" ? "文字样式" : "样式设置"),
+        let back = CaptureStyleMenuRow(CaptureStyleChoice(title: uiText("返回", "Back to ") + (title == uiText("字体", "Font") ? uiText("文字样式", "Text Style") : uiText("样式设置", "Style Settings")),
                                                            preview: CaptureStylePreview(workspaceTheme).symbol("chevron.left")))
         connect(back) { [weak self] _ in
             self?.picker = nil
@@ -148,7 +148,7 @@ final class CaptureOptions: NSViewController {
         if choices.count > 18 {
             let search = NSSearchField()
             search.contentType = .zavebarSearch
-            search.placeholderString = "搜索" + title
+            search.placeholderString = uiText("搜索", "Search") + title
             search.sendsSearchStringImmediately = true
             search.widthAnchor.constraint(equalToConstant: 238).isActive = true
             connect(search) { [weak self] sender in
@@ -233,7 +233,7 @@ final class CaptureOptions: NSViewController {
         slider.setAccessibilityLabel(title)
         let field = NSTextField(string: String(format: "%.*f", decimals, Double(value)))
         field.contentType = .zavebarAnnotation
-        field.setAccessibilityLabel(title + "数值")
+        field.setAccessibilityLabel(title + uiText("数值", "Value"))
         field.alignment = .right
         field.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
         field.widthAnchor.constraint(equalToConstant: 42).isActive = true
@@ -282,7 +282,7 @@ final class CaptureOptions: NSViewController {
         well.setAccessibilityLabel(title)
         let field = NSTextField(string: value.hex)
         field.contentType = .zavebarAnnotation
-        field.setAccessibilityLabel(title + "十六进制值")
+        field.setAccessibilityLabel(title + uiText("十六进制值", "Hex value"))
         field.widthAnchor.constraint(equalToConstant: 80).isActive = true
         field.cell?.sendsActionOnEndEditing = true
         connect(well) { [weak field] sender in

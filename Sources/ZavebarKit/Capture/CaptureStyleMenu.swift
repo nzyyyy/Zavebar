@@ -136,7 +136,7 @@ final class CaptureStyleMenuRow: NSButton {
         self.disclosure = disclosure
         super.init(frame: .zero)
         setAccessibilityLabel(choice.title)
-        if chosen { setAccessibilityValue("已选择") }
+        if chosen { setAccessibilityValue(uiText("已选择", "Selected")) }
         toolTip = choice.title
         isBordered = false
         focusRingType = .none

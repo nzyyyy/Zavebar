@@ -7,9 +7,9 @@ import Testing
 struct NativeCaptureControlsTests {
     @Test func annotationFieldsKeepLiteralInput() throws {
         let options = CaptureOptions { controls in
-            controls.field("水印内容", "Zavebar") { _ in }
+            controls.field(uiText("水印内容", "Watermark text"), "Zavebar") { _ in }
             controls.slider("透明度", 50, 0...100) { _ in }
-            controls.color("自定义颜色", CaptureColor(.black)) { _ in }
+            controls.color(uiText("自定义颜色", "Custom color"), CaptureColor(.black)) { _ in }
         }
         let fields = descendants(options.view).compactMap { $0 as? NSTextField }.filter(\.isEditable)
         #expect(fields.count == 3)
@@ -101,7 +101,7 @@ struct NativeCaptureControlsTests {
             let ball = DesktopFloatingBall(defaults: defaults)
             defer { ball.hide() }
             ball.show()
-            let handle = try #require(descendants(ball.contentView).first { $0.accessibilityLabel() == "展开桌面工具" })
+            let handle = try #require(descendants(ball.contentView).first { $0.accessibilityLabel() == uiText("展开桌面工具", "Show desktop tools") })
             let toggle = NSSelectorFromString("toggleTools")
             for _ in 0..<3 { _ = ball.perform(toggle) }
             try await Task.sleep(for: .milliseconds(250))
@@ -137,7 +137,7 @@ struct NativeCaptureControlsTests {
         #expect(glass.cornerRadius == 21)
         #expect(ball.frame.size == CGSize(width: 42, height: 42))
         let buttons = descendants(ball.contentView).compactMap { $0 as? NSButton }
-        let handle = try #require(buttons.first { $0.accessibilityLabel() == "展开桌面工具" })
+        let handle = try #require(buttons.first { $0.accessibilityLabel() == uiText("展开桌面工具", "Show desktop tools") })
         #expect(handle.frame.size == CGSize(width: 42, height: 42))
         let bitmap = try #require(handle.bitmapImageRepForCachingDisplay(in: handle.bounds))
         handle.cacheDisplay(in: handle.bounds, to: bitmap)
@@ -147,7 +147,7 @@ struct NativeCaptureControlsTests {
         let disk = try #require(bitmap.colorAt(x: mid, y: mid / 4)?.usingColorSpace(.sRGB))
         #expect(disk.alphaComponent > 0.95 && disk.greenComponent < 0.4)
         #expect(bitmap.colorAt(x: 1, y: 1)?.alphaComponent == 0)
-        let toolLabels = ["开始截图", "贴剪贴板", "延时截图", "快捷面板"]
+        let toolLabels = [uiText("开始截图", "Take Screenshot"), uiText("贴剪贴板", "Pin Clipboard"), uiText("延时截图", "Timed Capture"), uiText("快捷面板", "Quick Panel")]
         let tools = toolLabels.compactMap { label in buttons.first { $0.accessibilityLabel() == label } }
         #expect(tools.count == 4)
         #expect(tools.allSatisfy { $0.isHidden })
@@ -156,7 +156,7 @@ struct NativeCaptureControlsTests {
         #expect(ball.frame.size == CGSize(width: 186, height: 42))
         #expect(tools.allSatisfy { !$0.isHidden && $0.frame.size == CGSize(width: 34, height: 34) })
         #expect(glass.isHidden == NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)
-        #expect(handle.accessibilityLabel() == "收起桌面工具")
+        #expect(handle.accessibilityLabel() == uiText("收起桌面工具", "Hide desktop tools"))
         let tool = tools[0]
         let point = tool.convert(CGPoint(x: tool.bounds.midX, y: tool.bounds.midY), to: ball.contentView)
         #expect(ball.contentView?.hitTest(point) === tool || ball.contentView?.superview?.hitTest(point) === tool)
@@ -164,10 +164,10 @@ struct NativeCaptureControlsTests {
         ball.canDelayCapture = { true }
         _ = ball.perform(NSSelectorFromString("toggleCountdown"))
         #expect(ball.frame.size == CGSize(width: 186, height: 42))
-        let countdown = try #require(buttons.first { $0 !== handle && ($0.accessibilityLabel() ?? "").contains("取消延时截图") })
-        #expect(handle.accessibilityLabel() == "取消延时截图")
+        let countdown = try #require(buttons.first { $0 !== handle && ($0.accessibilityLabel() ?? "").contains(uiText("取消延时截图", "Cancel Timed Capture")) })
+        #expect(handle.accessibilityLabel() == uiText("取消延时截图", "Cancel Timed Capture"))
         #expect(!countdown.isHidden)
-        #expect(countdown.title.contains("秒"))
+        #expect(countdown.title.contains(uiText("秒", "s · Cancel")))
         countdown.sendAction(countdown.action, to: countdown.target)
         #expect(countdown.isHidden)
         #expect(glass.isHidden)
@@ -237,9 +237,9 @@ struct NativeCaptureControlsTests {
         mode.sendAction(mode.action, to: mode.target)
         #expect(recorder.recordsWindow && !name.isHidden)
         bar.update(theme: .native, phase: .paused, systemAudio: true, microphone: false, showMouseClicks: false,
-                   clock: "00:05", message: "请先恢复窗口", recordsWindow: true, windowUnavailable: true)
+                   clock: "00:05", message: uiText("请先恢复窗口", "Restore the window first"), recordsWindow: true, windowUnavailable: true)
         #expect(mode.isHidden && !name.isHidden)
-        let resume = try #require(bar.subviews.compactMap { $0 as? NSButton }.first { $0.accessibilityLabel() == "继续" })
+        let resume = try #require(bar.subviews.compactMap { $0 as? NSButton }.first { $0.accessibilityLabel() == uiText("继续", "Resume") })
         #expect(!resume.isEnabled)
     }
 
@@ -265,7 +265,7 @@ struct NativeCaptureControlsTests {
         let bar = try #require(window.contentView as? NativeRecordingBar)
         let ready = window.frame.size
         #expect(ready == bar.intrinsicContentSize && ready.width < 520 && ready.height == 48)
-        recorder.message = "请先关闭录屏准备窗口再截图"
+        recorder.message = uiText("请先关闭录屏准备窗口再截图", "Close recording setup before taking a screenshot")
         #expect(window.frame.height > ready.height && window.frame.height < 80)
         let singleLine = window.frame.height
         recorder.message = "无法开始录屏。\n请检查屏幕录制权限。"
@@ -275,12 +275,12 @@ struct NativeCaptureControlsTests {
         bar.layoutSubtreeIfNeeded()
         #expect(recorder.systemAudio)
         let systemAudio = try #require(descendants(bar).compactMap { $0 as? NSButton }
-            .first { $0.accessibilityLabel() == "系统声音" })
+            .first { $0.accessibilityLabel() == uiText("系统声音", "System Audio") })
         systemAudio.state = .off
         systemAudio.sendAction(systemAudio.action, to: systemAudio.target)
         #expect(!recorder.systemAudio)
-        let cursor = try #require(bar.subviews.compactMap { $0 as? NSButton }.first { $0.accessibilityLabel() == "显示指针" })
-        let clicks = try #require(bar.subviews.compactMap { $0 as? NSButton }.first { $0.accessibilityLabel() == "显示点击" })
+        let cursor = try #require(bar.subviews.compactMap { $0 as? NSButton }.first { $0.accessibilityLabel() == uiText("显示指针", "Pointer") })
+        let clicks = try #require(bar.subviews.compactMap { $0 as? NSButton }.first { $0.accessibilityLabel() == uiText("显示点击", "Clicks") })
         #expect(cursor.state == .on && clicks.state == .off)
         #expect(cursor.frame.maxX < clicks.frame.minX)
         cursor.state = .off
@@ -291,7 +291,7 @@ struct NativeCaptureControlsTests {
         #expect(!recorder.showsCursor && recorder.showMouseClicks && cursor.state == .off)
         #expect(recorder.phase == .ready)
         let cancel = try #require(descendants(bar).compactMap { $0 as? NSButton }
-            .first { $0.accessibilityLabel() == "取消" })
+            .first { $0.accessibilityLabel() == uiText("取消", "Cancel") })
         cancel.sendAction(cancel.action, to: cancel.target)
         #expect(canceled == 1)
         #expect(!window.isVisible)
@@ -315,18 +315,18 @@ struct NativeCaptureControlsTests {
         bar.update(theme: .native, phase: .ready, systemAudio: true, microphone: false,
                    showMouseClicks: false, clock: "00:00", message: "")
         bar.layoutSubtreeIfNeeded()
-        let start = try button("开始录屏")
+        let start = try button(uiText("开始录屏", "Record"))
         #expect(start.isEnabled)
-        #expect(try button("暂停").isHidden)
+        #expect(try button(uiText("暂停", "Pause")).isHidden)
         start.sendAction(start.action, to: start.target)
         #expect(actions == ["start"])
 
         bar.update(theme: .light, phase: .starting, systemAudio: true, microphone: false,
                    showMouseClicks: false, clock: "00:00", message: "启动失败")
         bar.layoutSubtreeIfNeeded()
-        let starting = try button("开始录屏")
+        let starting = try button(uiText("开始录屏", "Record"))
         #expect(!starting.isEnabled)
-        let cancel = try button("取消")
+        let cancel = try button(uiText("取消", "Cancel"))
         #expect(!cancel.isEnabled)
         let message = try #require(descendants(bar).compactMap { $0 as? NSTextField }
             .first { $0.stringValue == "启动失败" })
@@ -337,11 +337,11 @@ struct NativeCaptureControlsTests {
                    showMouseClicks: false, clock: "00:12", message: "")
         bar.layoutSubtreeIfNeeded()
         #expect(bar.intrinsicContentSize.width < 300 && bar.intrinsicContentSize.height == 48)
-        let resume = try button("继续")
+        let resume = try button(uiText("继续", "Resume"))
         #expect(!resume.isHidden)
         resume.sendAction(resume.action, to: resume.target)
         #expect(actions == ["start", "pause"])
-        let stop = try button("停止")
+        let stop = try button(uiText("停止", "Stop"))
         #expect(stop.isEnabled)
         stop.sendAction(stop.action, to: stop.target)
         #expect(actions == ["start", "pause", "stop"])
@@ -349,10 +349,10 @@ struct NativeCaptureControlsTests {
         bar.update(theme: .native, phase: .finishing, systemAudio: true, microphone: false,
                    showMouseClicks: false, clock: "00:12", message: "")
         bar.layoutSubtreeIfNeeded()
-        let stopping = try button("停止")
+        let stopping = try button(uiText("停止", "Stop"))
         #expect(!stopping.isEnabled)
         let title = try #require(descendants(bar).compactMap { $0 as? NSTextField }
-            .first { $0.stringValue == "正在保存…" })
+            .first { $0.stringValue == uiText("正在保存…", "Saving…") })
         #expect(!title.isHidden)
     }
 
@@ -368,7 +368,7 @@ struct NativeCaptureControlsTests {
         let existing = Set(NSApp.windows.map(ObjectIdentifier.init))
         playback.show()
         let window = try #require(NSApp.windows.first {
-            $0.title == "录屏回放" && !existing.contains(ObjectIdentifier($0))
+            $0.title == uiText("录屏回放", "Recording Playback") && !existing.contains(ObjectIdentifier($0))
         })
         window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
         #expect(window.contentView?.bounds.size == CGSize(width: 700, height: 528))
@@ -385,21 +385,21 @@ struct NativeCaptureControlsTests {
         let track = try #require(bar.subviews.compactMap { $0 as? ClipTrack }.first)
         #expect(track.isHidden)
         #expect(bar.bounds.height == 92)
-        #expect(slider("音量") != nil)
-        #expect(button("切换全屏") != nil)
-        #expect(button("画中画") != nil)
+        #expect(slider(uiText("音量", "Volume")) != nil)
+        #expect(button(uiText("切换全屏", "Toggle Full Screen")) != nil)
+        #expect(button(uiText("画中画", "Picture in Picture")) != nil)
         let format = try #require(descendants(bar).compactMap { $0 as? NSPopUpButton }.first)
-        #expect(format.accessibilityLabel() == "导出格式")
+        #expect(format.accessibilityLabel() == uiText("导出格式", "Export format"))
         #expect(format.itemTitles == ["MP4", "GIF", "WebP"])
-        #expect(try #require(button("导出…")).isEnabled)
+        #expect(try #require(button(uiText("导出…", "Export…"))).isEnabled)
 
         window.setFrame(NSRect(x: -20000, y: -20000, width: 435, height: 360), display: true)
         try await waitUntil { bar.bounds.width == 435 }
-        let position = try #require(slider("播放位置"))
+        let position = try #require(slider(uiText("播放位置", "Playback position")))
         position.doubleValue = 0.25
         position.sendAction(position.action, to: position.target)
         try await waitUntil { abs(playback.player.currentTime().seconds - 0.25) < 0.03 }
-        let trim = try #require(button("裁剪"))
+        let trim = try #require(button(uiText("裁剪", "Trim")))
         trim.sendAction(trim.action, to: trim.target)
         try await waitUntil { !track.isHidden && bar.bounds.height == 154 }
         func edit(_ name: String, _ text: String) throws {
@@ -407,18 +407,18 @@ struct NativeCaptureControlsTests {
             field.stringValue = text
             field.sendAction(field.action, to: field.target)
         }
-        try edit("裁剪起点", "00:00.23")
-        try edit("裁剪终点", "0.80")
+        try edit(uiText("裁剪起点", "Trim start"), "00:00.23")
+        try edit(uiText("裁剪终点", "Trim end"), "0.80")
         #expect(abs(playback.start - 0.23) < 0.001)
         #expect(abs(playback.end - 0.80) < 0.001)
         #expect(NativePlaybackBar.seconds("01:60") == nil)
         #expect(NativePlaybackBar.seconds("nan") == nil)
         trim.sendAction(trim.action, to: trim.target)
         try await waitUntil { track.isHidden && bar.bounds.height == 92 }
-        #expect(bar.subviews.compactMap { $0 as? NSTextField }.contains { !$0.isHidden && $0.stringValue == "已裁剪 00:00.57" })
+        #expect(bar.subviews.compactMap { $0 as? NSTextField }.contains { !$0.isHidden && $0.stringValue == uiText("已裁剪 00:00.57", "Trimmed 00:00.57") })
         trim.sendAction(trim.action, to: trim.target)
         try await waitUntil { !track.isHidden }
-        let reset = try #require(button("重置"))
+        let reset = try #require(button(uiText("重置", "Reset")))
         reset.sendAction(reset.action, to: reset.target)
         #expect(playback.start == 0 && playback.end == playback.duration)
         try await waitUntil { track.end == playback.duration && track.start == 0 }
@@ -446,11 +446,11 @@ struct NativeCaptureControlsTests {
         }
         #expect(descendants(bar).compactMap { $0 as? NSTextField }.contains { $0.stringValue == "导出失败示例" })
 
-        let play = try #require(button("播放"))
+        let play = try #require(button(uiText("播放", "Play")))
         play.sendAction(play.action, to: play.target)
         try await waitUntil { playback.player.rate != 0 }
-        try await waitUntil { button("暂停") != nil }
-        let pause = try #require(button("暂停"))
+        try await waitUntil { button(uiText("暂停", "Pause")) != nil }
+        let pause = try #require(button(uiText("暂停", "Pause")))
         pause.sendAction(pause.action, to: pause.target)
         try await waitUntil { playback.player.rate == 0 }
     }
@@ -468,7 +468,7 @@ struct NativeCaptureControlsTests {
         window.orderFrontRegardless()
         let image = try #require(MarkupDocument.bitmap(width: 100, height: 80)?.makeImage())
         await window.load(image).value
-        #expect(window.footerModel.statusText == "识别结果 · 1 行")
+        #expect(window.footerModel.statusText == uiText("识别结果 · 1 行", "Recognized text · 1 line"))
         #expect(window.footerModel.lineCount == 1)
         #expect(!window.footerModel.hasSelection)
         window.textView.setSelectedRange(NSRange(location: 0, length: 2))
@@ -488,7 +488,7 @@ struct NativeCaptureControlsTests {
         #expect(window.footerModel.completed == .favorite)
         window.footerModel.perform(.all) { throw CocoaError(.fileWriteUnknown) }
         #expect(window.footerModel.completed == nil)
-        #expect(window.footerModel.failure?.contains("复制失败") == true)
+        #expect(window.footerModel.failure?.contains(uiText("复制失败", "Copy failed")) == true)
         #expect(window.textView.string == "示例文字")
         window.applyWorkspaceTheme(.dark)
         #expect(window.footerModel.theme == .dark)
@@ -500,7 +500,7 @@ struct NativeCaptureControlsTests {
         empty.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
         empty.orderFrontRegardless()
         await empty.load(image).value
-        #expect(empty.footerModel.statusText == "识别未完成")
+        #expect(empty.footerModel.statusText == uiText("识别未完成", "Recognition incomplete"))
         #expect(empty.footerModel.lineCount == 0)
     }
 
@@ -518,7 +518,7 @@ struct NativeCaptureControlsTests {
             if restored { shelf.restoreLast() }
             else { try shelf.openImage(image, marks: [], near: nil) }
             let panel = try #require(NSApp.windows.first {
-                $0.title == "Zavebar 贴图" && !existing.contains(ObjectIdentifier($0))
+                $0.title == uiText("Zavebar 贴图", "Zavebar Pin") && !existing.contains(ObjectIdentifier($0))
             })
             panel.setFrameOrigin(NSPoint(x: -20000, y: -20000))
             await Task.yield()
@@ -526,7 +526,7 @@ struct NativeCaptureControlsTests {
             let buttons = chrome.subviews.compactMap { $0 as? NSButton }
             #expect(!chrome.isHidden && buttons.count == 2)
             #expect(!buttons.contains { $0 === panel.firstResponder })
-            let menu = try #require(buttons.first { $0.accessibilityLabel() == "贴图菜单" })
+            let menu = try #require(buttons.first { $0.accessibilityLabel() == uiText("贴图菜单", "Pin Menu") })
             if menu.acceptsFirstResponder {
                 #expect(panel.makeFirstResponder(menu))
                 #expect(panel.firstResponder === menu)
@@ -546,7 +546,7 @@ struct NativeCaptureControlsTests {
         let existing = Set(NSApp.windows.map(ObjectIdentifier.init))
         try #require(try shelf.open(.text("原生贴图正文")))
         let window = try #require(NSApp.windows.first {
-            $0.title == "Zavebar 贴图" && !existing.contains(ObjectIdentifier($0))
+            $0.title == uiText("Zavebar 贴图", "Zavebar Pin") && !existing.contains(ObjectIdentifier($0))
         })
         defer { window.close() }
         window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
@@ -557,8 +557,8 @@ struct NativeCaptureControlsTests {
         #expect(!chrome.isHidden)
         #expect(chrome.frame == body.bounds)
         let chromeButtons = descendants(chrome).compactMap { $0 as? NSButton }
-        let menu = try #require(chromeButtons.first { $0.accessibilityLabel() == "贴图菜单" })
-        let close = try #require(chromeButtons.first { $0.accessibilityLabel() == "关闭" })
+        let menu = try #require(chromeButtons.first { $0.accessibilityLabel() == uiText("贴图菜单", "Pin Menu") })
+        let close = try #require(chromeButtons.first { $0.accessibilityLabel() == uiText("关闭", "Close") })
         #expect(!menu.isHidden && !close.isHidden)
         #expect(menu.frame.size == CGSize(width: 32, height: 32))
         #expect(close.frame.size == CGSize(width: 32, height: 32))
@@ -587,11 +587,11 @@ struct NativeCaptureControlsTests {
             let labels = descendants(live).compactMap { $0 as? NSTextField }
             let source = try #require(labels.first { $0.stringValue == "Microsoft Edge <em>Test</em>" })
             #expect(source.toolTip == "A & B \"title\"")
-            #expect(!labels.contains { $0.stringValue.contains("画中画") })
+            #expect(!labels.contains { $0.stringValue.contains(uiText("画中画", "Picture in Picture")) })
             #expect(source.frame.width > 20)
             let liveButtons = descendants(live).compactMap { $0 as? NSButton }
-            #expect(!liveButtons.contains { $0.accessibilityLabel() == "关闭" && !$0.isHidden })
-            let liveMenu = try #require(liveButtons.first { $0.accessibilityLabel() == "贴图菜单" })
+            #expect(!liveButtons.contains { $0.accessibilityLabel() == uiText("关闭", "Close") && !$0.isHidden })
+            let liveMenu = try #require(liveButtons.first { $0.accessibilityLabel() == uiText("贴图菜单", "Pin Menu") })
             #expect(liveMenu.frame.maxX <= live.bounds.width)
             #expect(descendants(live).compactMap { $0 as? NSImageView }.contains { $0.image != nil })
         }
@@ -607,7 +607,7 @@ struct NativeCaptureControlsTests {
         live.update(theme: .light, passesMouse: true, live: false, appName: "", sourceTitle: "", iconPNG: "")
         live.layoutSubtreeIfNeeded()
         let passLabels = descendants(live).compactMap { $0 as? NSTextField }
-        #expect(passLabels.contains { $0.stringValue == "鼠标穿透已开启 · 从菜单栏解除" })
+        #expect(passLabels.contains { $0.stringValue == uiText("鼠标穿透已开启 · 从菜单栏解除", "Click-through on · Disable in menu bar") })
         #expect(descendants(live).compactMap { $0 as? NSButton }.allSatisfy { $0.isHidden })
         #expect(!live.interceptsMouse(at: CGPoint(x: live.bounds.width - 29, y: 25)))
         #expect(live.theme == .light)
@@ -621,7 +621,7 @@ struct NativeCaptureControlsTests {
                        format: .webp, exporting: busy, hasExport: true, message: busy ? "" : error)
             bar.layoutSubtreeIfNeeded()
             let buttons = bar.subviews.compactMap { $0 as? NSButton }
-            let export = try #require(buttons.first { $0.title == (busy ? "正在导出…" : "导出…") })
+            let export = try #require(buttons.first { $0.title == (busy ? uiText("正在导出…", "Exporting…") : uiText("导出…", "Export…")) })
             #expect(export.isEnabled == !busy)
             #expect(bar.bounds.maxY - export.frame.maxY >= 8)
             let row = bar.subviews.filter { !$0.isHidden && $0.frame.midY == export.frame.midY }
@@ -649,7 +649,7 @@ struct NativeCaptureControlsTests {
         let first = window.load(image)
         #expect(window.footerModel.lineCount == 0)
         await first.value
-        let retry = try #require(descendants(window.contentView).compactMap { $0 as? NSButton }.first { $0.title == "重试" })
+        let retry = try #require(descendants(window.contentView).compactMap { $0 as? NSButton }.first { $0.title == uiText("重试", "Retry") })
         #expect(!retry.isHidden)
         retry.sendAction(retry.action, to: retry.target)
         try await waitUntil { window.footerModel.lineCount == 1 }
@@ -695,8 +695,8 @@ struct NativeCaptureControlsTests {
     }
 
     @Test func screenshotHoverFadesAcrossBothTargets() async throws {
-        let main = CaptureToolbarButton("画笔", width: 32) { _ in }
-        let dropdown = CaptureToolbarButton("画笔选项", width: 18) { _ in }
+        let main = CaptureToolbarButton(uiText("画笔", "Brush"), width: 32) { _ in }
+        let dropdown = CaptureToolbarButton(uiText("画笔选项", "Brush options"), width: 18) { _ in }
         let group = CaptureToolGroup(main: main, dropdown: dropdown)
         let host = NSWindow(contentRect: CGRect(x: -20000, y: -20000, width: 50, height: 38),
                             styleMask: [.borderless], backing: .buffered, defer: false)
@@ -729,13 +729,13 @@ struct NativeCaptureControlsTests {
         selection.select(CGRect(x: 45, y: 40, width: 640, height: 260))
         let toolbar = try #require(selection.subviews.compactMap { $0 as? CaptureToolbar }.first)
         let row = try #require(toolbar.subviews.flatMap { $0.subviews }.compactMap { $0 as? NSStackView }.first {
-            $0.arrangedSubviews.last?.accessibilityLabel() == "复制 (⌘C)"
+            $0.arrangedSubviews.last?.accessibilityLabel() == uiText("复制 (⌘C)", "Copy (⌘C)")
         })
         let surface = try #require(row.superview)
         let copy = try #require(row.arrangedSubviews.last as? NSButton)
         let labels = row.arrangedSubviews.compactMap { $0.accessibilityLabel() }
-        #expect(labels.suffix(7) == ["撤销 (⌘Z)", "更多操作", "识别文字 (⇧C)", "贴图 (⌘T)",
-                                     "保存到本地 (⌘S)", "退出截图 (Esc)", "复制 (⌘C)"])
+        #expect(labels.suffix(7) == [uiText("撤销 (⌘Z)", "Undo (⌘Z)"), uiText("更多操作", "More Actions"), uiText("识别文字 (⇧C)", "Recognize Text (⇧C)"), uiText("贴图 (⌘T)", "Pin (⌘T)"),
+                                     uiText("保存到本地 (⌘S)", "Save As (⌘S)"), uiText("退出截图 (Esc)", "Exit Capture (Esc)"), uiText("复制 (⌘C)", "Copy (⌘C)")])
         for theme in WorkspaceTheme.allCases {
             selection.workspaceTheme = theme
             #expect((surface.layer?.backgroundColor?.alpha ?? 0) > 0)

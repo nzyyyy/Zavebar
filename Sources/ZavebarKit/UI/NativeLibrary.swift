@@ -66,11 +66,11 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
     private var previousFilter = LibraryFilter.all
     private var observation: ViewObservation?
 
-    static let railGroups: [(label: String?, filters: [LibraryFilter])] = [
+    static var railGroups: [(label: String?, filters: [LibraryFilter])] { [
         (nil, [.all, .favorites]),
-        ("内容类型", [.text, .images, .files, .notes]),
+        (uiText("内容类型", "Content type"), [.text, .images, .files, .notes]),
         (nil, [.trash]),
-    ]
+    ] }
 
     init(controller: AppController) {
         self.controller = controller
@@ -200,14 +200,14 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
 
     static func filterLabel(_ filter: LibraryFilter) -> String {
         switch filter {
-        case .all: "全部记录"
-        case .favorites: "我的收藏"
+        case .all: uiText("全部记录", "All Records")
+        case .favorites: uiText("我的收藏", "Favorites")
         default: filter.label
         }
     }
 
     var searchPrompt: String {
-        currentFilter == .all && hasScope ? "搜索筛选结果" : currentFilter.searchPrompt
+        currentFilter == .all && hasScope ? uiText("搜索筛选结果", "Search filtered records") : currentFilter.searchPrompt
     }
 
     func count(for filter: LibraryFilter) -> Int { counts[filter] ?? 0 }
@@ -370,7 +370,7 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
     func perform(_ command: RecordMenu.Command, batch snapshot: LibraryBatch) {
         refresh()
         guard batch == snapshot else {
-            controller.store.notify("选择或记录状态已变化，请重新操作。", level: .warning, surface: .library)
+            controller.store.notify(uiText("选择或记录状态已变化，请重新操作。", "Selection or record changed. Try again."), level: .warning, surface: .library)
             return
         }
         switch command {
@@ -549,8 +549,8 @@ struct NativeLibraryView: View {
                                     preferredListWidth = Self.listWidth(base + value.translation.width, available: remaining)
                                 })
                             .accessibilityElement()
-                            .accessibilityLabel("列表宽度")
-                            .accessibilityValue("\(Int(width)) 点")
+                            .accessibilityLabel(uiText("列表宽度", "List width"))
+                            .accessibilityValue(uiText("\(Int(width)) 点", "\(Int(width)) points"))
                             .accessibilityAdjustableAction { direction in
                                 preferredListWidth = Self.listWidth(base + (direction == .increment ? 20 : -20), available: remaining)
                             }
@@ -565,7 +565,7 @@ struct NativeLibraryView: View {
         .font(.system(size: 13)).foregroundStyle(style.ink)
         .foldShell(theme, glass: controller.settings.liquidGlassEnabled && !reduceTransparency)
         .workspaceTheme(theme)
-        .alert(controller.pendingDeletion?.title ?? "删除记录？", isPresented: Binding(
+        .alert(controller.pendingDeletion?.title ?? uiText("删除记录？", "Delete record?"), isPresented: Binding(
             get: { controller.pendingDeletion?.origin == .manager },
             set: { if !$0, controller.pendingDeletion?.origin == .manager { controller.pendingDeletion = nil } }
         ), presenting: controller.pendingDeletion) { request in
@@ -573,7 +573,7 @@ struct NativeLibraryView: View {
                 guard controller.pendingDeletion?.id == request.id else { return }
                 model.confirmPendingDeletion()
             }
-            Button("取消", role: .cancel) {}
+            Button(uiText("取消", "Cancel"), role: .cancel) {}
         } message: { request in
             Text(request.message)
         }
@@ -595,8 +595,8 @@ struct NativeLibraryView: View {
             }
             .buttonStyle(WorkspaceControlStyle())
             .keyboardShortcut("s", modifiers: [.control, .command])
-            .help(controller.settings.sidebarVisible ? "收起边栏" : "展开边栏")
-            .accessibilityLabel("切换边栏")
+            .help(controller.settings.sidebarVisible ? uiText("收起边栏", "Hide Sidebar") : uiText("展开边栏", "Show Sidebar"))
+            .accessibilityLabel(uiText("切换边栏", "Toggle Sidebar"))
             if let batch = model.batch {
                 multiBar(batch).transition(.opacity)
             } else {
@@ -605,21 +605,21 @@ struct NativeLibraryView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle()).gesture(WindowDragGesture())
                 if !controller.settings.sidebarVisible {
-                    style.tool("gearshape", label: "设置") { controller.showSettings() }
+                    style.tool("gearshape", label: uiText("设置", "Settings")) { controller.showSettings() }
                 }
-                style.tool("plus", label: "新建便签") { controller.newNote(origin: .manager) }
+                style.tool("plus", label: uiText("新建便签", "New Note")) { controller.newNote(origin: .manager) }
             }
         }
         .padding(.horizontal, PanelScrollStyling.columnInset)
         .frame(height: controller.settings.sidebarVisible ? 61 : 52)
         .padding(.top, controller.settings.sidebarVisible ? 0 : 35)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: model.multiIDs.isEmpty)
-        .alert("彻底删除 \(model.pendingPurge?.count ?? 0) 条记录？", isPresented: Binding(
+        .alert(uiText("彻底删除 \(model.pendingPurge?.count ?? 0) 条记录？", "Permanently delete \(englishCount(model.pendingPurge?.count ?? 0, "record"))?"), isPresented: Binding(
             get: { model.pendingPurge != nil },
             set: { if !$0 { model.pendingPurge = nil } }
         )) {
-            Button("彻底删除", role: .destructive) { model.confirmPurge() }
-            Button("取消", role: .cancel) {}
+            Button(uiText("彻底删除", "Delete Permanently"), role: .destructive) { model.confirmPurge() }
+            Button(uiText("取消", "Cancel"), role: .cancel) {}
         } message: {
             Text(purgeMessage)
         }
@@ -663,9 +663,9 @@ struct NativeLibraryView: View {
                 .padding(.bottom, 10)
             }
             HStack(spacing: 4) {
-                style.tool("gear", label: "设置") { controller.showSettings() }
+                style.tool("gear", label: uiText("设置", "Settings")) { controller.showSettings() }
                 Spacer(minLength: 0)
-                style.tool("folder", label: "添加文件") { controller.chooseFiles(origin: .manager) }
+                style.tool("folder", label: uiText("添加文件", "Add Files")) { controller.chooseFiles(origin: .manager) }
             }.frame(height: 42).padding(.horizontal, PanelScrollStyling.columnInset).padding(.bottom, 16)
         }
     }
@@ -692,21 +692,21 @@ struct NativeLibraryView: View {
                     } label: {
                         FoldIcon("slider.horizontal.3").frame(width: 30, height: 30)
                     }
-                    .buttonStyle(WorkspaceControlStyle()).accessibilityLabel("筛选").help("筛选")
+                    .buttonStyle(WorkspaceControlStyle()).accessibilityLabel(uiText("筛选", "Filter")).help(uiText("筛选", "Filter"))
                     .popover(isPresented: $showScope, arrowEdge: .bottom) {
                         VStack(alignment: .leading, spacing: 12) {
-                            Text("筛选记录").font(theme.titleFont(16))
-                            Picker("来源", selection: $draftSource) {
-                                Text("全部来源").tag(LibraryOptions.Source.all)
-                                Text("剪贴板").tag(LibraryOptions.Source.clipboard)
-                                Text("手动添加").tag(LibraryOptions.Source.manual)
+                            Text(uiText("筛选记录", "Filter Records")).font(theme.titleFont(16))
+                            Picker(uiText("来源", "Source"), selection: $draftSource) {
+                                Text(uiText("全部来源", "All Sources")).tag(LibraryOptions.Source.all)
+                                Text(uiText("剪贴板", "Clipboard")).tag(LibraryOptions.Source.clipboard)
+                                Text(uiText("手动添加", "Manual")).tag(LibraryOptions.Source.manual)
                             }.pickerStyle(.radioGroup)
                             WorkspaceDivider()
-                            Toggle("仅显示收藏", isOn: $draftFavorites)
+                            Toggle(uiText("仅显示收藏", "Favorites only"), isOn: $draftFavorites)
                             HStack {
-                                Button("重置") { draftSource = .all; draftFavorites = false }
+                                Button(uiText("重置", "Reset")) { draftSource = .all; draftFavorites = false }
                                 Spacer()
-                                Button("应用") {
+                                Button(uiText("应用", "Apply")) {
                                     if model.applyScope(LibraryOptions(source: draftSource, favoritesOnly: draftFavorites)) {
                                         showScope = false
                                     }
@@ -755,11 +755,11 @@ struct NativeLibraryView: View {
                 if let notice = controller.store.toast(for: .library) {
                     WorkspaceFeedback(controller: controller, notice: notice)
                 } else {
-                    Text("\(model.rows.count) 条记录\(progress)")
+                    Text(uiText("\(model.rows.count) 条记录\(progress)", "Records: \(model.rows.count)\(progress)"))
                 }
                 Spacer()
                 if filter == .trash && !model.rows.isEmpty {
-                    Toggle("全选", isOn: Binding(get: { model.allTrashChecked }, set: { model.toggleTrashAll($0) }))
+                    Toggle(uiText("全选", "Select All"), isOn: Binding(get: { model.allTrashChecked }, set: { model.toggleTrashAll($0) }))
                         .toggleStyle(.checkbox)
                 }
             }.font(.system(size: 12)).foregroundStyle(style.muted)
@@ -778,14 +778,14 @@ struct NativeLibraryView: View {
                 }
             }
             if options.favoritesOnly {
-                scopeTag("仅收藏") {
+                scopeTag(uiText("仅收藏", "Favorites only")) {
                     model.applyScope(LibraryOptions(source: options.source, favoritesOnly: false))
                 }
             }
             if options.source != .all && options.favoritesOnly {
-                Button("清除全部") { model.applyScope(.init()) }
+                Button(uiText("清除全部", "Clear All")) { model.applyScope(.init()) }
                     .buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(style.accent)
-                    .accessibilityLabel("清除全部筛选")
+                    .accessibilityLabel(uiText("清除全部筛选", "Clear All Filters"))
             }
         }
         .padding(.horizontal, PanelScrollStyling.columnInset).padding(.bottom, 8)
@@ -802,14 +802,14 @@ struct NativeLibraryView: View {
             .background(style.control, in: RoundedRectangle(cornerRadius: 5))
             .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(style.line) }
         }
-        .buttonStyle(.plain).accessibilityLabel("移除筛选，\(title)")
+        .buttonStyle(.plain).accessibilityLabel(uiText("移除筛选，\(title)", "Remove filter, \(title)"))
     }
 
     private func sourceTitle(_ source: LibraryOptions.Source) -> String {
         switch source {
-        case .all: "全部来源"
-        case .clipboard: "剪贴板"
-        case .manual: "手动添加"
+        case .all: uiText("全部来源", "All Sources")
+        case .clipboard: uiText("剪贴板", "Clipboard")
+        case .manual: uiText("手动添加", "Manual")
         }
     }
 
@@ -819,20 +819,20 @@ struct NativeLibraryView: View {
         let body: String
         let buttons: [(String, () -> Void)]
         if model.hasScope {
-            title = "没有符合筛选条件的记录"; body = ""
-            buttons = [("清除筛选", { model.applyScope(.init()) })]
+            title = uiText("没有符合筛选条件的记录", "No records match these filters"); body = ""
+            buttons = [(uiText("清除筛选", "Clear Filters"), { model.applyScope(.init()) })]
         } else if filter == .images {
-            title = "暂无图片"; body = "复制图片后可在本机识别图中文字。"
-            buttons = [("图片文字搜索设置", { controller.showSettings(imageOCR: true) })]
+            title = uiText("暂无图片", "No images"); body = uiText("复制图片后可在本机识别图中文字。", "Copy an image to recognize its text on this Mac.")
+            buttons = [(uiText("图片文字搜索设置", "Image Text Search Settings"), { controller.showSettings(imageOCR: true) })]
         } else {
-            title = filter == .trash ? "最近删除为空" : "暂无记录"
-            body = filter == .all ? "添加文件、复制内容或新建便签。" : ""
+            title = filter == .trash ? uiText("最近删除为空", "Recently Deleted is empty") : uiText("暂无记录", "No records")
+            body = filter == .all ? uiText("添加文件、复制内容或新建便签。", "Add files, copy content or create a note.") : ""
             if filter == .notes {
-                buttons = [("新建便签", { controller.newNote(origin: .manager) })]
+                buttons = [(uiText("新建便签", "New Note"), { controller.newNote(origin: .manager) })]
             } else if filter == .files {
-                buttons = [("添加文件", { controller.chooseFiles(origin: .manager) })]
+                buttons = [(uiText("添加文件", "Add Files"), { controller.chooseFiles(origin: .manager) })]
             } else if filter != .all && filter != .trash {
-                buttons = [("查看全部", { model.setFilter(.all) })]
+                buttons = [(uiText("查看全部", "View All"), { model.setFilter(.all) })]
             } else {
                 buttons = []
             }
@@ -865,7 +865,7 @@ struct NativeLibraryView: View {
             } else {
                 VStack(spacing: 8) {
                     FoldIcon("rectangle.split.2x1").font(.system(size: 26)).foregroundStyle(style.muted)
-                    Text("选择一条记录").font(.system(size: 13, weight: .semibold))
+                    Text(uiText("选择一条记录", "Select a record")).font(.system(size: 13, weight: .semibold))
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -876,7 +876,7 @@ struct NativeLibraryView: View {
     private func multiBar(_ batch: LibraryBatch) -> some View {
         let compact = !controller.settings.sidebarVisible
         return HStack(spacing: compact ? 0 : 4) {
-            Text("已选择 \(batch.ids.count) 项")
+            Text(uiText("已选择 \(batch.ids.count) 项", "Selected: \(batch.ids.count)"))
                 .font(.system(size: 13, weight: .semibold)).monospacedDigit()
                 .lineLimit(1).minimumScaleFactor(0.75)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -893,7 +893,7 @@ struct NativeLibraryView: View {
             .help(batch.deleteTitle).accessibilityLabel(batch.deleteTitle)
             divider.frame(height: 16).padding(.horizontal, compact ? 1 : 3)
             Button(action: model.clearSelection) { FoldIcon("xmark") }
-                .help("取消选择").accessibilityLabel("取消选择")
+                .help(uiText("取消选择", "Deselect")).accessibilityLabel(uiText("取消选择", "Deselect"))
         }
         .buttonStyle(BatchButtonStyle())
         .padding(.leading, compact ? 8 : 12).padding(.trailing, 3).frame(height: 38)
@@ -915,7 +915,7 @@ struct NativeLibraryView: View {
                     }
                 }
                 .padding(.bottom, 6).accessibilityHidden(true)
-                Text("已选择 \(records.count) 项").font(theme.titleFont(22))
+                Text(uiText("已选择 \(records.count) 项", "Selected: \(records.count)")).font(theme.titleFont(22))
                 Text(breakdown).foregroundStyle(style.muted).multilineTextAlignment(.center)
             }
             .frame(maxWidth: 308).padding(20)
@@ -934,7 +934,7 @@ struct NativeLibraryView: View {
     private var purgeMessage: String {
         let ids = model.pendingPurge ?? []
         let includesFiles = model.rows.contains { ids.contains($0.id) && $0.kind == .files }
-        return "所选记录及其本地附件将永久移除，无法恢复。" + (includesFiles ? "\n文件记录只移除 Zavebar 引用，原文件不受影响。" : "")
+        return uiText("所选记录及其本地附件将永久移除，无法恢复。", "Selected records and their local attachments will be permanently deleted. This cannot be undone.") + (includesFiles ? uiText("\n文件记录只移除 Zavebar 引用，原文件不受影响。", "\nOnly Zavebar references will be removed. Original files will be kept.") : "")
     }
 }
 
@@ -1019,7 +1019,7 @@ private struct LibraryRowView: View {
                         .frame(width: 22, height: 30).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("勾选 \(record.displayTitle)")
+                .accessibilityLabel(uiText("勾选 \(record.displayTitle)", "Select \(record.displayTitle)"))
                 .accessibilityAddTraits(checked ? .isSelected : [])
             }
             style.recordRow(record, summary: controller.store.listSummary(for: record), hit: hit,
@@ -1038,7 +1038,7 @@ private struct LibraryRowView: View {
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { model.select(record.id) }
                 .accessibilityActions {
-                    if !isTrash && model.multiIDs.isEmpty { Button("复制") { model.copy(record.id) } }
+                    if !isTrash && model.multiIDs.isEmpty { Button(uiText("复制", "Copy")) { model.copy(record.id) } }
                 }
                 .task(id: record.imageName) {
                     thumbnail = nil

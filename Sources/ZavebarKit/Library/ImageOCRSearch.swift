@@ -66,8 +66,8 @@ extension AppController {
             let string = text as NSString
             let line = string.substring(with: string.lineRange(for: ranges[index])).trimmingCharacters(in: .newlines)
             do { try clipboard.copyTextWithoutHistory(line) }
-            catch { store.notify("复制失败"); return nil }
-            store.notify("已复制匹配行", level: .success, surface: quick ? .quick : .library)
+            catch { store.notify(uiText("复制失败", "Copy failed")); return nil }
+            store.notify(uiText("已复制匹配行", "Matching line copied"), level: .success, surface: quick ? .quick : .library)
             return nil
         }
         guard action == "viewImageText", let url = store.imageURL(for: record),

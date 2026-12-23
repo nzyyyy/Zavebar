@@ -21,7 +21,7 @@ extension CaptureCanvas {
         guard let window, window.attachedSheet == nil else { return }
         let editor = CaptureTextEditor(frame: .zero)
         editor.markedTextChanged = { [weak self] in self?.layoutTextEditor() }
-        editor.setAccessibilityLabel("文字标注")
+        editor.setAccessibilityLabel(uiText("文字标注", "Text annotation"))
         editor.isRichText = false
         editor.disableAutomaticEditing()
         editor.allowsUndo = true

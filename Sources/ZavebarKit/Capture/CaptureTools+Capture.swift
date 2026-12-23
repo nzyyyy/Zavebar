@@ -44,7 +44,7 @@ extension CaptureTools {
             if (layer == NSWindow.Level.normal.rawValue || layer == NSWindow.Level.floating.rawValue),
                let number = window[kCGWindowNumber as String] as? NSNumber,
                let id = CGWindowID(exactly: number), id != kCGNullWindowID {
-                let app = window[kCGWindowOwnerName as String] as? String ?? "窗口"
+                let app = window[kCGWindowOwnerName as String] as? String ?? uiText("窗口", "Window")
                 let title = window[kCGWindowName as String] as? String ?? ""
                 let name = title.isEmpty || title == app ? app : "\(app) · \(title)"
                 target.recordingWindow = RecordingWindow(id: id, processID: processID, name: name)

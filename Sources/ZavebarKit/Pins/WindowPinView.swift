@@ -37,12 +37,12 @@ final class WindowPinView: NSView, @preconcurrency SCStreamOutput, SCStreamDeleg
     private var lastFrame: CVPixelBuffer?
     private let picture = CALayer()
     private lazy var recovery = NSStackView(views: [
-        NSButton(title: "重试", target: self, action: #selector(retryStream)),
-        NSButton(title: "更换窗口", target: self, action: #selector(switchSource))
+        NSButton(title: uiText("重试", "Retry"), target: self, action: #selector(retryStream)),
+        NSButton(title: uiText("更换窗口", "Change Window"), target: self, action: #selector(switchSource))
     ])
 
     @objc private func retryStream() { start() }
-    private let badge = NSTextField(labelWithString: "正在连接…")
+    private let badge = NSTextField(labelWithString: uiText("正在连接…", "Connecting…"))
 
     convenience init(source: WindowPinSource) {
         self.init(size: source.window.frame.size, filter: SCContentFilter(desktopIndependentWindow: source.window))
@@ -53,7 +53,7 @@ final class WindowPinView: NSView, @preconcurrency SCStreamOutput, SCStreamDeleg
         appName = source.app
         sourceTitle = source.title
         iconPNG = source.iconPNG
-        setAccessibilityLabel("窗口画中画 · " + appName)
+        setAccessibilityLabel(uiText("窗口画中画 · ", "Picture in Picture · ") + appName)
         sourceChanged?()
     }
 
@@ -103,19 +103,36 @@ final class WindowPinView: NSView, @preconcurrency SCStreamOutput, SCStreamDeleg
         badge.frame = CGRect(x: 0, y: 0, width: bounds.width, height: 22)
     }
 
-    private func status(_ message: String) {
+    private var statusText: () -> String = { uiText("正在连接…", "Connecting…") }
+
+    func refreshLanguage() {
+        setAccessibilityLabel(uiText("窗口画中画 · ", "Picture in Picture · ") + appName)
+        for (button, title) in zip(recovery.arrangedSubviews, [uiText("重试", "Retry"), uiText("更换窗口", "Change Window")]) {
+            (button as? NSButton)?.title = title
+        }
+        updateBadge()
+        needsLayout = true
+    }
+
+    private func status(_ message: @escaping @autoclosure () -> String) {
         recovery.isHidden = true
+        statusText = message
+        updateBadge()
+    }
+
+    private func updateBadge() {
+        let message = statusText()
         setAccessibilityElement(true)
         badge.stringValue = message
         badge.isHidden = message.isEmpty
-        setAccessibilityValue(message.isEmpty ? "实时" : message)
+        setAccessibilityValue(message.isEmpty ? uiText("实时", "Live") : message)
     }
 
     func start() {
         guard stream == nil else { return }
         settings.visible = window?.occlusionState.contains(.visible) ?? true
         toolTip = nil
-        status("正在连接…")
+        status(uiText("正在连接…", "Connecting…"))
         let capture = SCStream(filter: filter, configuration: settings.configuration(size: size), delegate: self)
         stream = capture
         do {
@@ -133,7 +150,7 @@ final class WindowPinView: NSView, @preconcurrency SCStreamOutput, SCStreamDeleg
 
     private func failed(_ error: Error) {
         stop()
-        status("画面已停止 · 来源已关闭或无法捕获")
+        status(uiText("画面已停止 · 来源已关闭或无法捕获", "Stopped · Source closed or unavailable"))
         recovery.isHidden = false
         setAccessibilityElement(false)
         toolTip = error.localizedDescription
@@ -166,7 +183,7 @@ final class WindowPinView: NSView, @preconcurrency SCStreamOutput, SCStreamDeleg
         switch state {
         case .complete, .started:
             guard let buffer, let surface = CVPixelBufferGetIOSurface(buffer) else {
-                status("来源画面不可用")
+                status(uiText("来源画面不可用", "Source unavailable"))
                 return
             }
             lastFrame = buffer
@@ -176,11 +193,11 @@ final class WindowPinView: NSView, @preconcurrency SCStreamOutput, SCStreamDeleg
             CATransaction.commit()
             if !badge.isHidden { status("") }
         case .idle: break
-        case .suspended: status("来源已暂停")
-        case .blank: status("来源画面不可用")
+        case .suspended: status(uiText("来源已暂停", "Source paused"))
+        case .blank: status(uiText("来源画面不可用", "Source unavailable"))
         case .stopped:
             stop()
-            status("画面已停止")
+            status(uiText("画面已停止", "Stopped"))
         @unknown default: break
         }
     }
@@ -197,9 +214,9 @@ final class WindowPinView: NSView, @preconcurrency SCStreamOutput, SCStreamDeleg
     }
 
     func addControls(to menu: NSMenu) {
-        menu.addItem(withTitle: "切换来源窗口…", action: #selector(switchSource), keyEquivalent: "").target = self
+        menu.addItem(withTitle: uiText("切换来源窗口…", "Switch Source Window…"), action: #selector(switchSource), keyEquivalent: "").target = self
         menu.addItem(.separator())
-        let pause = menu.addItem(withTitle: stream == nil ? "继续画中画" : "暂停画中画",
+        let pause = menu.addItem(withTitle: stream == nil ? uiText("继续画中画", "Resume Picture in Picture") : uiText("暂停画中画", "Pause Picture in Picture"),
                                  action: #selector(togglePlayback), keyEquivalent: "")
         pause.target = self
         let rates = NSMenu()
@@ -209,8 +226,8 @@ final class WindowPinView: NSView, @preconcurrency SCStreamOutput, SCStreamDeleg
             item.tag = value
             item.state = value == settings.fps ? .on : .off
         }
-        menu.addItem(withTitle: "刷新帧率", action: nil, keyEquivalent: "").submenu = rates
-        let still = menu.addItem(withTitle: "冻结为静态贴图", action: lastFrame == nil ? nil : #selector(freezeFrame), keyEquivalent: "")
+        menu.addItem(withTitle: uiText("刷新帧率", "Frame Rate"), action: nil, keyEquivalent: "").submenu = rates
+        let still = menu.addItem(withTitle: uiText("冻结为静态贴图", "Freeze as Image Pin"), action: lastFrame == nil ? nil : #selector(freezeFrame), keyEquivalent: "")
         still.target = self
     }
 
@@ -225,7 +242,7 @@ final class WindowPinView: NSView, @preconcurrency SCStreamOutput, SCStreamDeleg
         if stream == nil { start() }
         else {
             stop()
-            status("已暂停")
+            status(uiText("已暂停", "Paused"))
         }
     }
 
@@ -243,6 +260,6 @@ final class WindowPinView: NSView, @preconcurrency SCStreamOutput, SCStreamDeleg
         let image = CIImage(cvPixelBuffer: lastFrame)
         if let still = CIContext().createCGImage(image, from: image.extent) {
             freeze?(still)
-        } else { status("无法冻结当前画面") }
+        } else { status(uiText("无法冻结当前画面", "Couldn’t freeze this frame")) }
     }
 }

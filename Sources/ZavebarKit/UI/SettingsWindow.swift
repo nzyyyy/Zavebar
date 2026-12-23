@@ -53,10 +53,10 @@ extension AppController {
         let ids = RetentionPolicy.removals(in: store.records, limits: limits, now: .now)
         if !ids.isEmpty {
             let alert = NSAlert()
-            alert.messageText = "永久清理 \(ids.count) 条记录？"
-            alert.informativeText = "应用后将删除超出保留规则的历史和已过期的最近删除记录，包括对应的本地附件。此操作无法撤销，原始引用文件不受影响。"
-            alert.addButton(withTitle: "取消")
-            alert.addButton(withTitle: "应用并永久清理").hasDestructiveAction = true
+            alert.messageText = uiText("永久清理 \(ids.count) 条记录？", "Permanently delete \(englishCount(ids.count, "record"))?")
+            alert.informativeText = uiText("应用后将删除超出保留规则的历史和已过期的最近删除记录，包括对应的本地附件。此操作无法撤销，原始引用文件不受影响。", "Applying removes history beyond the retention limits and expired entries in Recently Deleted, including local attachments. This cannot be undone. Original files will be kept.")
+            alert.addButton(withTitle: uiText("取消", "Cancel"))
+            alert.addButton(withTitle: uiText("应用并永久清理", "Apply and Delete Permanently")).hasDestructiveAction = true
             guard await alert.beginSheetModal(for: window) == .alertSecondButtonReturn,
                   window.isVisible else { return false }
             guard RetentionPolicy.removals(in: store.records, limits: limits, now: .now) == ids
@@ -73,8 +73,8 @@ extension AppController {
         case invalidLimits, changed
         var errorDescription: String? {
             switch self {
-            case .invalidLimits: "请输入整数。保留天数为 1–3650，记录数和容量（MB）为 1–100000。"
-            case .changed: "待清理记录已变化，请重新应用并确认。"
+            case .invalidLimits: uiText("请输入整数。保留天数为 1–3650，记录数和容量（MB）为 1–100000。", "Use whole numbers. Days must be 1–3650, records and capacity (MB) 1–100000.")
+            case .changed: uiText("待清理记录已变化，请重新应用并确认。", "Records to delete changed. Apply and confirm again.")
             }
         }
     }

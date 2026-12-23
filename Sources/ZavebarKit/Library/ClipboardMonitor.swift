@@ -189,12 +189,12 @@ final class ClipboardMonitor {
             _ = store.recordCopied(record)
             return true
         } catch let error as FileReferenceError where (error.underlying as? CocoaError)?.code == .fileReadNoPermission {
-            store.notify("无权读取文件。请在系统设置的“隐私与安全性 → 文件与文件夹”中允许 Zavebar 访问，或重新选择该文件。",
+            store.notify(uiText("无权读取文件。请在系统设置的“隐私与安全性 → 文件与文件夹”中允许 Zavebar 访问，或重新选择该文件。", "File access denied. Allow Zavebar in System Settings → Privacy & Security → Files & Folders, or select the file again."),
                          level: .warning, action: .relocate(recordID: record.id, referenceID: error.referenceID))
             return false
         } catch let error as CocoaError where error.code == .fileReadNoPermission {
             let action = record.references.first.map { LibraryNotice.Action.relocate(recordID: record.id, referenceID: $0.id) }
-            store.notify("无权读取文件。请在系统设置的“隐私与安全性 → 文件与文件夹”中允许 Zavebar 访问，或重新选择该文件。", level: .warning, action: action)
+            store.notify(uiText("无权读取文件。请在系统设置的“隐私与安全性 → 文件与文件夹”中允许 Zavebar 访问，或重新选择该文件。", "File access denied. Allow Zavebar in System Settings → Privacy & Security → Files & Folders, or select the file again."), level: .warning, action: action)
             return false
         } catch { store.report(error, record: record); return false }
     }

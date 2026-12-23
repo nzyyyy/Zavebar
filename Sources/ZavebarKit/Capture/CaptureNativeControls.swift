@@ -133,7 +133,7 @@ final class CaptureBarButton: NSButton {
     private var iconWidth: CGFloat { image == nil ? 0 : 14 + 5 }
 
     override var intrinsicContentSize: NSSize {
-        NSSize(width: ceil(attributedTitle.size().width) + iconWidth + 22, height: 28)
+        NSSize(width: ceil(attributedTitle.size().width) + iconWidth + (AppLanguage.usesChinese ? 22 : 16), height: 28)
     }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }

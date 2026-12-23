@@ -93,6 +93,6 @@ struct NativeBaselineTests {
         let now = Date.now
         #expect(LibraryTime.string(for: now.addingTimeInterval(30), now: now, calendar: calendar).contains(":"))
         let yesterday = calendar.date(byAdding: .day, value: -1, to: now)!
-        #expect(LibraryTime.string(for: yesterday, now: now, calendar: calendar) == "昨天")
+        #expect(LibraryTime.string(for: yesterday, now: now, calendar: calendar) == uiText("昨天", "Yesterday"))
     }
 }

@@ -53,7 +53,7 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
     private var outputs: [(CaptureToolbarButton, String)] = []
     private let settingsRow = NSStackView()
     private let pixelLabel = NSTextField(labelWithString: "")
-    private let sizeLabel = NSTextField(labelWithString: "粗细")
+    private let sizeLabel = NSTextField(labelWithString: uiText("粗细", "Width"))
     private let sizeField = NSTextField(string: "5")
     private let sizeGroup = NSStackView()
     private let sizeSlider = CaptureSettingsSlider(value: 5, minValue: 1, maxValue: 120, target: nil, action: nil)
@@ -64,7 +64,7 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
         .rectangle: 3, .ellipse: 3, .pencil: 5, .highlight: 16, .arrow: 5, .line: 5, .text: 24, .number: 24,
         .mosaic: 24, .eraser: 24, .spotlight: 5, .magnifier: 3, .watermark: 18,
     ]
-    private lazy var styleButton = CaptureToolbarButton("标注样式", symbol: "slider.horizontal.3", width: 32, height: 29) {
+    private lazy var styleButton = CaptureToolbarButton(uiText("标注样式", "Annotation Style"), symbol: "slider.horizontal.3", width: 32, height: 29) {
         [weak self] in self?.showStyles(from: $0)
     }
     private enum StyleControl {
@@ -72,30 +72,30 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
     }
 
     private lazy var stylePickers = (0..<4).map { index in
-        CaptureToolbarButton("标注选项", width: 73, height: 29) { [weak self] in self?.showStylePicker(at: index, from: $0) }
+        CaptureToolbarButton(uiText("标注选项", "Annotation Options"), width: 73, height: 29) { [weak self] in self?.showStylePicker(at: index, from: $0) }
     }
     private var visibleStyleControls: [StyleControl] = []
     private var paletteCount = 0
     private var hiddenStyleIndices: [Int] = []
     private var hiddenColorIndices: [Int] = []
     /// 设置行放不下时，把被收起的选项收进这里，而不是让它们无声消失。
-    private lazy var overflowButton = CaptureToolbarButton("更多设置", symbol: "ellipsis", width: 32, height: 29) {
+    private lazy var overflowButton = CaptureToolbarButton(uiText("更多设置", "More Settings"), symbol: "ellipsis", width: 32, height: 29) {
         [weak self] button in self?.showOverflowSettings(from: button)
     }
-    private lazy var fillButton = CaptureToolbarButton("填充", symbol: "square", iconSize: 13, width: 63, height: 29,
+    private lazy var fillButton = CaptureToolbarButton(uiText("填充", "Fill"), symbol: "square", iconSize: 13, width: 63, height: 29,
                                                         showsTitle: true) { [weak self] _ in
         self?.canvas?.updateAppearance { $0.fill = $0.fill != true }
     }
-    private lazy var radiusButton = CaptureToolbarButton("圆角", symbol: "rectangle.roundedtop", width: 34, height: 29) { [weak self] button in
+    private lazy var radiusButton = CaptureToolbarButton(uiText("圆角", "Corner radius"), symbol: "rectangle.roundedtop", width: 34, height: 29) { [weak self] button in
         self?.showRadius(from: button)
     }
-    private lazy var boldButton = CaptureToolbarButton("粗体", symbol: "bold", width: 28, height: 29) { [weak self] _ in
+    private lazy var boldButton = CaptureToolbarButton(uiText("粗体", "Bold"), symbol: "bold", width: 28, height: 29) { [weak self] _ in
         self?.canvas?.updateAppearance { $0.textStyle.bold = $0.textStyle.bold != true }
     }
-    private lazy var italicButton = CaptureToolbarButton("斜体", symbol: "italic", width: 28, height: 29) { [weak self] _ in
+    private lazy var italicButton = CaptureToolbarButton(uiText("斜体", "Italic"), symbol: "italic", width: 28, height: 29) { [weak self] _ in
         self?.canvas?.updateAppearance { $0.textStyle.italic = $0.textStyle.italic != true }
     }
-    private lazy var outputButton = CaptureToolbarButton("截图阴影与边框", symbol: "square.dashed", width: 25, height: 26) {
+    private lazy var outputButton = CaptureToolbarButton(uiText("截图阴影与边框", "Screenshot shadow and border"), symbol: "square.dashed", width: 25, height: 26) {
         [weak self] in self?.showImageEffect(from: $0)
     }
     private var selection = CGRect.zero
@@ -118,7 +118,7 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
         addSubview(settings)
         addSubview(sizeBadge)
         pixelLabel.font = .monospacedDigitSystemFont(ofSize: 11, weight: .medium)
-        pixelLabel.setAccessibilityLabel("选区像素尺寸")
+        pixelLabel.setAccessibilityLabel(uiText("选区像素尺寸", "Selection size in pixels"))
         sizeBadge.isHidden = embedded
         if !embedded { addSubview(outputButton) }
         buildMainRow()
@@ -139,13 +139,27 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
         layoutControls()
     }
 
+    func refreshLanguage() {
+        buildMainRow()
+        highlightShapes.setAccessibilityLabel(uiText("荧光笔形状", "Highlighter shape"))
+        for (index, shape) in HighlightShape.allCases.enumerated() {
+            highlightShapes.setLabel(shape.title, forSegment: index)
+        }
+        fillButton.setIcon(fillButton.isChosen ? "checkmark.square.fill" : "square", title: uiText("填充", "Fill"))
+        radiusButton.setIcon("rectangle.roundedtop", title: uiText("圆角", "Corner radius"))
+        boldButton.setIcon("bold", title: uiText("粗体", "Bold"))
+        italicButton.setIcon("italic", title: uiText("斜体", "Italic"))
+        overflowButton.setIcon("ellipsis", title: uiText("更多设置", "More Settings"))
+        refreshTool()
+    }
+
     func refreshTool() {
         updateButtonThemes(in: self)
         let blocked = canvas?.recognizingPrivacy == true
         for (button, title) in outputs {
             button.isEnabled = !blocked
             button.alphaValue = blocked ? 0.48 : 1
-            button.toolTip = blocked ? "正在识别隐私目标，完成后可输出" : title
+            button.toolTip = blocked ? uiText("正在识别隐私目标，完成后可输出", "Wait for detection to finish before exporting") : title
         }
         let tool = canvas?.tool
         var groups = CaptureAnnotationPreferences.current.groups ?? Self.defaultGroups
@@ -176,7 +190,7 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
         fillButton.isHidden = !geometry
         let filled = style?.fill == true
         if fillButton.isChosen != filled {
-            fillButton.setIcon(filled ? "checkmark.square.fill" : "square", title: "填充")
+            fillButton.setIcon(filled ? "checkmark.square.fill" : "square", title: uiText("填充", "Fill"))
             fillButton.isChosen = filled
         }
         radiusButton.isHidden = tool != .rectangle && !(isHighlight && canvas?.highlightShape == .rectangle)
@@ -184,7 +198,7 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
         italicButton.isHidden = boldButton.isHidden
         boldButton.isChosen = style?.textStyle.bold == true
         italicButton.isChosen = style?.textStyle.italic == true
-        fillButton.setAccessibilityValue(fillButton.isChosen ? "已启用" : "未启用")
+        fillButton.setAccessibilityValue(fillButton.isChosen ? uiText("已启用", "Enabled") : uiText("未启用", "Disabled"))
         sizeGroup.isHidden = size == nil || (isHighlight && canvas?.highlightShape == .rectangle)
             || (tool == .mosaic && style?.area != .brush) || (tool == .eraser && style?.area != .brush)
             || ([.rectangle, .ellipse].contains(tool) && style?.fill == true)
@@ -192,15 +206,15 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
         settings.isHidden = tool == nil
         outputButton.isChosen = canvas?.document.imageEffect.kind != nil && canvas?.document.imageEffect.kind != .some(.none)
         styleButton.setIcon(canvas?.recognizingPrivacy == true ? "hourglass" : "slider.horizontal.3",
-                            title: canvas?.recognizingPrivacy == true ? "正在识别隐私目标" : "标注样式")
+                            title: canvas?.recognizingPrivacy == true ? uiText("正在识别隐私目标", "Detecting sensitive content") : uiText("标注样式", "Annotation Style"))
         if let size, let tool {
-            let label = canvas?.editingNote == true ? "说明字号"
-                : [.text, .watermark].contains(tool) ? "字号" : tool == .number ? "大小" : "粗细"
+            let label = canvas?.editingNote == true ? uiText("说明字号", "Label size")
+                : [.text, .watermark].contains(tool) ? uiText("字号", "Font size") : tool == .number ? uiText("大小", "Size") : uiText("粗细", "Width")
             sizeLabel.stringValue = label
             let maximum = maximumSize(for: tool)
             (sizeField.formatter as? NumberFormatter)?.maximum = NSNumber(value: maximum)
             sizeSlider.maxValue = Double(maximum)
-            sizeSlider.setAccessibilityLabel(label + "滑条")
+            sizeSlider.setAccessibilityLabel(label + uiText("滑条", " slider"))
             sizeSlider.document = canvas?.document
             sizeSlider.canvas = canvas
             sizeField.setAccessibilityLabel(label)
@@ -356,26 +370,26 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
             addTool(tool, alternatives: Array(group.dropFirst()))
         }
         addDivider(to: mainRow)
-        mainRow.addArrangedSubview(CaptureToolbarButton("撤销 (⌘Z)", symbol: "arrow.uturn.backward") { [weak self] _ in
+        mainRow.addArrangedSubview(CaptureToolbarButton(uiText("撤销 (⌘Z)", "Undo (⌘Z)"), symbol: "arrow.uturn.backward") { [weak self] _ in
             self?.canvas?.editHistory(redo: false)
         })
         if embedded {
-            mainRow.addArrangedSubview(CaptureToolbarButton("重做 (⌘Y)", symbol: "arrow.uturn.forward") { [weak self] _ in
+            mainRow.addArrangedSubview(CaptureToolbarButton(uiText("重做 (⌘Y)", "Redo (⌘Y)"), symbol: "arrow.uturn.forward") { [weak self] _ in
                 self?.canvas?.editHistory(redo: true)
             })
         }
-        mainRow.addArrangedSubview(CaptureToolbarButton("更多操作", symbol: "ellipsis") { [weak self] button in
+        mainRow.addArrangedSubview(CaptureToolbarButton(uiText("更多操作", "More Actions"), symbol: "ellipsis") { [weak self] button in
             self?.showMore(from: button)
         })
         guard !embedded else { return }
         addDivider(to: mainRow)
-        mainRow.addArrangedSubview(commandButton("识别文字 (⇧C)", symbol: "text.viewfinder", command: .ocr))
-        mainRow.addArrangedSubview(commandButton("贴图 (⌘T)", symbol: "pin", command: .pin))
-        mainRow.addArrangedSubview(commandButton("保存到本地 (⌘S)", symbol: "arrow.down.to.line", command: .save))
-        mainRow.addArrangedSubview(CaptureToolbarButton("退出截图 (Esc)", symbol: "xmark", iconSize: 21) { [weak self] _ in
+        mainRow.addArrangedSubview(commandButton(uiText("识别文字 (⇧C)", "Recognize Text (⇧C)"), symbol: "text.viewfinder", command: .ocr))
+        mainRow.addArrangedSubview(commandButton(uiText("贴图 (⌘T)", "Pin (⌘T)"), symbol: "pin", command: .pin))
+        mainRow.addArrangedSubview(commandButton(uiText("保存到本地 (⌘S)", "Save As (⌘S)"), symbol: "arrow.down.to.line", command: .save))
+        mainRow.addArrangedSubview(CaptureToolbarButton(uiText("退出截图 (Esc)", "Exit Capture (Esc)"), symbol: "xmark", iconSize: 21) { [weak self] _ in
             self?.onCancel?()
         })
-        let copy = commandButton("复制 (⌘C)", symbol: "document.on.document", command: .copy)
+        let copy = commandButton(uiText("复制 (⌘C)", "Copy (⌘C)"), symbol: "document.on.document", command: .copy)
         copy.isProminent = true
         mainRow.addArrangedSubview(copy)
     }
@@ -383,7 +397,7 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
     private func buildSettings() {
         settingsRow.spacing = 3
         settingsRow.edgeInsets = NSEdgeInsets(top: 5, left: 9, bottom: 5, right: 8)
-        highlightShapes.setAccessibilityLabel("荧光笔形状")
+        highlightShapes.setAccessibilityLabel(uiText("荧光笔形状", "Highlighter shape"))
         settingsRow.addArrangedSubview(highlightShapes)
         let formatter = NumberFormatter()
         formatter.allowsFloats = false
@@ -418,7 +432,7 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
         addDivider(to: settingsRow)
         settingsRow.addArrangedSubview(styleButton)
         for index in 0..<10 {
-            let button = CaptureToolbarButton("颜色", width: 27, height: 29) { [weak self] _ in
+            let button = CaptureToolbarButton(uiText("颜色", "Color"), width: 27, height: 29) { [weak self] _ in
                 self?.applyInk(index)
             }
             swatches.append(button)
@@ -451,13 +465,13 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
             mainRow.addArrangedSubview(main)
             return
         }
-        let dropdown = CaptureToolbarButton("\(tool.title)选项", symbol: "chevron.down", iconSize: 11, width: 18) { [weak self] button in
+        let dropdown = CaptureToolbarButton(uiText("\(tool.title)选项", "\(tool.title) options"), symbol: "chevron.down", iconSize: 11, width: 18) { [weak self] button in
             guard let self else { return }
             let tools = [tool] + alternatives
             let selected = tools.firstIndex(of: toolButtons[index].tool)
             let choices = tools.map { CaptureStyleChoice(title: $0.title, preview: CaptureStylePreview(workspaceTheme).symbol($0.icon)) }
             presentOptions(from: button) { [weak self] options in
-                options.gallery("标注工具", choices: choices, selected: selected) { [weak self] choice in
+                options.gallery(uiText("标注工具", "Markup Tools"), choices: choices, selected: selected) { [weak self] choice in
                     guard let self else { return }
                     closeOptions()
                     let option = tools[choice]
@@ -529,21 +543,21 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
         var actions: [(String, String, String?, () -> Void)] = []
         if !embedded {
             actions.append(contentsOf: [
-                ("重做", "arrow.uturn.forward", "⌘Y", { [weak self] in self?.canvas?.editHistory(redo: true) }),
-                ("收藏", "star", nil, { [weak self] in self?.onCommand?(.favorite) }),
-                ("录屏", "record.circle", "G", { [weak self] in self?.onCommand?(.record) }),
-                ("选择当前屏幕", "arrow.up.left.and.arrow.down.right", "⌘A", { [weak self] in self?.onCommand?(.fullScreen) }),
+                (uiText("重做", "Redo"), "arrow.uturn.forward", "⌘Y", { [weak self] in self?.canvas?.editHistory(redo: true) }),
+                (uiText("收藏", "Favorite"), "star", nil, { [weak self] in self?.onCommand?(.favorite) }),
+                (uiText("录屏", "Record Screen"), "record.circle", "G", { [weak self] in self?.onCommand?(.record) }),
+                (uiText("选择当前屏幕", "Select Current Screen"), "arrow.up.left.and.arrow.down.right", "⌘A", { [weak self] in self?.onCommand?(.fullScreen) }),
             ])
         }
         actions.append(contentsOf: [
-            ("标注设置…", "gearshape", nil, { [weak self, weak button] in
+            (uiText("标注设置…", "Markup Settings…"), "gearshape", nil, { [weak self, weak button] in
                 if let self, let button { showPreferences(from: button) }
             }),
-            ("清除全部标注", "trash", nil, { [weak self] in self?.canvas?.clearAnnotations() }),
+            (uiText("清除全部标注", "Clear All Annotations"), "trash", nil, { [weak self] in self?.canvas?.clearAnnotations() }),
         ])
         presentOptions(from: button) { [weak self] options in
             let choices = actions.map { CaptureStyleChoice(title: $0.0, preview: CaptureStylePreview(options.workspaceTheme).symbol($0.1), shortcut: $0.2) }
-            options.gallery("更多操作", choices: choices) { [weak self] index in
+            options.gallery(uiText("更多操作", "More Actions"), choices: choices) { [weak self] index in
                 self?.closeOptions()
                 actions[index].3()
             }
@@ -571,7 +585,7 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
             if controls.indices.contains(index) {
                 styleChoices(for: controls[index], style: style, all: false) { title, choices, selected, _ in
                     let choice = choices[selected]
-                    let label = title + "，" + choice.title
+                    let label = title + uiText("，", ", ") + choice.title
                     if force || picker.accessibilityLabel() != label { picker.setPreview(choice.preview, title: label) }
                 }
             }
@@ -595,28 +609,28 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
             }
         }
         switch control {
-        case .stroke: bind("线型", \.line, .solid)
-        case .arrow: bind("箭头外形", \.arrow, .classic)
-        case .path: bind("绘制方式", \.lineMode, .straight)
-        case .start: bind("起点", \.firstEndpoint, .none)
-        case .end: bind("终点", \.lastEndpoint, .none)
+        case .stroke: bind(uiText("线型", "Line style"), \.line, .solid)
+        case .arrow: bind(uiText("箭头外形", "Arrow style"), \.arrow, .classic)
+        case .path: bind(uiText("绘制方式", "Drawing mode"), \.lineMode, .straight)
+        case .start: bind(uiText("起点", "Start"), \.firstEndpoint, .none)
+        case .end: bind(uiText("终点", "End"), \.lastEndpoint, .none)
         case .area:
             let tool = canvas.tool
-            bind("覆盖形状", \.area, tool == .eraser ? .brush : .rectangle,
+            bind(uiText("覆盖形状", "Area shape"), \.area, tool == .eraser ? .brush : .rectangle,
                  allowed: tool == .spotlight || tool == .magnifier ? [.rectangle, .ellipse] : [.rectangle, .brush])
         case .redaction:
-            bind("处理效果", \.redaction, .pixelate, allowed: canvas.tool == .autoMosaic ? [.pixelate, .blur] : nil)
-        case .link: bind("连线", \.link, .line)
+            bind(uiText("处理效果", "Effect"), \.redaction, .pixelate, allowed: canvas.tool == .autoMosaic ? [.pixelate, .blur] : nil)
+        case .link: bind(uiText("连线", "Connector"), \.link, .line)
         case .number:
-            options("编号形式", value: style.numberFormat ?? .decimal) { value in
+            options(uiText("编号形式", "Number format"), value: style.numberFormat ?? .decimal) { value in
                 if !canvas.updateSelectedAnnotation({
                     let number = $0.number ?? 1
                     $0.appearance.numberFormat = value
                     $0.setNumber(number)
                 }) { canvas.updateAppearance { $0.numberFormat = value } }
             }
-        case .badge: bind("编号外观", \.badge, .solid)
-        case .watermark: bind("排列位置", \.watermarkPosition, .tiled)
+        case .badge: bind(uiText("编号外观", "Number style"), \.badge, .solid)
+        case .watermark: bind(uiText("排列位置", "Position"), \.watermarkPosition, .tiled)
         }
     }
 
@@ -643,7 +657,7 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
         let currentInk = canvas.styledAnnotation?.color ?? canvas.color
         presentOptions(from: button) { [weak self] options in
             guard let self, self.canvas != nil else { return }
-            options.heading("更多设置")
+            options.heading(uiText("更多设置", "More Settings"))
             for index in pickers where self.visibleStyleControls.indices.contains(index) {
                 self.styleChoices(for: self.visibleStyleControls[index], style: style, all: true) { title, choices, selected, choose in
                     options.gallery(title, choices: choices, selected: selected) { [weak self] choice in
@@ -654,7 +668,7 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
             }
             if !colors.isEmpty {
                 let choices = colors.map { CaptureStyleChoice(title: Self.swatchTitle(palette[$0]), preview: Self.swatchImage(palette[$0])) }
-                options.gallery("颜色", choices: choices, selected: colors.firstIndex(of: currentInk)) { [weak self] choice in
+                options.gallery(uiText("颜色", "Color"), choices: choices, selected: colors.firstIndex(of: currentInk)) { [weak self] choice in
                     self?.applyInk(colors[choice])
                     self?.closeOptions()
                 }
@@ -671,7 +685,7 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
         canvas.updateInk(index, custom: custom != nil ? CaptureColor(colors[index]) : nil)
     }
 
-    private static let swatchTitles = ["红", "黄", "绿", "蓝", "白", "黑"]
+    private static var swatchTitles: [String] { [uiText("红", "Red"), uiText("黄", "Yellow"), uiText("绿", "Green"), uiText("蓝", "Blue"), uiText("白", "White"), uiText("黑", "Black")] }
 
     static func swatchTitle(_ color: NSColor) -> String {
         if let index = MarkupDocument.colors.firstIndex(of: color), swatchTitles.indices.contains(index) {
@@ -696,8 +710,8 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
         presentOptions(from: button) { [weak self] options in
             guard let canvas = self?.canvas else { return }
             let radius = canvas.styledAnnotation?.appearance.radius ?? canvas.toolStyle.radius ?? 0
-            options.heading("圆角")
-            options.slider("圆角", radius, 0...50, decimals: 1) { value in canvas.updateAppearance { $0.radius = value } }
+            options.heading(uiText("圆角", "Corner radius"))
+            options.slider(uiText("圆角", "Corner radius"), radius, 0...50, decimals: 1) { value in canvas.updateAppearance { $0.radius = value } }
         }
     }
 

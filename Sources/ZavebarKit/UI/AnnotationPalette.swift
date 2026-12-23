@@ -29,7 +29,7 @@ struct AnnotationPalette: View {
                     swatch(index)
                 }
                 if colors.count < 10 {
-                    control("plus", "添加颜色") {
+                    control("plus", uiText("添加颜色", "Add Color")) {
                         draft = CaptureColor(NSColor(theme.accent)).hex
                         editing = colors.count
                     }
@@ -58,9 +58,9 @@ struct AnnotationPalette: View {
                 .frame(width: 26, height: 26).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(title)，颜色 \(index + 1)")
+        .accessibilityLabel(uiText("\(title)，颜色 \(index + 1)", "\(title), color \(index + 1)"))
         .accessibilityValue(color.hex)
-        .help("编辑 \(color.hex)，拖动调整顺序")
+        .help(uiText("编辑 \(color.hex)，拖动调整顺序", "Edit \(color.hex), drag to reorder"))
         .offset(x: moving ? dragging?.offset ?? 0 : 0)
         .zIndex(moving ? 1 : 0)
         .simultaneousGesture(DragGesture(minimumDistance: 5, coordinateSpace: .global)
@@ -74,25 +74,25 @@ struct AnnotationPalette: View {
     private func editor(_ index: Int) -> some View {
         let color = CaptureColor(hex: draft)
         return HStack(spacing: 5) {
-            ColorPicker("选择颜色", selection: Binding(
+            ColorPicker(uiText("选择颜色", "Choose Color"), selection: Binding(
                 get: { Color(nsColor: color?.appKit ?? .clear) },
                 set: { draft = CaptureColor(NSColor($0)).hex }
             )).labelsHidden()
             TextField("#RRGGBB", text: $draft)
-                .literalInput(.zavebarAnnotation).accessibilityLabel("十六进制颜色")
+                .literalInput(.zavebarAnnotation).accessibilityLabel(uiText("十六进制颜色", "Hex color"))
                 .font(.system(size: 12, design: .monospaced)).frame(width: 92)
                 .foregroundStyle(color == nil ? theme.dangerColor : theme.ink)
                 .onSubmit { apply(index) }
             if index < colors.count {
-                control("chevron.left", "左移") { move(index, to: index - 1) }.disabled(index == 0)
-                control("chevron.right", "右移") { move(index, to: index + 1) }.disabled(index == colors.count - 1)
-                control("trash", "移除颜色") {
+                control("chevron.left", uiText("左移", "Move Left")) { move(index, to: index - 1) }.disabled(index == 0)
+                control("chevron.right", uiText("右移", "Move Right")) { move(index, to: index + 1) }.disabled(index == colors.count - 1)
+                control("trash", uiText("移除颜色", "Remove Color")) {
                     colors.remove(at: index)
                     commit()
                 }.disabled(colors.count <= 1)
             }
-            control("xmark", "取消") { editing = nil }
-            control("checkmark", "应用颜色") { apply(index) }.disabled(color == nil)
+            control("xmark", uiText("取消", "Cancel")) { editing = nil }
+            control("checkmark", uiText("应用颜色", "Apply Color")) { apply(index) }.disabled(color == nil)
         }
         .id(index)
     }

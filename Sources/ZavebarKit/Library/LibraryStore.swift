@@ -202,7 +202,7 @@ final class LibraryStore {
             pendingSaves.removeAll()
             return true
         } catch {
-            let message = "保存失败：\(error.localizedDescription)"
+            let message = uiText("保存失败：\(error.localizedDescription)", "Save failed: \(error.localizedDescription)")
             if pendingSaves.isEmpty { notify(message, action: .retrySave) }
             for (id, surface) in pendingSaves {
                 notify(message, action: .retrySave, surface: surface, recordID: id, isDiskFailure: true)
@@ -222,7 +222,7 @@ final class LibraryStore {
             try action()
             try context.save()
             do { try reload() }
-            catch { notify("已保存，但列表刷新失败：\(error.localizedDescription)", level: .warning, action: .retrySave) }
+            catch { notify(uiText("已保存，但列表刷新失败：\(error.localizedDescription)", "Saved, but couldn’t refresh the list: \(error.localizedDescription)"), level: .warning, action: .retrySave) }
             revision &+= 1
             return true
         } catch {
@@ -293,7 +293,7 @@ final class LibraryStore {
             do { try reload() }
             catch {
                 records.insert(record, at: 0)
-                notify("已保存，但列表刷新失败：\(error.localizedDescription)", level: .warning, action: .retrySave)
+                notify(uiText("已保存，但列表刷新失败：\(error.localizedDescription)", "Saved, but couldn’t refresh the list: \(error.localizedDescription)"), level: .warning, action: .retrySave)
             }
             cleanup(now: now)
             if case .image = payload, settings.automaticImageOCR, records.contains(where: { $0 === record }) {
@@ -338,7 +338,7 @@ final class LibraryStore {
     func saveQuickConflict(_ source: LibraryRecord, title: String, document: NoteDocument,
                            origin: OperationOrigin = .quickPanel, surface: LibraryNotice.Surface? = nil) throws {
         guard source.kind == .note, source.deletedAt == nil else { throw LibraryError.invalidRequest }
-        let draft = try LibraryRecord(kind: .note, isClipboard: false, title: "冲突副本 · " + title,
+        let draft = try LibraryRecord(kind: .note, isClipboard: false, title: uiText("冲突副本 · ", "Conflict copy · ") + title,
                                       body: document.plainText)
         draft.noteDocumentData = try document.encoded()
         draft.byteCount = draft.body.utf8.count + document.images.reduce(0) { $0 + $1.byteCount }
@@ -356,7 +356,7 @@ final class LibraryStore {
         }
         guard change({ context.insert(draft) }) else { throw LibraryError.invalidRequest }
         saved = true
-        notify("便签已在其他窗口修改，\(origin == .quickPanel ? "快捷面板" : "当前窗口")草稿已另存为冲突副本。", level: .warning, action: .viewConflict(draft.id), surface: surface, recordID: source.id)
+        notify(uiText("便签已在其他窗口修改，\(origin == .quickPanel ? "快捷面板" : "当前窗口")草稿已另存为冲突副本。", "This note changed in another window. The draft from \(origin == .quickPanel ? "Quick Panel" : "this window") was saved as a separate copy."), level: .warning, action: .viewConflict(draft.id), surface: surface, recordID: source.id)
     }
 
     func updateNote(_ record: LibraryRecord, title: String? = nil, body: String? = nil, surface: LibraryNotice.Surface? = nil) {
@@ -451,7 +451,7 @@ final class LibraryStore {
         } catch {
             record.lastCopiedAt = previous
             try? reload()
-            notify("已复制，但复制时间保存失败：\(error.localizedDescription)", level: .warning, action: .retrySave)
+            notify(uiText("已复制，但复制时间保存失败：\(error.localizedDescription)", "Copied, but couldn’t save the copy time: \(error.localizedDescription)"), level: .warning, action: .retrySave)
             return false
         }
     }
@@ -478,13 +478,13 @@ final class LibraryStore {
                 record.isFavorite = favorite
                 if change({ context.insert(record) }) { last = record; savedCount += 1 }
                 else { failures.append(url.lastPathComponent) }
-            } catch { failures.append("\(url.lastPathComponent)：\(error.localizedDescription)") }
+            } catch { failures.append("\(url.lastPathComponent)\(uiText("：", ": "))\(error.localizedDescription)") }
         }
         if !failures.isEmpty {
-            let prefix = savedCount > 0 ? "已添加 \(savedCount) 个文件，但有部分失败：" : "文件未添加："
+            let prefix = savedCount > 0 ? uiText("已添加 \(savedCount) 个文件，但有部分失败：", "Some files failed. Added: \(savedCount). ") : uiText("文件未添加：", "File not added: ")
             notify(prefix + failures.joined(separator: "；"), level: .warning, surface: surface)
         } else if savedCount > 0 {
-            notify(savedCount == 1 ? "已添加文件" : "已添加 \(savedCount) 个文件", level: .success, surface: surface)
+            notify(savedCount == 1 ? uiText("已添加文件", "File added") : uiText("已添加 \(savedCount) 个文件", "Added \(savedCount) files"), level: .success, surface: surface)
         }
         return last
     }
@@ -505,7 +505,7 @@ final class LibraryStore {
         guard !targets.isEmpty else { return }
         let removals = value ? [] : unfavoriteRemovals(ids)
         guard removals == confirmedRemovals, removals.isEmpty || targets.count == ids.count else {
-            notify("清理范围已变化，请重新取消收藏。", level: .warning)
+            notify(uiText("清理范围已变化，请重新取消收藏。", "Cleanup scope changed. Remove from favorites again."), level: .warning)
             return
         }
         let victims = records.filter { removals.contains($0.id) }
@@ -650,7 +650,7 @@ final class LibraryStore {
                 if url.deletingLastPathComponent().isLocalItem(.typeDirectory), url.isLocalItem(.typeRegular) {
                     try FileManager.default.removeItem(at: url)
                 }
-            } catch { notify("图片清理未完成，将在下次启动重试。", level: .warning) }
+            } catch { notify(uiText("图片清理未完成，将在下次启动重试。", "Image cleanup incomplete. Will retry on next launch."), level: .warning) }
         }
     }
 
@@ -671,7 +671,7 @@ final class LibraryStore {
     private func removeNoteAttachmentDirectories(for noteIDs: [UUID]) {
         for id in noteIDs {
             do { try pruneNoteDirectory(noteAttachmentDirectory(for: id), keeping: []) }
-            catch { notify("便签图片清理未完成，将在下次启动重试。", level: .warning) }
+            catch { notify(uiText("便签图片清理未完成，将在下次启动重试。", "Note image cleanup incomplete. Will retry on next launch."), level: .warning) }
         }
     }
 
@@ -689,7 +689,7 @@ final class LibraryStore {
                 }
                 try pruneNoteDirectory(folder, keeping: names)
             }
-        } catch { notify("便签图片清理未完成：\(error.localizedDescription)", level: .warning) }
+        } catch { notify(uiText("便签图片清理未完成：\(error.localizedDescription)", "Note image cleanup incomplete: \(error.localizedDescription)"), level: .warning) }
     }
 
     func cleanup(now: Date = .now) {
@@ -702,7 +702,7 @@ final class LibraryStore {
     func saveOCR(_ record: LibraryRecord, result: CaptureOCRResult?, layout: Data?, missing: Bool = false) {
         guard canSaveOCR else { return }
         if result == nil, record.ocrText != nil {
-            notify(missing ? "找不到原图，已保留原有文字" : "重新识别失败，已保留原有文字")
+            notify(missing ? uiText("找不到原图，已保留原有文字", "Original image missing. Existing text kept.") : uiText("重新识别失败，已保留原有文字", "Recognition failed. Existing text kept."))
             return
         }
         let empty = result?.text.isEmpty == true
@@ -716,7 +716,7 @@ final class LibraryStore {
         } catch {
             // No pending note edits were present at entry.
             context.rollback()
-            notify("图片文字保存失败，请重试")
+            notify(uiText("图片文字保存失败，请重试", "Couldn’t save recognized text. Try again."))
         }
     }
 
@@ -736,12 +736,12 @@ final class LibraryStore {
             catch {
                 context.rollback()
                 revision &+= 1
-                notify("识别结果未完全清除，请重试", surface: .settings)
+                notify(uiText("识别结果未完全清除，请重试", "Some results couldn’t be cleared. Try again."), surface: .settings)
                 return
             }
         }
         revision &+= 1
-        notify("已清除图片文字识别结果", level: .success, surface: .settings)
+        notify(uiText("已清除图片文字识别结果", "Recognized text cleared"), level: .success, surface: .settings)
     }
 
     func imageURL(for record: LibraryRecord) -> URL? {
@@ -770,7 +770,7 @@ final class LibraryStore {
                     try FileManager.default.removeItem(at: url)
                 }
             }
-        } catch { notify("图片清理未完成：\(error.localizedDescription)", level: .warning) }
+        } catch { notify(uiText("图片清理未完成：\(error.localizedDescription)", "Image cleanup incomplete: \(error.localizedDescription)"), level: .warning) }
     }
 
     func resolvedFiles(for record: LibraryRecord) throws -> [URL] {

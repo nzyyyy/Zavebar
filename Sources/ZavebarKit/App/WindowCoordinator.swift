@@ -55,7 +55,7 @@ struct NoteEditorWindowContent: View {
                 WorkspaceFeedback(controller: controller, notice: notice).padding(6)
             }
         }.workspaceTheme(controller.settings.workspaceTheme)
-            .alert(controller.pendingDeletion?.title ?? "删除记录？", isPresented: Binding(
+            .alert(controller.pendingDeletion?.title ?? uiText("删除记录？", "Delete record?"), isPresented: Binding(
                 get: { showsDeletion },
                 set: { if !$0, showsDeletion { controller.pendingDeletion = nil } }
             ), presenting: controller.pendingDeletion) { request in
@@ -63,7 +63,7 @@ struct NoteEditorWindowContent: View {
                     guard controller.pendingDeletion?.id == request.id else { return }
                     controller.confirmPendingDeletion()
                 }
-                Button("取消", role: .cancel) {}
+                Button(uiText("取消", "Cancel"), role: .cancel) {}
             } message: { request in
                 Text(request.message)
             }

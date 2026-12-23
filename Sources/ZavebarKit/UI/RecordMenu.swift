@@ -15,17 +15,17 @@ struct LibraryBatch: Equatable {
     }
 
     var actionTitle: String {
-        if trash { return "恢复 \(ids.count) 项" }
-        if favorites == ids { return "取消收藏 \(ids.count) 项" }
-        if favorites.isEmpty { return "收藏 \(ids.count) 项" }
-        return "收藏剩余 \(ids.count - favorites.count) 项"
+        if trash { return uiText("恢复 \(ids.count) 项", "Restore (\(ids.count))") }
+        if favorites == ids { return uiText("取消收藏 \(ids.count) 项", "Unfavorite (\(ids.count))") }
+        if favorites.isEmpty { return uiText("收藏 \(ids.count) 项", "Favorite (\(ids.count))") }
+        return uiText("收藏剩余 \(ids.count - favorites.count) 项", "Favorite Remaining (\(ids.count - favorites.count))")
     }
 
     var deleteTitle: String {
-        if trash { return "彻底删除 \(ids.count) 项…" }
-        if permanent.isEmpty { return "移到最近删除（\(ids.count) 项）…" }
-        if permanent == ids { return "永久删除 \(ids.count) 项…" }
-        return "删除 \(ids.count) 项…"
+        if trash { return uiText("彻底删除 \(ids.count) 项…", "Delete Permanently (\(ids.count))…") }
+        if permanent.isEmpty { return uiText("移到最近删除（\(ids.count) 项）…", "Move to Recently Deleted (\(ids.count))…") }
+        if permanent == ids { return uiText("永久删除 \(ids.count) 项…", "Delete Permanently (\(ids.count))…") }
+        return uiText("删除 \(ids.count) 项…", "Delete (\(ids.count))…")
     }
 }
 
@@ -62,7 +62,7 @@ final class RecordMenu: NSObject {
             item.representedObject = command.rawValue
         }
         if let batch {
-            menu.addItem(withTitle: "已选择 \(batch.ids.count) 项", action: nil, keyEquivalent: "").isEnabled = false
+            menu.addItem(withTitle: uiText("已选择 \(batch.ids.count) 项", "Selected: \(batch.ids.count)"), action: nil, keyEquivalent: "").isEnabled = false
             menu.addItem(.separator())
             add(batch.actionTitle, batch.trash ? .restore : .star)
             menu.addItem(.separator())
@@ -71,33 +71,33 @@ final class RecordMenu: NSObject {
         }
         guard let record = single else { return menu }
         if record.deletedAt != nil {
-            add("恢复", .restore)
-            add("彻底删除…", .delete)
+            add(uiText("恢复", "Restore"), .restore)
+            add(uiText("彻底删除…", "Delete Permanently…"), .delete)
             return menu
         }
         if record.kind != .note {
-            add("复制", .copy)
-            add("快速查看", .preview)
-            add("贴到桌面", .pin)
+            add(uiText("复制", "Copy"), .copy)
+            add(uiText("快速查看", "Quick Look"), .preview)
+            add(uiText("贴到桌面", "Pin to Desktop"), .pin)
         }
         switch record.kind {
-        case .text: add("转为便签", .convert)
+        case .text: add(uiText("转为便签", "Convert to Note"), .convert)
         case .image:
-            add("图片另存为…", .save)
-            add(record.ocrStateRaw == nil ? "识别文字并加入搜索" : "重新识别文字", .index)
+            add(uiText("图片另存为…", "Save Image As…"), .save)
+            add(record.ocrStateRaw == nil ? uiText("识别文字并加入搜索", "Recognize and Index Text") : uiText("重新识别文字", "Recognize Text Again"), .index)
         case .files:
-            add("打开", .open)
-            add("Finder 中显示", .reveal)
-            add("复制路径", .path)
+            add(uiText("打开", "Open"), .open)
+            add(uiText("Finder 中显示", "Show in Finder"), .reveal)
+            add(uiText("复制路径", "Copy Path"), .path)
         case .note:
-            add("复制正文", .copy)
+            add(uiText("复制正文", "Copy Body"), .copy)
             menu.items.last?.isEnabled = !record.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            add("编辑便签", .edit)
-            add("放到桌面", .desktop)
+            add(uiText("编辑便签", "Edit Note"), .edit)
+            add(uiText("放到桌面", "Show on Desktop"), .desktop)
         }
         menu.addItem(.separator())
-        add(record.isFavorite ? "取消收藏" : "收藏", .star)
-        add(record.isProtected ? "移到最近删除" : "彻底删除…", .delete)
+        add(record.isFavorite ? uiText("取消收藏", "Unfavorite") : uiText("收藏", "Favorite"), .star)
+        add(record.isProtected ? uiText("移到最近删除", "Move to Recently Deleted") : uiText("彻底删除…", "Delete Permanently…"), .delete)
         return menu
     }
 

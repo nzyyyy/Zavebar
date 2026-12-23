@@ -105,25 +105,25 @@ final class NativeTranslationPanelController: NSObject {
         guard let translation else { return nil }
         switch translation.issue {
         case .selectionDenied: return nil
-        case .clipboardDenied: return "无法读取剪贴板，可按 ⌘V 粘贴"
-        case .clipboardEmpty: return "剪贴板中没有文本"
+        case .clipboardDenied: return uiText("无法读取剪贴板，可按 ⌘V 粘贴", "Can’t read clipboard. Press ⌘V to paste")
+        case .clipboardEmpty: return uiText("剪贴板中没有文本", "No text on the clipboard")
         case nil: return nil
         }
     }
 
     func sourceLabel() -> String {
-        guard let translation else { return "自动识别" }
+        guard let translation else { return uiText("自动识别", "Detect Language") }
         let model = translation.model
         if let source = model.source { return TranslationLanguages.label(source) }
-        if let detected = model.detectedSource { return "自动 · \(TranslationLanguages.label(detected))" }
-        return "自动识别"
+        if let detected = model.detectedSource { return uiText("自动 · \(TranslationLanguages.label(detected))", "Auto · \(TranslationLanguages.label(detected))") }
+        return uiText("自动识别", "Detect Language")
     }
 
     func targetLabel() -> String {
-        guard let translation else { return "简体中文" }
+        guard let translation else { return uiText("简体中文", "Simplified Chinese") }
         switch translation.model.target {
         case .automatic:
-            return "自动 · \(TranslationLanguages.label(translation.model.resolvedTarget))"
+            return uiText("自动 · \(TranslationLanguages.label(translation.model.resolvedTarget))", "Auto · \(TranslationLanguages.label(translation.model.resolvedTarget))")
         case .language(let language):
             return TranslationLanguages.label(language)
         }
@@ -163,7 +163,7 @@ final class NativeTranslationPanelController: NSObject {
         let menu = NSMenu()
         guard let translation else { return menu }
         let automatic = NSMenuItem(
-            title: "自动 · \(TranslationLanguages.label(translation.model.resolvedTarget))",
+            title: uiText("自动 · \(TranslationLanguages.label(translation.model.resolvedTarget))", "Auto · \(TranslationLanguages.label(translation.model.resolvedTarget))"),
             action: #selector(selectTargetItem(_:)), keyEquivalent: ""
         )
         automatic.target = self
@@ -225,9 +225,9 @@ final class NativeTranslationPanelController: NSObject {
 
     private func sourceAutomaticTitle(_ translation: TranslationController) -> String {
         if let detected = translation.model.detectedSource {
-            return "自动 · \(TranslationLanguages.label(detected))"
+            return uiText("自动 · \(TranslationLanguages.label(detected))", "Auto · \(TranslationLanguages.label(detected))")
         }
-        return "自动识别"
+        return uiText("自动识别", "Detect Language")
     }
 
     @objc private func selectSourceItem(_ sender: NSMenuItem) {
@@ -273,11 +273,11 @@ private struct LanguagePickerContent: View {
     var body: some View {
         let items = host.languageItems(side, query: query)
         VStack(alignment: .leading, spacing: 10) {
-            TextField("搜索语言或代码", text: $query).literalInput(.zavebarSearch)
+            TextField(uiText("搜索语言或代码", "Search languages or codes"), text: $query).literalInput(.zavebarSearch)
                 .onSubmit { if let item = items.first { host.chooseLanguage(item, side: side) } }
                 .padding(.horizontal, PanelScrollStyling.columnInset)
             if items.isEmpty {
-                Text("没有匹配的语言").foregroundStyle(.secondary)
+                Text(uiText("没有匹配的语言", "No matching languages")).foregroundStyle(.secondary)
                     .padding(.horizontal, PanelScrollStyling.columnInset)
             }
             PanelScrollView {
@@ -326,7 +326,7 @@ struct NativeTranslationPanel: View {
                     languageRow
                         .padding(.top, 6)
                         .padding(.bottom, 10)
-                    if let hint = host.inputTooLong ? "原文超过 20 MB，请分段翻译。" : host.clipboardHint {
+                    if let hint = host.inputTooLong ? uiText("原文超过 20 MB，请分段翻译。", "Text exceeds 20 MB. Translate in smaller sections.") : host.clipboardHint {
                         Text(hint)
                             .font(.system(size: 11))
                             .foregroundStyle(style.muted)
@@ -334,8 +334,8 @@ struct NativeTranslationPanel: View {
                     }
                     if translation.issue == .selectionDenied {
                         HStack {
-                            Text("无法读取选中文字，请粘贴原文。")
-                            Button("系统设置", action: TranslationController.openAccessibilitySettings)
+                            Text(uiText("无法读取选中文字，请粘贴原文。", "Couldn’t read selection. Paste the text instead."))
+                            Button(uiText("系统设置", "System Settings"), action: TranslationController.openAccessibilitySettings)
                         }.font(.caption).padding(.bottom, 8)
                     }
                     engineList
@@ -365,20 +365,20 @@ struct NativeTranslationPanel: View {
 
     private var header: some View {
         HStack(spacing: 11) {
-            HStack { FoldIcon("character.bubble", size: 21); Text("翻译").font(theme.titleFont(18)) }
+            HStack { FoldIcon("character.bubble", size: 21); Text(uiText("翻译", "Translate")).font(theme.titleFont(18)) }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .frame(height: headerHeight)
                 .contentShape(Rectangle())
                 .gesture(WindowDragGesture())
-            style.tool("slider.horizontal.3", label: "管理引擎") {
+            style.tool("slider.horizontal.3", label: uiText("管理引擎", "Manage Engines")) {
                 translation.onManageEngines?(nil)
             }
             style.tool(translation.isPinned ? "pin.fill" : "pin",
-                       label: translation.isPinned ? "取消置顶" : "置于前台",
+                       label: translation.isPinned ? uiText("取消置顶", "Stop Keeping on Top") : uiText("置于前台", "Bring to Front"),
                        selected: translation.isPinned) {
                 translation.isPinned.toggle()
             }
-            style.tool("xmark", label: "关闭") {
+            style.tool("xmark", label: uiText("关闭", "Close")) {
                 translation.dismiss()
             }
         }
@@ -433,8 +433,8 @@ struct NativeTranslationPanel: View {
             })) {
                 LanguagePickerContent(host: host, side: .source).workspaceTheme(theme)
             }
-            .help("选择源语言 · \(host.sourceLabel())")
-            .accessibilityLabel("源语言")
+            .help(uiText("选择源语言 · \(host.sourceLabel())", "Choose source language · \(host.sourceLabel())"))
+            .accessibilityLabel(uiText("源语言", "Source language"))
             .accessibilityValue(host.sourceLabel())
 
             FoldIcon("arrow.up.right", size: 15)
@@ -456,8 +456,8 @@ struct NativeTranslationPanel: View {
             })) {
                 LanguagePickerContent(host: host, side: .target).workspaceTheme(theme)
             }
-            .help("选择目标语言 · \(host.targetLabel())")
-            .accessibilityLabel("目标语言")
+            .help(uiText("选择目标语言 · \(host.targetLabel())", "Choose target language · \(host.targetLabel())"))
+            .accessibilityLabel(uiText("目标语言", "Target language"))
             .accessibilityValue(host.targetLabel())
 
             Spacer(minLength: 0)
@@ -466,10 +466,10 @@ struct NativeTranslationPanel: View {
                 Button {
                     translation.submit()
                 } label: {
-                    Text("翻译").frame(minWidth: 56, minHeight: 32).contentShape(Rectangle())
+                    Text(uiText("翻译", "Translate")).frame(minWidth: 56, minHeight: 32).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(entries.first.map { "使用 \($0.title) 翻译 · ⌘↩" } ?? "请先启用并配置翻译引擎")
+                .help(entries.first.map { uiText("使用 \($0.title) 翻译 · ⌘↩", "Translate with \($0.title) · ⌘↩") } ?? uiText("请先启用并配置翻译引擎", "Enable and configure a translation engine first"))
                 Rectangle().fill(theme.onBrand.opacity(0.35)).frame(width: 1, height: 16)
                 Menu {
                     ForEach(entries) { entry in
@@ -477,7 +477,7 @@ struct NativeTranslationPanel: View {
                             .disabled(model.isRunning(entry.id))
                     }
                     Divider()
-                    Button("更新已有译文") { translation.updateOutdated() }
+                    Button(uiText("更新已有译文", "Update translations")) { translation.updateOutdated() }
                         .disabled(translation.outdatedEntries.isEmpty)
                 } label: {
                     Color.clear.frame(width: 30, height: 32).contentShape(Rectangle())
@@ -489,8 +489,8 @@ struct NativeTranslationPanel: View {
                     // AppKit renders template menu images in system ink regardless of the button background.
                     FoldIcon("chevron.down", size: 13).foregroundStyle(theme.onBrand).allowsHitTesting(false)
                 }
-                .accessibilityLabel("选择翻译引擎")
-                .help("选择翻译引擎")
+                .accessibilityLabel(uiText("选择翻译引擎", "Choose Translation Engine"))
+                .help(uiText("选择翻译引擎", "Choose Translation Engine"))
             }
             .font(.system(size: 12, weight: .semibold))
             .foregroundStyle(theme.onBrand)
@@ -507,12 +507,12 @@ struct NativeTranslationPanel: View {
                 FoldIcon("sparkles")
                     .font(.system(size: 27))
                     .foregroundStyle(style.muted)
-                Text("没有启用的翻译引擎")
+                Text(uiText("没有启用的翻译引擎", "No engines enabled"))
                     .font(.system(size: 14, weight: .semibold))
                 Button {
                     translation.onManageEngines?(nil)
                 } label: {
-                    HStack { FoldIcon("gearshape"); Text("管理引擎") }
+                    HStack { FoldIcon("gearshape"); Text(uiText("管理引擎", "Manage Engines")) }
                 }
                 .buttonStyle(TranslationControlButtonStyle())
             }
@@ -551,10 +551,10 @@ private struct NativeTranslationEngineRow: View {
     private var available: Bool { translation.settings.isTranslationEngineAvailable(entry) }
     private var stale: Bool { model.needsUpdate(entry.id) }
     private var toggleLabel: String {
-        guard available else { return "去配置" }
-        guard let run else { return model.canTranslate ? "翻译" : "输入原文" }
-        if translation.shouldRefreshOnExpansion(run) { return "更新并展开" }
-        return expanded ? "收起" : "展开"
+        guard available else { return uiText("去配置", "Configure") }
+        guard let run else { return model.canTranslate ? uiText("翻译", "Translate") : uiText("输入原文", "Enter text") }
+        if translation.shouldRefreshOnExpansion(run) { return uiText("更新并展开", "Update and Expand") }
+        return expanded ? uiText("收起", "Collapse") : uiText("展开", "Expand")
     }
 
     var body: some View {
@@ -579,7 +579,7 @@ private struct NativeTranslationEngineRow: View {
                 .accessibilityAddTraits(expanded ? .isSelected : [])
                 if run?.output != nil {
                     let copied = model.copiedEngines.contains(entry.id)
-                    tool(copied ? "checkmark" : "doc.on.doc", copied ? "已复制" : stale ? "复制上次译文" : "复制译文",
+                    tool(copied ? "checkmark" : "doc.on.doc", copied ? uiText("已复制", "Copied") : stale ? uiText("复制上次译文", "Copy Previous Translation") : uiText("复制译文", "Copy Translation"),
                          color: copied ? .green : style.muted) { translation.copy(entry.id) }
                 }
                 action
@@ -604,16 +604,16 @@ private struct NativeTranslationEngineRow: View {
 
     @ViewBuilder private var action: some View {
         if !available {
-            tool("gearshape", "去配置", color: style.muted) { translation.onManageEngines?(entry.id) }
+            tool("gearshape", uiText("去配置", "Configure"), color: style.muted) { translation.onManageEngines?(entry.id) }
         } else if run?.isRunning == true {
             ProgressView().controlSize(.small).frame(width: 32, height: 32)
-                .help("正在翻译")
-                .accessibilityLabel("\(entry.title)，正在翻译")
+                .help(uiText("正在翻译", "Translating"))
+                .accessibilityLabel(uiText("\(entry.title)，正在翻译", "\(entry.title), translating"))
         } else {
             let failed = run?.failure != nil
             let icon = failed ? "exclamationmark.circle" : run == nil ? "play.fill" : "arrow.clockwise"
-            let label = failed ? "重试" : run == nil ? "翻译" : stale ? "原文已修改，更新译文" : "重新翻译"
-            tool(icon, model.canTranslate ? label : "输入原文", color: failed ? theme.dangerColor : stale ? style.accent : style.muted,
+            let label = failed ? uiText("重试", "Retry") : run == nil ? uiText("翻译", "Translate") : stale ? uiText("原文已修改，更新译文", "Source changed. Update translation") : uiText("重新翻译", "Translate Again")
+            tool(icon, model.canTranslate ? label : uiText("输入原文", "Enter text"), color: failed ? theme.dangerColor : stale ? style.accent : style.muted,
                  dot: stale) { translation.translate(entry.id) }
         }
     }
@@ -630,7 +630,7 @@ private struct NativeTranslationEngineRow: View {
         }
         .buttonStyle(WorkspaceControlStyle())
         .help(label)
-        .accessibilityLabel("\(entry.title)，\(label)")
+        .accessibilityLabel("\(entry.title)\(uiText("，", ", "))\(label)")
     }
 
     @ViewBuilder private func result(_ run: TranslationRun) -> some View {
@@ -701,13 +701,13 @@ private struct NativeTranslationEngineRow: View {
                 }
                 .buttonStyle(TranslationControlButtonStyle(mono: true))
                 .help(pronunciation.phonetic)
-                .accessibilityLabel("朗读 \(dictionary.word) \(pronunciation.label)")
+                .accessibilityLabel(uiText("朗读 \(dictionary.word) \(pronunciation.label)", "Read \(dictionary.word) \(pronunciation.label) aloud"))
             }
             if !stacked { Spacer(minLength: 0) }
             Button {
                 translation.lookUp(dictionary.word, engine: entry.id)
             } label: {
-                Text("查词")
+                Text(uiText("查词", "Dictionary"))
             }
             .buttonStyle(TranslationControlButtonStyle())
         }
@@ -821,7 +821,7 @@ struct NativeTranslationSourceEditor: NSViewRepresentable {
         textView.onFocusChange = { [weak coordinator = context.coordinator] focused in
             coordinator?.focusChanged(focused)
         }
-        textView.setAccessibilityLabel("原文")
+        textView.setAccessibilityLabel(uiText("原文", "Source"))
         scroll.documentView = textView
         context.coordinator.attach(textView)
         context.coordinator.apply(text: text, entryID: entryID, ink: ink, accent: accent,
@@ -967,7 +967,7 @@ private final class TranslationEditorScrollView: NSScrollView {
 }
 
 final class NativeTranslationTextView: NSTextView {
-    var placeholder = "输入原文"
+    var placeholder: String { uiText("输入原文", "Enter text") }
     var placeholderColor: NSColor = .placeholderTextColor
     var onCompositionChange: ((Bool) -> Void)?
     var onFocusChange: ((Bool) -> Void)?

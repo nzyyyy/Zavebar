@@ -151,7 +151,7 @@ struct NativeSettingsTests {
         access.refresh()
         for _ in 0..<20 where !card.completed { await Task.yield() }
         #expect(card.completed && !card.shouldReturn && restarts == 0)
-        #expect(card.instruction.contains("退出并重新打开"))
+        #expect(card.instruction.contains(uiText("退出并重新打开", "Quit & Reopen")))
         card.finish(returning: true)
         #expect(access.guide == nil && access.screen == .restart && restarts == 0)
         access.requestScreen()
@@ -343,7 +343,7 @@ struct NativeSettingsTests {
         window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
         let model = try #require(controller.windows.settingsHost as? NativeSettingsController)
         #expect(window === model.window)
-        #expect(window.title == "设置")
+        #expect(window.title == uiText("设置", "Settings"))
         #expect(window.isVisible)
         #expect(window.contentMinSize == NSSize(width: 620, height: 460))
         #expect(model.page == .general)
@@ -441,7 +441,7 @@ struct NativeSettingsTests {
         #expect(controller.settings.shortcut(for: .screenshot) == original)
         #expect(controller.hotKey.registeredShortcut(for: .screenshot) == original)
         #expect(model.shortcutError?.action == .screenshot)
-        #expect(model.shortcutError?.message.contains("快捷键") == true)
+        #expect(model.shortcutError?.message.contains(uiText("快捷键", "Shortcut")) == true)
 
         let screenshot = try #require(controller.hotKey.registeredShortcut(for: .screenshot))
         var received: [HotKeyAction] = []
@@ -513,7 +513,7 @@ struct NativeSettingsTests {
         #expect(Set(env.store.records.map(\.id)) == originalIDs)
         #expect(env.store.settings.historyCount == previous)
         try await apply(.alertSecondButtonReturn) { env.store.setFavorite(rows[2], true) }
-        #expect(model.errorMessage?.contains("变化") == true)
+        #expect(model.errorMessage?.contains(uiText("变化", "changed")) == true)
         #expect(env.store.settings.historyCount == previous)
         #expect(FileManager.default.fileExists(atPath: image.path))
         env.store.setFavorite(rows[2], false)
@@ -627,7 +627,7 @@ struct NativeSettingsTests {
         for _ in 0..<100 where env.store.settings.automaticImageOCR { try await Task.sleep(for: .milliseconds(10)) }
         #expect(!env.store.settings.automaticImageOCR)
         #expect(image.ocrStateRaw == nil)
-        #expect(controller.store.notice?.message == "已清除图片文字识别结果")
+        #expect(controller.store.notice?.message == uiText("已清除图片文字识别结果", "Recognized text cleared"))
     }
 
     @Test func engineManagementReordersEditsAndProtectsDrafts() async throws {
@@ -641,8 +641,8 @@ struct NativeSettingsTests {
         #expect(model.page == .engines)
         #expect(model.engineEntries.count == 3)
         #expect(model.engineEntries.first?.engine == .youdao)
-        #expect(model.engineTag(model.engineEntries[0]) == "有")
-        #expect(model.engineStatus(model.engineEntries[0]) == "免密钥")
+        #expect(model.engineTag(model.engineEntries[0]) == uiText("有", "Y"))
+        #expect(model.engineStatus(model.engineEntries[0]) == uiText("免密钥", "Keyless"))
 
         let firstID = model.engineEntries[0].id
         let unknown = TranslationEngineID.model(UUID())
@@ -764,27 +764,27 @@ struct NativeSettingsTests {
         model.navigate(.annotationGeneral)
         #expect(model.page == .annotationGeneral)
         #expect(!model.annotationRows.isEmpty)
-        let allowOutside = try #require(model.annotationRows.first { $0.title == "标注可以延伸至选区外" })
+        let allowOutside = try #require(model.annotationRows.first { $0.title == uiText("标注可以延伸至选区外", "Allow annotations outside selection") })
         model.applyAnnotation(allowOutside.title, value: allowOutside.value == "true" ? "false" : "true")
         #expect(CaptureAnnotationPreferences.current.allowOutside != (allowOutside.value == "true"))
         #expect(model.errorMessage == nil)
 
         model.navigate(.behavior)
-        #expect(model.annotationRows.contains { $0.title == "画笔直线规则" })
-        model.applyAnnotation("画笔直线规则", value: "1")
+        #expect(model.annotationRows.contains { $0.title == uiText("画笔直线规则", "Straight brush strokes") })
+        model.applyAnnotation(uiText("画笔直线规则", "Straight brush strokes"), value: "1")
         #expect(CaptureAnnotationPreferences.current.angles == 45)
-        model.applyAnnotation("画笔直线规则", value: "99")
+        model.applyAnnotation(uiText("画笔直线规则", "Straight brush strokes"), value: "99")
         #expect(model.errorMessage != nil)
         #expect(CaptureAnnotationPreferences.current.angles == 45)
 
         model.navigate(.style)
-        #expect(model.annotationRows.contains { $0.title == "矩形线宽" })
-        model.applyAnnotation("矩形线宽", value: "12")
+        #expect(model.annotationRows.contains { $0.title == uiText("矩形线宽", "Rectangle line width") })
+        model.applyAnnotation(uiText("矩形线宽", "Rectangle line width"), value: "12")
         #expect(CaptureAnnotationPreferences.current.sizes[.rectangle] == 12)
         window.close()
         CaptureAnnotationPreferences.current.sizes[.rectangle] = 17
         controller.showSettings()
-        #expect(model.annotationRows.first { $0.title == "矩形线宽" }?.value == "17")
+        #expect(model.annotationRows.first { $0.title == uiText("矩形线宽", "Rectangle line width") }?.value == "17")
 
         model.navigate(.tools)
         #expect(model.annotationRows.contains { $0.title == MarkupTool.rectangle.title && $0.kind == "toggle" })
@@ -794,26 +794,26 @@ struct NativeSettingsTests {
         #expect((CaptureAnnotationPreferences.current.groups ?? CaptureToolbar.defaultGroups).flatMap { $0 }.contains(.rectangle) == !rectangleEnabled)
 
         model.navigate(.palette)
-        #expect(model.annotationRows.contains { $0.title == "常用色板" && $0.kind == "palette" })
+        #expect(model.annotationRows.contains { $0.title == uiText("常用色板", "Standard Palette") && $0.kind == "palette" })
         let paletteBefore = CaptureAnnotationPreferences.current.palette
-        model.applyAnnotation("常用色板", value: "not-a-color")
+        model.applyAnnotation(uiText("常用色板", "Standard Palette"), value: "not-a-color")
         #expect(model.errorMessage != nil)
         #expect(CaptureAnnotationPreferences.current.palette == paletteBefore)
-        model.applyAnnotation("常用色板", value: "#FF0000 #00FF00")
+        model.applyAnnotation(uiText("常用色板", "Standard Palette"), value: "#FF0000 #00FF00")
         #expect(model.errorMessage == nil)
         #expect(CaptureAnnotationPreferences.current.palette?.map(\.hex) == ["#FF0000", "#00FF00"])
         let ten = Array(repeating: "#10203080", count: 10).joined(separator: " ")
-        model.applyAnnotation("荧光笔色板", value: ten)
+        model.applyAnnotation(uiText("荧光笔色板", "Highlighter Palette"), value: ten)
         let highlighter = try #require(CaptureAnnotationPreferences.current.highlighterPalette)
         #expect(highlighter.count == 10 && highlighter.first?.hex == "#10203080")
         #expect(CaptureToolbar.swatchTitle(highlighter[0].appKit) == "#10203080")
-        #expect(CaptureToolbar.swatchTitle(.systemBlue) == "蓝")
+        #expect(CaptureToolbar.swatchTitle(.systemBlue) == uiText("蓝", "Blue"))
         for invalid in ["", ten + " #FFFFFF"] {
-            model.applyAnnotation("荧光笔色板", value: invalid)
+            model.applyAnnotation(uiText("荧光笔色板", "Highlighter Palette"), value: invalid)
             #expect(model.errorMessage != nil)
             #expect(CaptureAnnotationPreferences.current.highlighterPalette == highlighter)
         }
-        model.applyAnnotation("恢复荧光笔色板", value: "")
+        model.applyAnnotation(uiText("恢复荧光笔色板", "Reset Highlighter Palette"), value: "")
         #expect(CaptureAnnotationPreferences.current.highlighterPalette == nil)
         #expect(CaptureAnnotationPreferences.current.palette?.map(\.hex) == ["#FF0000", "#00FF00"])
 

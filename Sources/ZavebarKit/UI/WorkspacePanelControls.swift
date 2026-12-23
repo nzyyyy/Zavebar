@@ -34,12 +34,12 @@ extension WorkspacePanelStyle {
                            onSearch: { [weak host] query in host?.performSearch(query) },
                            onField: { [weak host] field in host?.searchField = field })
                 if host.searchTooLong {
-                    Text("内容过长，请缩短").font(.caption).foregroundStyle(theme.dangerColor)
-                        .fixedSize().accessibilityLabel("搜索内容过长，请缩短")
+                    Text(uiText("内容过长，请缩短", "Content too long. Shorten it.")).font(.caption).foregroundStyle(theme.dangerColor)
+                        .fixedSize().accessibilityLabel(uiText("搜索内容过长，请缩短", "Search too long. Shorten it."))
                 }
                 if !query.wrappedValue.isEmpty {
                     Button { query.wrappedValue = "" } label: { FoldIcon("xmark", size: 14) }
-                        .buttonStyle(.plain).accessibilityLabel("清空搜索")
+                        .buttonStyle(.plain).accessibilityLabel(uiText("清空搜索", "Clear Search"))
                 }
             } else {
                 TextField(prompt, text: query).literalInput(.zavebarSearch).textFieldStyle(.plain).foregroundStyle(ink)
@@ -87,10 +87,10 @@ extension WorkspacePanelStyle {
     func emptySearch(scoped: Bool, searchAll: @escaping () -> Void, clear: @escaping () -> Void) -> some View {
         VStack(spacing: 8) {
             FoldIcon("magnifyingglass").font(.system(size: 26)).foregroundStyle(muted).accessibilityHidden(true)
-            Text("没有匹配的记录").font(.system(size: 13, weight: .semibold))
+            Text(uiText("没有匹配的记录", "No matching records")).font(.system(size: 13, weight: .semibold))
             HStack(spacing: 6) {
-                if scoped { Button("在全部记录中搜索", action: searchAll) }
-                Button("清除搜索", action: clear)
+                if scoped { Button(uiText("在全部记录中搜索", "Search all records"), action: searchAll) }
+                Button(uiText("清除搜索", "Clear Search"), action: clear)
             }
             .buttonStyle(WorkspaceControlStyle()).font(.system(size: 12)).padding(.top, 4)
         }
@@ -136,16 +136,16 @@ extension WorkspacePanelStyle {
             VStack(alignment: .leading, spacing: 2) {
                 Text(record.displayTitle).font(titleFont).frame(height: 18)
                 if let hit {
-                    Text("图中文字 · \(hit.before)\(Text(hit.match).bold().foregroundStyle(accent))\(hit.after)")
+                    Text("\(uiText("图中文字 · ", "Image text · "))\(hit.before)\(Text(hit.match).bold().foregroundStyle(accent))\(hit.after)")
                         .font(summaryFont).foregroundStyle(muted).frame(height: 15)
                 } else if !summary.isEmpty {
                     Text(summary).font(summaryFont).foregroundStyle(muted).frame(height: 15)
                 }
             }.lineLimit(1)
             Spacer(minLength: 0)
-            if record.isFavorite { FoldIcon("star.fill", size: 13).foregroundStyle(accent).accessibilityLabel("已收藏") }
+            if record.isFavorite { FoldIcon("star.fill", size: 13).foregroundStyle(accent).accessibilityLabel(uiText("已收藏", "Added to favorites")) }
             Group {
-                if copied { FoldIcon("checkmark").accessibilityLabel("已复制") }
+                if copied { FoldIcon("checkmark").accessibilityLabel(uiText("已复制", "Copied")) }
                 else if copyHovered { FoldIcon("doc.on.doc") }
                 else { Text(LibraryTime.string(for: record.touchedAt)).font(.custom("Menlo", size: 11)) }
             }

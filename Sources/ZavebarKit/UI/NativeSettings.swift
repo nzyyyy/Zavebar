@@ -38,7 +38,7 @@ final class NativeSettingsController: NSObject, SettingsWindowHost, NSWindowDele
     func restartForPermissions() {
         guard showingPermissions, window.isVisible else { return }
         guard !controller.captureTools.isCapturing, controller.captureTools.playbacks.isEmpty else {
-            permissions.message = "请先结束录屏或选区，并关闭回放窗口，再重新打开。"
+            permissions.message = uiText("请先结束录屏或选区，并关闭回放窗口，再重新打开。", "Finish recording or selecting and close playback before reopening.")
             return
         }
         PermissionReturn.save(page, in: controller.settings.defaults)
@@ -89,7 +89,7 @@ final class NativeSettingsController: NSObject, SettingsWindowHost, NSWindowDele
         window = settingsWindow
         super.init()
         window.delegate = self
-        window.title = "设置"
+        window.title = uiText("设置", "Settings")
         window.configureFoldTitlebar()
         window.isReleasedWhenClosed = false
         window.collectionBehavior.insert(.moveToActiveSpace)
@@ -260,9 +260,9 @@ final class NativeSettingsController: NSObject, SettingsWindowHost, NSWindowDele
         guard window.attachedSheet == nil, returnRequest == nil else { return }
         guard editor != nil, editorDirty else { proceed(); return }
         let alert = NSAlert()
-        alert.messageText = "放弃尚未保存的修改？"
-        alert.addButton(withTitle: "继续编辑")
-        alert.addButton(withTitle: "放弃修改").hasDestructiveAction = true
+        alert.messageText = uiText("放弃尚未保存的修改？", "Discard unsaved changes?")
+        alert.addButton(withTitle: uiText("继续编辑", "Keep Editing"))
+        alert.addButton(withTitle: uiText("放弃修改", "Discard Changes")).hasDestructiveAction = true
         alert.beginSheetModal(for: window) { response in
             if response == .alertSecondButtonReturn { proceed() }
         }
@@ -410,10 +410,10 @@ final class NativeSettingsController: NSObject, SettingsWindowHost, NSWindowDele
 
     func requestClearImageIndex() {
         let alert = NSAlert()
-        alert.messageText = "关闭自动识别并清除识别结果？"
-        alert.informativeText = "所有识别任务都会停止。“最近删除”中的识别结果也会清除。原图和其他记录会保留。"
-        alert.addButton(withTitle: "取消")
-        alert.addButton(withTitle: "关闭并清除").hasDestructiveAction = true
+        alert.messageText = uiText("关闭自动识别并清除识别结果？", "Disable automatic recognition and clear results?")
+        alert.informativeText = uiText("所有识别任务都会停止。“最近删除”中的识别结果也会清除。原图和其他记录会保留。", "All recognition will stop. Results in Recently Deleted will also be cleared. Original images and other records will be kept.")
+        alert.addButton(withTitle: uiText("取消", "Cancel"))
+        alert.addButton(withTitle: uiText("关闭并清除", "Disable and Clear")).hasDestructiveAction = true
         alert.beginSheetModal(for: window) { [weak self] response in
             if response == .alertSecondButtonReturn { self?.clearImageIndex() }
         }
@@ -468,8 +468,8 @@ final class NativeSettingsController: NSObject, SettingsWindowHost, NSWindowDele
             let owner = HotKeyAction.allCases.first {
                 $0 != action && controller.hotKey.registeredShortcut(for: $0)?.matches(combination) == true
             }
-            let reason = owner.map { "快捷键已用于「\($0.title)」" } ?? "快捷键被占用或不受支持"
-            shortcutError = (action, reason + "，已保留原组合。")
+            let reason = owner.map { uiText("快捷键已用于「\($0.title)」", "Shortcut already used for “\($0.title)”") } ?? uiText("快捷键被占用或不受支持", "Shortcut in use or unsupported")
+            shortcutError = (action, reason + uiText("，已保留原组合。", ". Previous shortcut kept."))
         }
         return true
     }
@@ -539,8 +539,8 @@ final class NativeSettingsController: NSObject, SettingsWindowHost, NSWindowDele
             try annotation.apply(title: title, value: value)
             errorMessage = nil
         } catch {
-            errorMessage = title.contains("色板")
-                ? "请保留 1 到 10 个有效颜色。"
+            errorMessage = title.contains(uiText("色板", "Palette"))
+                ? uiText("请保留 1 到 10 个有效颜色。", "Keep 1 to 10 valid colors.")
                 : error.localizedDescription
         }
         refreshAnnotation()
@@ -556,7 +556,7 @@ final class NativeSettingsController: NSObject, SettingsWindowHost, NSWindowDele
         switch entry.engine {
         case .apple: "A"
         case .online: "AI"
-        case .youdao: "有"
+        case .youdao: uiText("有", "Y")
         case .deepL: "D"
         }
     }
@@ -565,23 +565,23 @@ final class NativeSettingsController: NSObject, SettingsWindowHost, NSWindowDele
         let settings = controller.settings
         switch entry.engine {
         case .apple:
-            return "设备端"
+            return uiText("设备端", "On Device")
         case .online:
-            return entry.configuration?.apiProtocol.title ?? "未配置"
+            return entry.configuration?.apiProtocol.title ?? uiText("未配置", "Not configured")
         case .youdao:
             return settings.youdaoUsesOfficialAPI
-                ? (settings.youdaoTranslationConfigured ? "官方 API" : "缺少密钥")
-                : "免密钥"
+                ? (settings.youdaoTranslationConfigured ? uiText("官方 API", "Official API") : uiText("缺少密钥", "Missing key"))
+                : uiText("免密钥", "Keyless")
         case .deepL:
             return settings.deepLUsesOfficialAPI
-                ? (settings.deepLTranslationConfigured ? "官方 API" : "缺少密钥")
-                : "免密钥"
+                ? (settings.deepLTranslationConfigured ? uiText("官方 API", "Official API") : uiText("缺少密钥", "Missing key"))
+                : uiText("免密钥", "Keyless")
         }
     }
 
     func engineEnabledLabel(_ entry: TranslationEnginePreference) -> String {
-        guard entry.enabled else { return "未启用" }
-        return controller.settings.isTranslationEngineAvailable(entry) ? "已启用" : "待配置"
+        guard entry.enabled else { return uiText("未启用", "Disabled") }
+        return controller.settings.isTranslationEngineAvailable(entry) ? uiText("已启用", "Enabled") : uiText("待配置", "Setup required")
     }
 
     func engineIsAvailable(_ entry: TranslationEnginePreference) -> Bool {
@@ -705,10 +705,10 @@ final class NativeSettingsController: NSObject, SettingsWindowHost, NSWindowDele
     func requestDeleteModel(_ id: TranslationEngineID) {
         guard case .model = id, let entry = try? engine(id) else { return }
         let alert = NSAlert()
-        alert.messageText = "删除「\(entry.title)」？"
-        alert.informativeText = "此模型配置及本机保存的对应密钥将一并移除，无法撤销。"
-        alert.addButton(withTitle: "取消")
-        alert.addButton(withTitle: "删除").hasDestructiveAction = true
+        alert.messageText = uiText("删除「\(entry.title)」？", "Delete “\(entry.title)”?")
+        alert.informativeText = uiText("此模型配置及本机保存的对应密钥将一并移除，无法撤销。", "This model configuration and its local key will be removed. This cannot be undone.")
+        alert.addButton(withTitle: uiText("取消", "Cancel"))
+        alert.addButton(withTitle: uiText("删除", "Delete")).hasDestructiveAction = true
         alert.beginSheetModal(for: window) { [weak self] response in
             guard response == .alertSecondButtonReturn else { return }
             do { try self?.deleteModel(id) }
@@ -741,26 +741,26 @@ final class NativeSettingsController: NSObject, SettingsWindowHost, NSWindowDele
 
     func title(for page: SettingsPage) -> String {
         switch page {
-        case .permissionSetup: "设置 Zavebar 权限"
-        case .permissions: "权限管理"
-        case .general: "通用"
-        case .history: "剪贴板历史"
-        case .imageOCR: "图片文字识别"
-        case .capture: "屏幕捕获"
-        case .translate: "翻译"
-        case .appearance: "外观"
-        case .annotation: "截图标注设置"
-        case .annotationGeneral: "通用"
-        case .tools: "工具栏"
-        case .style: "默认样式"
-        case .behavior: "工具行为"
-        case .palette: "色板"
-        case .shortcuts: "快捷键"
-        case .engines: "翻译引擎管理"
-        case .engineDetail: activeEntry?.title ?? "引擎配置"
-        case .addModel: "添加翻译模型"
-        case .editModel: "编辑翻译模型"
-        case .credentials: "服务凭据"
+        case .permissionSetup: uiText("设置 Zavebar 权限", "Set Up Zavebar Permissions")
+        case .permissions: uiText("权限管理", "Permissions")
+        case .general: uiText("通用", "General")
+        case .history: uiText("剪贴板历史", "Clipboard History")
+        case .imageOCR: uiText("图片文字识别", "Image Text Recognition")
+        case .capture: uiText("屏幕捕获", "Screen Capture")
+        case .translate: uiText("翻译", "Translate")
+        case .appearance: uiText("外观", "Appearance")
+        case .annotation: uiText("截图标注设置", "Screenshot Markup")
+        case .annotationGeneral: uiText("通用", "General")
+        case .tools: uiText("工具栏", "Toolbar")
+        case .style: uiText("默认样式", "Default Styles")
+        case .behavior: uiText("工具行为", "Tool Behavior")
+        case .palette: uiText("色板", "Palette")
+        case .shortcuts: uiText("快捷键", "Shortcuts")
+        case .engines: uiText("翻译引擎管理", "Translation Engines")
+        case .engineDetail: activeEntry?.title ?? uiText("引擎配置", "Engine Settings")
+        case .addModel: uiText("添加翻译模型", "Add Translation Model")
+        case .editModel: uiText("编辑翻译模型", "Edit Translation Model")
+        case .credentials: uiText("服务凭据", "Service Credentials")
         }
     }
 }
