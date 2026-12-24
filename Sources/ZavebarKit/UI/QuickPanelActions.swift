@@ -21,6 +21,7 @@ extension NativeQuickPanelController {
     func perform(_ command: RecordMenu.Command, id: UUID) {
         guard let record = active(id) else { return }
         switch command {
+        case .enqueue: controller.pasteQueue.show(adding: [record.body])
         case .copy: controller.copyQuickRecord(record)
         case .preview: controller.preview(record, origin: .quickPanel)
         case .pin:

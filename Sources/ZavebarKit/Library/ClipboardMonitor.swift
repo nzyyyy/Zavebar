@@ -189,10 +189,24 @@ final class ClipboardMonitor {
             let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
             MainActor.assumeIsolated { self?.applicationDeactivated(app?.bundleIdentifier) }
         }
-        let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
+        schedulePoll()
+    }
+
+    var settings: AppSettings { store.settings }
+    var changeCount: Int { pasteboard.changeCount }
+    @ObservationIgnored var checkQueueClipboard: (() -> Void)?
+    @ObservationIgnored var collectText: ((String) -> Void)? {
+        didSet {
+            if timer != nil, (oldValue == nil) != (collectText == nil) { schedulePoll() }
+        }
+    }
+
+    private func schedulePoll() {
+        timer?.invalidate()
+        let timer = Timer(timeInterval: collectText == nil ? 0.5 : 0.075, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.poll() }
         }
-        timer.tolerance = 0.1
+        timer.tolerance = collectText == nil ? 0.1 : 0.01
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
     }
@@ -248,6 +262,7 @@ final class ClipboardMonitor {
     }
 
     func poll(now: Date = .now) {
+        checkQueueClipboard?()
         if case .until(let deadline) = pause, deadline <= now {
             setPause(.none)
             return
@@ -291,6 +306,7 @@ final class ClipboardMonitor {
                     }
                     return
                 }
+                collectText?(text)
             }
             try store.capture(payload)
         } catch { store.notify(error.localizedDescription) }
@@ -324,6 +340,20 @@ final class ClipboardMonitor {
         if accessPolicy() == .denied { throw CocoaError(.fileReadNoPermission) }
         defer { updateAccessState() }
         return pasteboard.string(forType: .string)
+    }
+
+    // Another writer may republish our text with different pasteboard metadata.
+    // Suppress that echo in history only after verifying a stable snapshot.
+    func unchangedQueueTextCount(_ expected: String) -> Int? {
+        let count = pasteboard.changeCount
+        guard pause == .none, captureSuspensions == 0, accessPolicy() == .allowed,
+              !shouldSkipHistory(), let types = pasteboard.types,
+              !types.contains(.fileURL), !types.contains(.png), !types.contains(.tiff),
+              pasteboard.pasteboardItems?.count == 1,
+              pasteboard.string(forType: .string) == expected,
+              pasteboard.changeCount == count else { return nil }
+        tracker.didWrite(changeCount: count)
+        return count
     }
 
     func copyTextWithoutHistory(_ text: String) throws {

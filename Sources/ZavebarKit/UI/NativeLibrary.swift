@@ -374,6 +374,8 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
             return
         }
         switch command {
+        case .enqueue where snapshot.canQueue:
+            controller.pasteQueue.show(adding: rows.filter { snapshot.ids.contains($0.id) }.map(\.body))
         case .delete: delete(snapshot.ids)
         case .star where !snapshot.trash: toggleFavorite(snapshot.ids)
         case .restore where snapshot.trash: restore(snapshot.ids)
@@ -447,6 +449,7 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
         switch command {
         case .restore: restore([id])
         case .delete: delete([id])
+        case .enqueue: controller.pasteQueue.show(adding: [record.body])
         case .copy: controller.copyRecordContents(record, origin: .manager)
         case .preview: controller.preview(record, origin: .manager)
         case .pin:

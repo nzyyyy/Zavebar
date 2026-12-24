@@ -249,6 +249,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         add(uiText("打开内容库", "Open Library"), #selector(showManager), key: "0")
         add(uiText("新建桌面便签", "New Desktop Note"), #selector(newDesktopNote))
         menu.addItem(.separator())
+        add(uiText("连续复制", "Copy Queue"), #selector(showCopyQueue))
         if let label = controller?.clipboard.pauseLabel {
             menu.addItem(.sectionHeader(title: label))
             add(uiText("恢复记录", "Resume Recording"), #selector(resumeRecording))
@@ -358,6 +359,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         return true
     }
 
+    @objc private func showCopyQueue() { controller?.pasteQueue.show() }
     @objc private func pauseBriefly() { controller?.clipboard.setPause(.until(.now.addingTimeInterval(900))) }
     @objc private func pauseIndefinitely() { controller?.clipboard.setPause(.indefinite) }
     @objc private func resumeRecording() { controller?.clipboard.setPause(.none) }

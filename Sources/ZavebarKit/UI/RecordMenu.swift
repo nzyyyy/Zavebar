@@ -6,12 +6,14 @@ struct LibraryBatch: Equatable {
     let favorites: Set<UUID>
     let permanent: Set<UUID>
     let trash: Bool
+    let canQueue: Bool
 
     init(_ records: [LibraryRecord], trash: Bool) {
         ids = Set(records.map(\.id))
         favorites = Set(records.filter(\.isFavorite).map(\.id))
         permanent = Set(records.filter { !$0.isProtected }.map(\.id))
         self.trash = trash
+        canQueue = !trash && records.allSatisfy { $0.kind == .text && $0.deletedAt == nil }
     }
 
     var actionTitle: String {
@@ -32,7 +34,7 @@ struct LibraryBatch: Equatable {
 @MainActor
 final class RecordMenu: NSObject {
     enum Command: String {
-        case restore, delete, copy, convert, star
+        case restore, delete, copy, convert, star, enqueue
         case preview = "open-preview", pin = "pin-record", save = "save-image", index = "index-image"
         case open = "open-file", reveal = "reveal-file", path = "copy-path"
         case edit = "open-native-note", desktop = "desktop-note"
@@ -64,6 +66,7 @@ final class RecordMenu: NSObject {
         if let batch {
             menu.addItem(withTitle: uiText("已选择 \(batch.ids.count) 项", "Selected: \(batch.ids.count)"), action: nil, keyEquivalent: "").isEnabled = false
             menu.addItem(.separator())
+            if batch.canQueue { add(uiText("加入粘贴队列", "Add to Paste Queue"), .enqueue) }
             add(batch.actionTitle, batch.trash ? .restore : .star)
             menu.addItem(.separator())
             add(batch.deleteTitle, .delete)
@@ -81,7 +84,9 @@ final class RecordMenu: NSObject {
             add(uiText("贴到桌面", "Pin to Desktop"), .pin)
         }
         switch record.kind {
-        case .text: add(uiText("转为便签", "Convert to Note"), .convert)
+        case .text:
+            add(uiText("加入粘贴队列", "Add to Paste Queue"), .enqueue)
+            add(uiText("转为便签", "Convert to Note"), .convert)
         case .image:
             add(uiText("图片另存为…", "Save Image As…"), .save)
             add(record.ocrStateRaw == nil ? uiText("识别文字并加入搜索", "Recognize and Index Text") : uiText("重新识别文字", "Recognize Text Again"), .index)

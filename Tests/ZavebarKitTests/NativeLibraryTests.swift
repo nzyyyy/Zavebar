@@ -842,7 +842,7 @@ extension NativeLibraryTests {
         let text = try env.store.capture(.text("菜单测试"), favorite: true)
         let menu = RecordMenu()
         let items = menu.makeMenu(for: text).items
-        #expect(items.compactMap { $0.representedObject as? String } == ["copy", "open-preview", "pin-record", "convert", "star", "delete"])
+        #expect(items.compactMap { $0.representedObject as? String } == ["copy", "open-preview", "pin-record", "enqueue", "convert", "star", "delete"])
         #expect(items.contains { $0.title == uiText("取消收藏", "Unfavorite") })
         try #require(env.store.delete(text))
         #expect(menu.makeMenu(for: text).items.map(\.title) == [uiText("恢复", "Restore"), uiText("永久删除…", "Delete Permanently…")])

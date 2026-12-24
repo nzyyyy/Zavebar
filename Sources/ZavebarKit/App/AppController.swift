@@ -62,6 +62,7 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
 
     let store: LibraryStore
     let clipboard: ClipboardMonitor
+    @ObservationIgnored lazy var pasteQueue = ClipboardQueue(clipboard: clipboard)
     let settings: AppSettings
     let loginItems: LoginItemSettings
     let hotKey = GlobalHotKey()
@@ -267,6 +268,7 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
         floatingBall?.hide()
         floatingBall = nil
         captureTools.stop()
+        pasteQueue.close()
         clipboard.stop()
         cleanupTimer?.invalidate()
         copyFeedbackTask?.cancel()

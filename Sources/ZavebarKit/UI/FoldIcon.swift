@@ -28,6 +28,7 @@ struct FoldIcon: View {
         case "checkmark.square.fill":
             paint = #"fill="black" fill-rule="evenodd""#
         case "checkmark", "checkmark.circle", "square",
+             "queue.reverse", "queue.skip", "queue.next",
              "chevron.left", "chevron.right", "chevron.up", "chevron.down",
              "arrow.up", "arrow.down", "arrow.uturn.backward", "arrow.uturn.forward", "arrow.clockwise",
              "arrow.up.right", "arrow.up.forward.app", "arrow.up.left.and.arrow.down.right",
@@ -73,6 +74,9 @@ struct FoldIcon: View {
         case "pin", "pin.fill": "M10 3h10v10l-3-1-5 5 1 4L3 11l4 1 5-5zM8 16l-5 5"
         case "eye", "rectangle.split.3x1", "macwindow": "M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"
         case "bolt", "list.bullet.rectangle": "M13 2L4 14h7l-1 8 10-13h-8z"
+        case "queue.reverse": "M7 20V4l-4 4m4-4 4 4M17 4v16l4-4m-4 4-4-4"
+        case "queue.skip": "M4 12h12M10 6l6 6-6 6M20 5v14"
+        case "queue.next": "M4 12h15M13 6l6 6-6 6"
         case "chevron.left": "M15 5l-7 7 7 7"
         case "arrow.uturn.backward": "M21 18v-4q0-6-6-6H3m6-5-6 5 6 5"
         case "arrow.up.left.and.arrow.down.right": "M4 11V4h7M4 4l6 6m4 4 6 6M13 20h7v-7"
