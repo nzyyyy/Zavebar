@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.2](https://github.com/nzyyyy/Zavebar/releases/tag/v0.1.2)
+
+- Collect text and links in Copy Queue or add selected items from Library. With Input Monitoring enabled, each ⌘V advances the queue. Pause, go back or skip from the panel or floating bar.
+- Filter clipboard history by source app, clipboard markers or text patterns. These filters are off by default.
+- Identify and resolve global shortcut conflicts during setup and in Settings.
+
 ## [0.1.1](https://github.com/nzyyyy/Zavebar/releases/tag/v0.1.1)
 
 - Press Enter in the translation input to translate or Shift+Enter to start a new line. Click × to clear the input.
