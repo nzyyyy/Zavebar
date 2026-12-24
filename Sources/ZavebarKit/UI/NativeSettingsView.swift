@@ -222,6 +222,14 @@ struct NativeSettingsView: View {
                 Text(message).foregroundStyle(style.muted).padding(.bottom, 10)
             }
             if model.page == .permissionSetup {
+                if controller.hotKey.registeredShortcut(for: .quickPanel) == nil {
+                    HStack {
+                        Text(HotKeyAction.quickPanel.title).fontWeight(.semibold)
+                        Spacer()
+                        shortcutControl(.quickPanel)
+                    }
+                    .padding(.bottom, 10)
+                }
                 HStack(spacing: 10) {
                     if let shortcut = controller.hotKey.registeredShortcut(for: .quickPanel) {
                         Text(uiText("快捷面板  \(shortcut.label)", "Quick Panel  \(shortcut.label)")).foregroundStyle(style.muted)
@@ -928,14 +936,31 @@ struct NativeSettingsView: View {
     }
 
     private func shortcutControl(_ action: HotKeyAction) -> some View {
-        let label = model.recordingAction == action ? uiText("请按快捷键…", "Press shortcut…") : controller.settings.shortcut(for: action).label
+        let recording = model.recordingAction == action
+        let registered = controller.hotKey.registeredShortcut(for: action)
+        let label = registered?.label ?? controller.settings.shortcut(for: action).label
         return VStack(alignment: .trailing, spacing: 4) {
-            Button(label) { model.beginRecording(action) }
+            HStack(spacing: 6) {
+                if !recording, registered == nil {
+                    Text(label).font(.system(size: 12, design: .monospaced)).foregroundStyle(style.muted)
+                    if action == .quickPanel, let suggestion = model.quickPanelSuggestion {
+                        Button(uiText("尝试 \(suggestion.label)", "Try \(suggestion.label)")) {
+                            model.tryQuickPanelSuggestion(suggestion)
+                        }
+                        .buttonStyle(SettingsButtonStyle())
+                    }
+                }
+                Button(recording ? uiText("请按快捷键…", "Press shortcut…") :
+                        registered == nil ? uiText("更换快捷键", "Change Shortcut") : label) {
+                    model.beginRecording(action)
+                }
                 .font(.system(size: 12, design: .monospaced))
                 .buttonStyle(SettingsButtonStyle())
-                .accessibilityLabel(uiText("录制\(action.title)快捷键，当前 \(label)", "Record shortcut for \(action.title), currently \(label)"))
-            if let conflict = model.shortcutError, conflict.action == action {
-                Text(conflict.message).font(.caption).foregroundStyle(theme.dangerColor)
+                .accessibilityLabel(recording ? uiText("请按快捷键", "Press shortcut") :
+                    uiText("录制\(action.title)快捷键，当前 \(label)", "Record shortcut for \(action.title), currently \(label)"))
+            }
+            if let message = model.shortcutWarning(for: action) {
+                Text(message).font(.caption).foregroundStyle(theme.dangerColor)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

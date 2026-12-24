@@ -38,7 +38,7 @@ enum HotKeyAction: UInt32, CaseIterable, Identifiable {
     }
 }
 
-@MainActor
+@MainActor @Observable
 final class GlobalHotKey {
     private var references: [HotKeyAction: (reference: EventHotKeyRef, shortcut: HotKeyCombination, id: UInt32)] = [:]
     private var nextID: UInt32 = 0
@@ -86,6 +86,10 @@ final class GlobalHotKey {
                 }
             }
         }
+    }
+
+    func owner(of shortcut: HotKeyCombination) -> HotKeyAction? {
+        references.first { $0.value.shortcut.matches(shortcut) }?.key
     }
 
     func register(_ action: HotKeyAction, shortcut: HotKeyCombination) throws {

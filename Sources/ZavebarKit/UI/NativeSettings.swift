@@ -47,6 +47,7 @@ final class NativeSettingsController: NSObject, SettingsWindowHost, NSWindowDele
 
     var selectedEngine: TranslationEngineID?
     var shortcutError: (action: HotKeyAction, message: String)?
+    private var failedSuggestions: Set<UInt32> = []
     var recordingAction: HotKeyAction?
     var editor: Editor?
     var editorDirty = false
@@ -254,6 +255,7 @@ final class NativeSettingsController: NSObject, SettingsWindowHost, NSWindowDele
         window.ignoresMouseEvents = false
         window.makeFirstResponder(nil)
         recordingAction = nil
+        shortcutError = nil
         if editor != nil { finishEditing() }
     }
 
@@ -290,7 +292,7 @@ final class NativeSettingsController: NSObject, SettingsWindowHost, NSWindowDele
             guard let self else { return }
             finishEditing()
             selectedEngine = target == .engineDetail ? engine ?? selectedEngine : nil
-            if page != target { recordingAction = nil }
+            if page != target { recordingAction = nil; shortcutError = nil }
             if target == .history || target == .imageOCR, page != .history, page != .imageOCR { syncHistoryDrafts() }
             if showingPermissions && target != page {
                 permissions.stop()
@@ -456,6 +458,7 @@ final class NativeSettingsController: NSObject, SettingsWindowHost, NSWindowDele
     func beginRecording(_ action: HotKeyAction) {
         errorMessage = nil
         window.makeFirstResponder(nil)
+        shortcutError = nil
         recordingAction = action
     }
 
@@ -481,17 +484,56 @@ final class NativeSettingsController: NSObject, SettingsWindowHost, NSWindowDele
         if flags.contains(.command) { modifiers |= UInt32(cmdKey); label += "⌘" }
         guard let key = Self.keyLabel(for: event) else { return true }
         let combination = HotKeyCombination(code: UInt32(event.keyCode), modifiers: modifiers, label: label + key)
-        recordingAction = nil
-        if controller.changeHotKey(combination, for: action) {
-            shortcutError = nil
-        } else {
-            let owner = HotKeyAction.allCases.first {
-                $0 != action && controller.hotKey.registeredShortcut(for: $0)?.matches(combination) == true
-            }
-            let reason = owner.map { uiText("快捷键已用于「\($0.title)」", "Shortcut already used for “\($0.title)”") } ?? uiText("快捷键被占用或不受支持", "Shortcut in use or unsupported")
-            shortcutError = (action, reason + uiText("，已保留原组合。", ". Previous shortcut kept."))
-        }
+        recordShortcut(combination)
         return true
+    }
+
+    func shortcutWarning(for action: HotKeyAction) -> String? {
+        if recordingAction == action { return nil }
+        if let shortcutError, shortcutError.action == action { return shortcutError.message }
+        guard controller.hotKey.registeredShortcut(for: action) == nil else { return nil }
+        return conflictReason(controller.settings.shortcut(for: action))
+    }
+
+    private func conflictReason(_ shortcut: HotKeyCombination) -> String {
+        if let owner = controller.hotKey.owner(of: shortcut) {
+            return uiText("快捷键已用于「\(owner.title)」", "Shortcut already used for “\(owner.title)”")
+        }
+        return uiText("快捷键被占用或不受支持", "Shortcut in use or unsupported")
+    }
+
+    var quickPanelSuggestion: HotKeyCombination? {
+        guard controller.hotKey.registeredShortcut(for: .quickPanel) == nil else { return nil }
+        let choices = [
+            HotKeyAction.quickPanel.defaultShortcut,
+            HotKeyCombination(code: 49, modifiers: UInt32(controlKey | shiftKey), label: "⌃⇧Space"),
+            HotKeyCombination(code: 49, modifiers: UInt32(controlKey | optionKey | shiftKey), label: "⌃⌥⇧Space")
+        ]
+        return choices.first { candidate in
+            !failedSuggestions.contains(candidate.modifiers) &&
+            !HotKeyAction.allCases.contains { controller.settings.shortcut(for: $0).matches(candidate) }
+        }
+    }
+
+    func tryQuickPanelSuggestion(_ shortcut: HotKeyCombination) {
+        if !applyShortcut(shortcut, for: .quickPanel) { failedSuggestions.insert(shortcut.modifiers) }
+    }
+
+    func recordShortcut(_ shortcut: HotKeyCombination) {
+        guard let action = recordingAction else { return }
+        recordingAction = nil
+        _ = applyShortcut(shortcut, for: action)
+    }
+
+    private func applyShortcut(_ shortcut: HotKeyCombination, for action: HotKeyAction) -> Bool {
+        if controller.changeHotKey(shortcut, for: action) {
+            shortcutError = nil
+            return true
+        }
+        let kept = controller.hotKey.registeredShortcut(for: action) != nil
+        let suffix = kept ? uiText("，已保留原组合。", ". Previous shortcut kept.") : uiText("，请换一个组合。", ". Choose another shortcut.")
+        shortcutError = (action, shortcut.label + " · " + conflictReason(shortcut) + suffix)
+        return false
     }
 
     private static func keyLabel(for event: NSEvent) -> String? {

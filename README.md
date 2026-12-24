@@ -67,6 +67,8 @@ This produces an ad hoc signed app for local use. To launch at login, quit Zaveb
 2. Copy `Friday design review`, then copy `Meeting notes`.
 3. Press **⌃⌥Space**, type `Friday`, hover over the time on the matching row and click the Copy button. Switch to a text editor and press **⌘V**. You should get the first phrase.
 
+If **⌃⌥Space** is unavailable, choose **Change Shortcut** during setup or try the suggested combination. You can also click the menu bar icon to open the quick panel.
+
 Right-click the menu bar icon to open the full library (**Open Library**) or settings (**Settings…**).
 
 ## Shortcuts

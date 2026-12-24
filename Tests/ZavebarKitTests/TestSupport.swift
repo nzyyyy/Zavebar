@@ -18,7 +18,8 @@ struct TestEnvironment {
         try? FileManager.default.removeItem(at: root)
     }
 
-    init(loginItems: LoginItemSettings = LoginItemSettings(), clipboardAccess: (() -> ClipboardMonitor.AccessPolicy)? = nil) throws {
+    init(loginItems: LoginItemSettings = LoginItemSettings(), shortcuts: [HotKeyAction: HotKeyCombination] = [:],
+         clipboardAccess: (() -> ClipboardMonitor.AccessPolicy)? = nil) throws {
         _ = NSApplication.shared
         root = FileManager.default.temporaryDirectory
             .appendingPathComponent("ZavebarTest-" + UUID().uuidString, isDirectory: true)
@@ -26,6 +27,7 @@ struct TestEnvironment {
         suite = "ZavebarTest-\(UUID().uuidString)"
         defaults = try #require(UserDefaults(suiteName: suite))
         let settings = AppSettings(defaults: defaults)
+        for (action, shortcut) in shortcuts { settings.setShortcut(shortcut, for: action) }
         store = try LibraryStore(directory: root, settings: settings, inMemory: true)
         pasteboard = NSPasteboard(name: .init("ZavebarTest-\(UUID().uuidString)"))
         controller = AppController(store: store, settings: settings, pasteboard: pasteboard,

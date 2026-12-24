@@ -181,7 +181,15 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
         hotKey.onRelease = { [weak self] action in
             if action == .peekPins { self?.captureTools.endPinPeek() }
         }
-        hotKey.onPress = { [weak self] in self?.performShortcut($0) }
+        hotKey.onPress = { [weak self] action in
+            guard let self else { return }
+            if let host = windows.settingsHost as? NativeSettingsController, host.window.isKeyWindow,
+               host.isRecording, let shortcut = hotKey.registeredShortcut(for: action) {
+                host.recordShortcut(shortcut)
+                return
+            }
+            performShortcut(action)
+        }
         for action in HotKeyAction.allCases {
             do { try hotKey.register(action, shortcut: settings.shortcut(for: action)) }
             catch { store.notify("\(action.title)\(uiText("：", ": "))\(error.localizedDescription)") }
@@ -544,7 +552,8 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
         guard let button = statusItem?.button else { return }
         let label = clipboard.pauseLabel
         button.image = label == nil ? Self.statusIcon : Self.pausedIcon
-        button.toolTip = label ?? (uiText("打开快捷面板 · ", "Open Quick Panel · ") + settings.hotKeyLabel)
+        let shortcut = hotKey.registeredShortcut(for: .quickPanel)
+        button.toolTip = label ?? (uiText("打开快捷面板", "Open Quick Panel") + (shortcut.map { " · " + $0.label } ?? ""))
         button.setAccessibilityLabel(label.map { "Zavebar · " + $0 } ?? "Zavebar")
     }
 

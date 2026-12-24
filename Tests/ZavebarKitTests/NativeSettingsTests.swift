@@ -380,6 +380,51 @@ struct NativeSettingsTests {
         window.orderOut(nil)
     }
 
+    @Test func startupConflictsRemainVisibleUntilEachShortcutIsRepaired() throws {
+        let modifiers = UInt32(controlKey | optionKey | shiftKey | cmdKey)
+        let key = try availableCombination(modifiers: modifiers)
+        let occupied = HotKeyCombination(code: key.code, modifiers: modifiers, label: key.label)
+        let blocker = GlobalHotKey()
+        defer { blocker.stop() }
+        try blocker.register(.quickPanel, shortcut: occupied)
+        let env = try TestEnvironment(shortcuts: [.quickPanel: occupied, .screenshot: occupied])
+        defer { env.cleanUp() }
+        let controller = env.controller
+        controller.windows.showSettings(page: .permissionSetup)
+        let model = try #require(controller.windows.settingsHost as? NativeSettingsController)
+        model.window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+        model.window.contentView?.layoutSubtreeIfNeeded()
+        #expect(model.shortcutWarning(for: .quickPanel) != nil)
+        #expect(model.quickPanelSuggestion?.matches(occupied) == false)
+        model.beginRecording(.quickPanel)
+        model.cancelRecording()
+        #expect(model.shortcutWarning(for: .quickPanel) != nil)
+        model.beginRecording(.quickPanel)
+        model.recordShortcut(occupied)
+        #expect(controller.hotKey.registeredShortcut(for: .quickPanel) == nil)
+        #expect(model.shortcutError?.message.contains(uiText("已保留", "kept")) == false)
+        let free = try availableCombination(modifiers: modifiers)
+        let replacement = HotKeyCombination(code: free.code, modifiers: modifiers, label: free.label)
+        model.tryQuickPanelSuggestion(replacement)
+        #expect(controller.settings.shortcut(for: .quickPanel) == replacement)
+        #expect(model.shortcutWarning(for: .quickPanel) == nil)
+        #expect(model.quickPanelSuggestion == nil)
+        model.navigate(.capture)
+        #expect(model.shortcutWarning(for: .screenshot) != nil)
+        model.beginRecording(.screenshot)
+        model.recordShortcut(replacement)
+        #expect(model.shortcutError?.message.contains(HotKeyAction.quickPanel.title) == true)
+        #expect(controller.settings.shortcut(for: .screenshot) == occupied)
+        model.navigate(.general)
+        model.navigate(.capture)
+        #expect(model.shortcutWarning(for: .screenshot) != nil)
+        blocker.stop()
+        model.beginRecording(.screenshot)
+        model.recordShortcut(occupied)
+        #expect(model.shortcutWarning(for: .screenshot) == nil)
+        #expect(controller.hotKey.registeredShortcut(for: .screenshot) == occupied)
+    }
+
     @Test func recordsHotKeysCancelsAndSurfacesConflicts() async throws {
         let env = try TestEnvironment()
         defer { env.cleanUp() }
