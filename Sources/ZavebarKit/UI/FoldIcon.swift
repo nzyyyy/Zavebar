@@ -101,6 +101,7 @@ struct FoldIcon: View {
         case "arrow.clockwise": "M19 16a8 8 0 1 1 0-8l2 2M21 4v6h-6"
         case "clipboard": "M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6M9 16h4"
         case "mic": "M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 10v1a7 7 0 0 0 14 0v-1M12 18v4M8 22h8"
+        case "lock": "M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3"
         case "shield": "M12 2l9 4-1 9-8 7-8-7-1-9z"
         case "square": "M7 3h10q4 0 4 4v10q0 4-4 4H7q-4 0-4-4V7q0-4 4-4z"
         case "checkmark.square.fill": "M7 2h10q5 0 5 5v10q0 5-5 5H7q-5 0-5-5V7q0-5 5-5z M5 12l2-2 4 4 6-8 2 2-8 10z"

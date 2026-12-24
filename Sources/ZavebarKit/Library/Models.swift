@@ -359,6 +359,24 @@ enum DockMode: String, CaseIterable {
 final class AppSettings {
     private static let translationEntriesKey = "translationEngineEntries"
     @ObservationIgnored let defaults: UserDefaults
+    var ignoredClipboardMarkers: Set<ClipboardMarker> {
+        didSet { defaults.set(ignoredClipboardMarkers.map(\.rawValue), forKey: "ignoredClipboardMarkers") }
+    }
+    var clipboardTextFilter: ClipboardTextFilter {
+        didSet { defaults.set(try? JSONEncoder().encode(clipboardTextFilter), forKey: "clipboardTextFilter") }
+    }
+    var excludeClipboardApps: Bool {
+        didSet { defaults.set(excludeClipboardApps, forKey: "excludeClipboardApps") }
+    }
+    var excludedClipboardApps: [String] {
+        didSet {
+            defaults.set(excludedClipboardApps, forKey: "excludedClipboardApps")
+            disabledClipboardExclusions.formIntersection(excludedClipboardApps)
+        }
+    }
+    var disabledClipboardExclusions: Set<String> {
+        didSet { defaults.set(Array(disabledClipboardExclusions), forKey: "disabledClipboardExclusions") }
+    }
     var historyDays: Int { didSet { defaults.set(historyDays, forKey: "historyDays") } }
     var historyCount: Int { didSet { defaults.set(historyCount, forKey: "historyCount") } }
     var historyMegabytes: Int { didSet { defaults.set(historyMegabytes, forKey: "historyMegabytes") } }
@@ -402,6 +420,15 @@ final class AppSettings {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        ignoredClipboardMarkers = Set((defaults.stringArray(forKey: "ignoredClipboardMarkers") ?? []).compactMap(ClipboardMarker.init(rawValue:)))
+        clipboardTextFilter = defaults.data(forKey: "clipboardTextFilter")
+            .flatMap { try? JSONDecoder().decode(ClipboardTextFilter.self, from: $0) }
+            ?? ClipboardTextFilter(legacy: defaults.stringArray(forKey: "clipboardTextFilters"))
+        excludeClipboardApps = defaults.bool(forKey: "excludeClipboardApps")
+        let apps = defaults.stringArray(forKey: "excludedClipboardApps") ?? []
+        excludedClipboardApps = apps
+        disabledClipboardExclusions = Set(defaults.stringArray(forKey: "disabledClipboardExclusions") ?? [])
+            .intersection(apps)
         interfaceLanguage = defaults.string(forKey: "interfaceLanguage").flatMap(AppLanguage.init(rawValue:)) ?? .system
         dockMode = defaults.string(forKey: "dockMode").flatMap(DockMode.init(rawValue:))
             ?? (defaults.object(forKey: "showInDock") as? Bool == true ? .always : .automatic)

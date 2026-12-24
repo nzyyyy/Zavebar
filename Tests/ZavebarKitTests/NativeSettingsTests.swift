@@ -884,7 +884,7 @@ struct NativeSettingsTests {
         let model = try #require(controller.windows.settingsHost as? NativeSettingsController)
 
         let pages: [SettingsPage] = [
-            .general, .permissions, .permissionSetup, .history, .imageOCR, .capture, .translate, .appearance, .annotation,
+            .general, .permissions, .permissionSetup, .history, .privacy, .imageOCR, .capture, .translate, .appearance, .annotation,
             .annotationGeneral, .tools, .style, .behavior, .palette, .shortcuts, .engines,
         ]
         for page in pages {
@@ -911,6 +911,13 @@ struct NativeSettingsTests {
         model.finishEditing()
         #expect(model.page == .engines)
 
+        controller.settings.clipboardTextFilter.enabled = true
+        controller.settings.excludeClipboardApps = true
+        controller.settings.excludedClipboardApps = ["test.missing-app", "test.disabled-app"]
+        controller.settings.disabledClipboardExclusions = ["test.disabled-app"]
+        controller.settings.ignoredClipboardMarkers = [.concealed]
+        model.navigate(.privacy)
+        window.setContentSize(window.contentMinSize)
         for theme in WorkspaceTheme.allCases {
             controller.changeWorkspaceTheme(theme)
             window.contentView?.layoutSubtreeIfNeeded()

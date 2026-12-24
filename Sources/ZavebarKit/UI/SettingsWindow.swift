@@ -1,7 +1,7 @@
 import AppKit
 
 enum SettingsPage: String {
-    case general, history, imageOCR, capture, translate, appearance, permissions, permissionSetup
+    case general, history, privacy, imageOCR, capture, translate, appearance, permissions, permissionSetup
     case annotation, annotationGeneral, tools, style, behavior, palette, shortcuts
     case engines, engineDetail, addModel, editModel, credentials
 

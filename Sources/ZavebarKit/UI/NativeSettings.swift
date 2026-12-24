@@ -423,6 +423,25 @@ final class NativeSettingsController: NSObject, SettingsWindowHost, NSWindowDele
     func openLoginSettings() { controller.loginItems.openSystemSettings() }
     func openClipboardSettings() { ClipboardMonitor.openClipboardSettings() }
     func openAccessibilitySettings() { controller.captureTools.openAccessibilitySettings() }
+    func chooseExcludedApps() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.applicationBundle]
+        panel.allowsMultipleSelection = true
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.prompt = uiText("添加", "Add")
+        panel.beginSheetModal(for: window) { [weak self] result in
+            guard let self, result == .OK else { return }
+            let settings = controller.settings
+            for url in panel.urls {
+                guard let id = Bundle(url: url)?.bundleIdentifier, !id.isEmpty else {
+                    controller.store.notify(uiText("无法识别应用", "Could not identify app") + " · " + url.lastPathComponent, surface: .settings)
+                    continue
+                }
+                if !settings.excludedClipboardApps.contains(id) { settings.excludedClipboardApps.append(id) }
+            }
+        }
+    }
+
     func resumeClipboard() { controller.clipboard.resumeByUser() }
 
     // MARK: - Appearance
@@ -744,6 +763,7 @@ final class NativeSettingsController: NSObject, SettingsWindowHost, NSWindowDele
         switch page {
         case .permissionSetup: uiText("设置 Zavebar 权限", "Set Up Zavebar Permissions")
         case .permissions: uiText("权限管理", "Permissions")
+        case .privacy: uiText("隐私", "Privacy")
         case .general: uiText("通用", "General")
         case .history: uiText("剪贴板历史", "Clipboard History")
         case .imageOCR: uiText("图片文字识别", "Image Text Recognition")

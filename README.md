@@ -59,7 +59,7 @@ open dist/Zavebar.app
 This produces an ad hoc signed app for local use. To launch at login, quit Zavebar, move the app to Applications, reopen it there and turn on **Settings → General → Launch at Login**.
 
 > [!IMPORTANT]
-> Clipboard history can include passwords and verification codes. Zavebar does not filter them automatically or provide an app lock. Copy harmless text before enabling history. Read [what is stored and how to remove it](PRIVACY.md).
+> Clipboard history can include passwords and verification codes. Settings → Privacy lets you skip marked items, toggle exclusions for individual apps and filter text locally with editable regular expressions. Text filtering is off by default. Enable it to manage four presets and add your own rules. Each rule or app has a switch on the left and actions on the right. These filters can miss secrets. There is no app lock. Copy harmless text before enabling history. Read [what is stored and how to remove it](PRIVACY.md).
 
 ## Try it
 

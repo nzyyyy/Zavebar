@@ -2,6 +2,7 @@ import SwiftUI
 
 struct NativeSettingsView: View {
     let model: NativeSettingsController
+    @State private var editingRule: ClipboardTextRule?
     @State private var confirmingBackfill = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var navigationStep = 0
@@ -21,7 +22,7 @@ struct NativeSettingsView: View {
 
     private let settingsTabs: [(page: SettingsPage, symbol: String)] = [
         (.general, "gearshape"), (.history, "doc.on.clipboard"), (.capture, "crop"),
-        (.translate, "character.bubble"), (.appearance, "sun.max"), (.permissions, "shield"),
+        (.translate, "character.bubble"), (.appearance, "sun.max"), (.privacy, "lock"), (.permissions, "shield"),
     ]
 
     private let annotationPages: [SettingsPage] = [.annotationGeneral, .tools, .style, .behavior, .palette, .shortcuts]
@@ -187,6 +188,7 @@ struct NativeSettingsView: View {
         case .permissionSetup, .permissions: permissionContent
         case .general: generalContent
         case .history: historyContent
+        case .privacy: privacyContent
         case .imageOCR: imageOCRContent
         case .capture: captureContent
         case .translate: translateContent
@@ -323,6 +325,99 @@ struct NativeSettingsView: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder private var privacyContent: some View {
+        let settings = controller.settings
+        settingGroup {
+            markerRow(.concealed, uiText("忽略敏感内容", "Ignore sensitive items"),
+                      uiText("跳过密码管理器等应用标记为机密的内容", "Skip items marked as confidential by password managers and other apps."))
+            markerRow(.transient, uiText("忽略临时内容", "Ignore temporary items"),
+                      uiText("跳过快捷短语、划词翻译等工具临时使用的剪贴板内容", "Skip temporary clipboard items used by text expanders and selection translation tools."))
+            markerRow(.generated, uiText("忽略自动生成的内容", "Ignore auto-generated items"),
+                      uiText("跳过应用标记为自动写入的内容，如自动复制的截图或译文", "Skip items marked as automatically copied, such as screenshots or translations."), last: true)
+        }
+        settingGroup {
+            let title = uiText("文本过滤", "Text filtering")
+            let filter = settings.clipboardTextFilter
+            formRow(title, hint: uiText("在本机匹配正则表达式，命中任一规则就跳过整条文本。",
+                                         "Skip the entire text if any enabled regular expression matches locally.")) {
+                toggleControl(title: title, value: filter.enabled) { settings.clipboardTextFilter.enabled = $0 }
+            }
+            if filter.enabled {
+                privacyList(uiText("添加规则", "Add Rule"), add: { editingRule = ClipboardTextRule() }) {
+                    ForEach(filter.rules) { rule in
+                        PrivacyItemRow(title: rule.title, enabled: rule.enabled, toggle: { enabled in
+                            if let index = settings.clipboardTextFilter.rules.firstIndex(where: { $0.id == rule.id }) {
+                                settings.clipboardTextFilter.rules[index].enabled = enabled
+                            }
+                        }, edit: { editingRule = rule }, remove: {
+                            settings.clipboardTextFilter.rules.removeAll { $0.id == rule.id }
+                        })
+                    }
+                }
+            }
+        }
+        .sheet(item: $editingRule) { rule in
+            ClipboardRuleEditor(settings: settings, draft: rule)
+        }
+        settingGroup {
+            let title = uiText("排除指定应用", "Exclude apps")
+            formRow(title, hint: uiText("根据来源标记和前台应用判断，快速切换或后台复制时可能不准确。",
+                                         "Uses source tags and the active app. App switches and background copies may be misidentified.")) {
+                toggleControl(title: title, value: settings.excludeClipboardApps) { settings.excludeClipboardApps = $0 }
+            }
+            if settings.excludeClipboardApps {
+                privacyList(uiText("添加应用", "Add Apps"), add: model.chooseExcludedApps) {
+                    ForEach(settings.excludedClipboardApps, id: \.self) { id in
+                        excludedAppRow(id)
+                    }
+                }
+            }
+        }
+    }
+
+    private func privacyList<Rows: View>(_ title: String, add: @escaping () -> Void, @ViewBuilder rows: () -> Rows) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            rows()
+            Button(action: add) {
+                HStack(spacing: 6) {
+                    FoldIcon("plus", size: 15)
+                    Text(title).font(.system(size: 12, weight: .medium))
+                }
+                .padding(.horizontal, 6)
+                .frame(height: 28)
+            }
+            .buttonStyle(PrivacyActionStyle())
+            .padding(.leading, 4)
+            .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
+        }
+        .background(theme.surface.opacity(0.7), in: RoundedRectangle(cornerRadius: 9))
+        .padding(.horizontal, 12)
+        .padding(.bottom, 12)
+    }
+
+    private func markerRow(_ marker: ClipboardMarker, _ title: String, _ hint: String, last: Bool = false) -> some View {
+        let settings = controller.settings
+        return formRow(title, hint: hint, last: last) {
+            toggleControl(title: title, value: settings.ignoredClipboardMarkers.contains(marker)) { enabled in
+                if enabled { settings.ignoredClipboardMarkers.insert(marker) }
+                else { settings.ignoredClipboardMarkers.remove(marker) }
+            }
+        }
+    }
+
+    private func excludedAppRow(_ id: String) -> some View {
+        let settings = controller.settings
+        let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
+        let name = url.map { FileManager.default.displayName(atPath: $0.path) } ?? id
+        return PrivacyItemRow(title: name, appID: id, appURL: url, enabled: !settings.disabledClipboardExclusions.contains(id),
+                              toggle: { enabled in
+            if enabled { settings.disabledClipboardExclusions.remove(id) }
+            else { settings.disabledClipboardExclusions.insert(id) }
+        }, remove: {
+            settings.excludedClipboardApps.removeAll { $0 == id }
+        })
     }
 
     private var historyContent: some View {
@@ -1207,6 +1302,132 @@ private struct FieldGeometry: ViewModifier {
     }
 }
 
+private struct PrivacyItemRow: View {
+    let title: String
+    var appID: String?
+    var appURL: URL?
+    let enabled: Bool
+    let toggle: @MainActor (Bool) -> Void
+    var edit: (() -> Void)?
+    let remove: () -> Void
+    @Environment(\.workspaceTheme) private var theme
+    @State private var confirmingRemoval = false
+
+    var body: some View {
+        let removal = appID == nil ? uiText("删除规则", "Delete rule") : uiText("移除应用", "Remove app")
+        HStack(spacing: 8) {
+            Toggle("", isOn: Binding(get: { enabled }, set: { toggle($0) }))
+                .labelsHidden()
+                .toggleStyle(FoldSwitch(compact: true))
+                .accessibilityLabel(appID == nil ? title : uiText("排除 ", "Exclude ") + title)
+            if let appURL {
+                Image(nsImage: NSWorkspace.shared.icon(forFile: appURL.path)).resizable().frame(width: 20, height: 20)
+                    .accessibilityHidden(true)
+            }
+            Text(title).font(.system(size: 13)).foregroundStyle(enabled ? theme.ink : theme.muted)
+                .lineLimit(1).help(appID ?? title)
+            Spacer(minLength: 0)
+            HStack(spacing: 2) {
+                if let edit {
+                    Button(action: edit) { FoldIcon("pencil", size: 16) }
+                        .buttonStyle(PrivacyActionStyle())
+                        .help(uiText("编辑规则", "Edit rule"))
+                        .accessibilityLabel(uiText("编辑规则 ", "Edit rule ") + title)
+                }
+                Button {
+                    if appID == nil { confirmingRemoval = true }
+                    else { remove() }
+                } label: { FoldIcon("trash", size: 16) }
+                .buttonStyle(PrivacyActionStyle(destructive: true))
+                .help(removal)
+                .accessibilityLabel(removal + " " + title)
+                .popover(isPresented: $confirmingRemoval) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text(uiText("删除「\(title)」？", "Delete “\(title)”?"))
+                            .fixedSize(horizontal: false, vertical: true)
+                        HStack {
+                            Spacer()
+                            Button(uiText("取消", "Cancel")) { confirmingRemoval = false }
+                                .buttonStyle(SettingsButtonStyle()).keyboardShortcut(.cancelAction)
+                            Button(uiText("删除", "Delete")) {
+                                confirmingRemoval = false
+                                remove()
+                            }.buttonStyle(SettingsButtonStyle(destructive: true))
+                        }
+                    }.padding(14).frame(width: 244).workspaceTheme(theme)
+                }
+            }
+        }
+        .padding(.leading, 10)
+        .padding(.trailing, 6)
+        .frame(minHeight: 40)
+        .overlay(alignment: .bottom) { Rectangle().fill(theme.line).frame(height: 1).padding(.horizontal, 10) }
+    }
+}
+
+private struct PrivacyActionStyle: ButtonStyle {
+    var destructive = false
+    @Environment(\.workspaceTheme) private var theme
+    @State private var hovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        let active = hovered || configuration.isPressed
+        let color = destructive ? theme.dangerColor : theme.accent
+        configuration.label
+            .frame(minWidth: 28, minHeight: 28)
+            .foregroundStyle(active ? color : theme.muted)
+            .background(color.opacity(configuration.isPressed ? 0.2 : hovered ? 0.12 : 0), in: RoundedRectangle(cornerRadius: 6))
+            .contentShape(Rectangle())
+            .onHover { hovered = $0 }
+    }
+}
+
+private struct ClipboardRuleEditor: View {
+    let settings: AppSettings
+    @State var draft: ClipboardTextRule
+    @Environment(\.dismiss) private var dismiss
+
+    private var existing: Bool { settings.clipboardTextFilter.rules.contains { $0.id == draft.id } }
+
+    var body: some View {
+        let valid = draft.expression != nil
+        VStack(alignment: .leading, spacing: 12) {
+            Text(existing ? uiText("编辑规则", "Edit Rule") : uiText("添加规则", "Add Rule")).font(.headline)
+            TextField(uiText("规则名称", "Rule name"), text: $draft.name)
+            Text(uiText("正则表达式", "Regular expression")).font(.subheadline)
+            TextEditor(text: $draft.pattern)
+                .font(.system(.body, design: .monospaced))
+                .accessibilityLabel(uiText("正则表达式", "Regular expression"))
+                .frame(height: 136)
+                .overlay(RoundedRectangle(cornerRadius: 5).stroke(.secondary.opacity(0.35)))
+            if !valid && !draft.pattern.isEmpty {
+                Text(uiText("正则表达式无效，请检查后再保存。", "Enter a valid regular expression to save."))
+                    .foregroundStyle(.red)
+            }
+            HStack {
+                Spacer()
+                Button(uiText("取消", "Cancel")) { dismiss() }
+                    .buttonStyle(SettingsButtonStyle()).keyboardShortcut(.cancelAction)
+                Button(uiText("保存", "Save")) {
+                    draft.name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if draft.name == ClipboardTextPreset(rawValue: draft.id)?.title { draft.name = "" }
+                    if let index = settings.clipboardTextFilter.rules.firstIndex(where: { $0.id == draft.id }) {
+                        settings.clipboardTextFilter.rules[index] = draft
+                    } else {
+                        settings.clipboardTextFilter.rules.append(draft)
+                    }
+                    dismiss()
+                }
+                .buttonStyle(SettingsButtonStyle(prominent: true)).keyboardShortcut(.defaultAction)
+                .disabled(!valid || draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(20)
+        .frame(width: 450)
+        .onAppear { draft.name = draft.title }
+    }
+}
+
 private struct SettingsButtonStyle: ButtonStyle {
     var prominent = false
     var destructive = false
@@ -1254,14 +1475,15 @@ private struct DestinationRowButtonStyle: ButtonStyle {
 }
 
 private struct FoldSwitch: ToggleStyle {
+    var compact = false
     @Environment(\.workspaceTheme) private var theme
 
     func makeBody(configuration: Configuration) -> some View {
         Button { configuration.isOn.toggle() } label: {
             RoundedRectangle(cornerRadius: 4)
                 .fill(configuration.isOn ? theme.darkInk : .white)
-                .frame(width: 12, height: 12)
-                .frame(width: 26, alignment: configuration.isOn ? .trailing : .leading)
+                .frame(width: compact ? 10 : 12, height: compact ? 10 : 12)
+                .frame(width: compact ? 22 : 26, alignment: configuration.isOn ? .trailing : .leading)
                 .padding(3)
                 .background(configuration.isOn ? theme.detail : Color(nsColor: WorkspaceTheme.Palette.color(0x938c9c)),
                             in: RoundedRectangle(cornerRadius: 6))

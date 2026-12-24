@@ -21,6 +21,209 @@ struct ClipboardMonitorTests {
         #expect(tracker.shouldCapture(changeCount: 4) == false)
     }
 
+    @Test func clipboardPrivacyDefaultsOffAndRetainsExclusionsWhenDisabled() {
+        let defaults = MemoryDefaults()
+        let settings = AppSettings(defaults: defaults)
+        #expect(!settings.clipboardTextFilter.enabled)
+        #expect(settings.clipboardTextFilter.rules.count == 4)
+        #expect(settings.clipboardTextFilter.rules.filter { !$0.enabled }.map(\.id) == ["digits"])
+        defaults.set(["digits", "privateKey"], forKey: "clipboardTextFilters")
+        #expect(settings.ignoredClipboardMarkers.isEmpty)
+        #expect(!settings.excludeClipboardApps)
+        #expect(settings.excludedClipboardApps.isEmpty)
+        settings.ignoredClipboardMarkers = [.concealed, .generated]
+        settings.excludeClipboardApps = true
+        settings.excludedClipboardApps = ["test.private"]
+        let restored = AppSettings(defaults: defaults)
+        #expect(restored.ignoredClipboardMarkers == [.concealed, .generated])
+        #expect(restored.clipboardTextFilter.enabled)
+        #expect(restored.clipboardTextFilter.rules.filter(\.enabled).map(\.id) == ["digits", "privateKey"])
+        #expect(restored.excludeClipboardApps)
+        #expect(restored.disabledClipboardExclusions.isEmpty)
+        restored.disabledClipboardExclusions.insert("test.private")
+        restored.excludeClipboardApps = false
+        let disabled = AppSettings(defaults: defaults)
+        #expect(!disabled.excludeClipboardApps)
+        #expect(disabled.excludedClipboardApps == ["test.private"])
+        disabled.excludeClipboardApps = true
+        #expect(disabled.disabledClipboardExclusions == ["test.private"])
+        disabled.excludedClipboardApps.removeAll()
+        disabled.excludedClipboardApps.append("test.private")
+        #expect(AppSettings(defaults: defaults).disabledClipboardExclusions.isEmpty)
+    }
+
+    @Test func textFiltersDistinguishContextNumericCodesAndKeyFormats() {
+        func matches(_ text: String) -> [ClipboardTextPreset] {
+            ClipboardTextPreset.allCases.filter { ClipboardTextFilter(legacy: [$0.rawValue]).check(text) == .skip }
+        }
+        let samples: [(ClipboardTextPreset, String)] = [
+            (.verificationCode, "您的验证码为 836291，5 分钟内有效"),
+            (.verificationCode, "Your verification code is 836291"),
+            (.verificationCode, "1234 is your security code."),
+            (.verificationCode, "OTP: 12345678"),
+            (.digits, " 123456\n"),
+            (.privateKey, "-----BEGIN OPENSSH PRIVATE KEY-----\nexample"),
+            (.privateKey, "-----BEGIN PRIVATE KEY-----"),
+            (.privateKey, "-----BEGIN PGP PRIVATE KEY BLOCK-----"),
+            (.apiKey, "KEY=sk-proj-" + String(repeating: "a", count: 24)),
+            (.apiKey, "sk_live_" + String(repeating: "a", count: 24)),
+            (.apiKey, "AIza" + String(repeating: "x", count: 35)),
+        ]
+        for (expected, text) in samples {
+            #expect(matches(text) == [expected])
+        }
+        for text in ["订单号 123456", "2026-12-24", "验证码已发送，订单号 123456", "OTP: 123456789",
+                     "123", "123456789", "abc@123456", "-----BEGIN PUBLIC KEY-----", "sk-example", "let code = 123456"] {
+            #expect(matches(text).isEmpty)
+        }
+    }
+
+    @Test func customRulesAndDeletedPresetsSurviveDisablingAndRestarting() {
+        let defaults = MemoryDefaults()
+        let settings = AppSettings(defaults: defaults)
+        settings.clipboardTextFilter.enabled = true
+        settings.clipboardTextFilter.rules.removeAll()
+        let rule = ClipboardTextRule(name: "Example", pattern: #"ID-\d{3}"#)
+        settings.clipboardTextFilter.rules.append(rule)
+        #expect(settings.clipboardTextFilter.check("text ID-321") == .skip)
+        settings.clipboardTextFilter.rules[0].enabled = false
+        #expect(settings.clipboardTextFilter.check("text ID-321") == .allow)
+        settings.clipboardTextFilter.rules[0].pattern = "new"
+        settings.clipboardTextFilter.rules[0].enabled = true
+        settings.clipboardTextFilter.enabled = false
+        let restored = AppSettings(defaults: defaults)
+        #expect(restored.clipboardTextFilter == settings.clipboardTextFilter)
+        #expect(restored.clipboardTextFilter.check("new") == .allow)
+        restored.clipboardTextFilter.enabled = true
+        #expect(restored.clipboardTextFilter.check("new") == .skip)
+        #expect(restored.clipboardTextFilter.check("ID-321") == .allow)
+        restored.clipboardTextFilter.rules.removeAll()
+        #expect(AppSettings(defaults: defaults).clipboardTextFilter.rules.isEmpty)
+        #expect(ClipboardTextRule(pattern: "  ").expression == nil)
+        #expect(ClipboardTextRule(pattern: "(").expression == nil)
+    }
+
+    @Test func textFiltersOnlyAffectNewHistoryAndSkipRetries() throws {
+        let library = try TestLibrary(); defer { library.clean() }
+        let store = try library.store()
+        let board = NSPasteboard(name: .init("ZavebarTests-" + UUID().uuidString))
+        defer { board.releaseGlobally() }
+        let monitor = ClipboardMonitor(store: store, pasteboard: board)
+        func copy(_ text: String) throws {
+            board.clearContents()
+            try #require(board.setString(text, forType: .string))
+        }
+        try copy("验证码：111111")
+        monitor.poll()
+        library.settings.clipboardTextFilter = ClipboardTextFilter(legacy: ["verificationCode"])
+        try copy("验证码：222222")
+        monitor.resumeByUser()
+        #expect(try monitor.readTranslationText() == "验证码：222222")
+        try copy("333333")
+        monitor.poll()
+        library.settings.clipboardTextFilter = ClipboardTextFilter(legacy: ["digits"])
+        try copy("444444")
+        monitor.poll()
+        library.settings.clipboardTextFilter.enabled = false
+        monitor.resumeByUser()
+        #expect(Set(store.records.map(\.body)) == ["验证码：111111", "333333"])
+        try copy("444444")
+        monitor.poll()
+        #expect(store.records.contains { $0.body == "444444" })
+    }
+
+    @Test func markersOnlySkipEnabledTypesAndLeaveExplicitReadsAvailable() throws {
+        let library = try TestLibrary(); defer { library.clean() }
+        let store = try library.store()
+        let board = NSPasteboard(name: .init("ZavebarTests-" + UUID().uuidString))
+        defer { board.releaseGlobally() }
+        let monitor = ClipboardMonitor(store: store, pasteboard: board)
+        for marker in ClipboardMarker.allCases {
+            func copy(_ text: String) throws {
+                let item = NSPasteboardItem()
+                try #require(item.setString(text, forType: .string))
+                try #require(item.setData(Data(), forType: .init(marker.rawValue)))
+                board.clearContents()
+                try #require(board.writeObjects([item]))
+            }
+            library.settings.ignoredClipboardMarkers = [marker]
+            try copy("hidden")
+            monitor.resumeByUser()
+            try copy("hidden again")
+            monitor.poll()
+            #expect(try monitor.readTranslationText() == "hidden again")
+            library.settings.ignoredClipboardMarkers = Set(ClipboardMarker.allCases).subtracting([marker])
+            monitor.resumeByUser()
+            #expect(!store.records.contains { $0.body.hasPrefix("hidden") })
+            try copy(marker.rawValue)
+            monitor.poll()
+            #expect(store.records.contains { $0.body == marker.rawValue })
+        }
+    }
+
+    @Test func disablingOneExclusionAllowsCopiesOnlyFromThatApp() throws {
+        let library = try TestLibrary(); defer { library.clean() }
+        let store = try library.store()
+        let board = NSPasteboard(name: .init("ZavebarTests-" + UUID().uuidString))
+        defer { board.releaseGlobally() }
+        let settings = library.settings
+        settings.excludeClipboardApps = true
+        settings.excludedClipboardApps = ["test.first", "test.second"]
+        settings.disabledClipboardExclusions.insert("test.first")
+        var active = "test.first"
+        let monitor = ClipboardMonitor(store: store, pasteboard: board, frontmostID: { active })
+        func copy(_ text: String, from app: String) throws {
+            board.clearContents()
+            try #require(board.setString(text, forType: .string))
+            try #require(board.setString(app, forType: .init("org.nspasteboard.source")))
+            monitor.applicationDeactivated(app)
+            monitor.poll()
+        }
+        try copy("allowed", from: active)
+        active = "test.second"
+        try copy("other app", from: active)
+        settings.disabledClipboardExclusions.remove("test.first")
+        active = "test.first"
+        try copy("excluded again", from: active)
+        #expect(store.records.map(\.body) == ["allowed"])
+    }
+
+    @Test func excludedAppsSkipSourceTagsForegroundAndCopiesBeforeSwitching() throws {
+        let library = try TestLibrary(); defer { library.clean() }
+        let store = try library.store()
+        let board = NSPasteboard(name: .init("ZavebarTests-" + UUID().uuidString))
+        defer { board.releaseGlobally() }
+        let excluded = "test.private"
+        var active = excluded
+        let monitor = ClipboardMonitor(store: store, pasteboard: board, frontmostID: { active })
+        library.settings.excludedClipboardApps = [excluded]
+        library.settings.excludeClipboardApps = true
+        board.clearContents()
+        try #require(board.setString("foreground", forType: .string))
+        monitor.poll()
+        active = "test.other"
+        monitor.resumeByUser()
+        board.clearContents()
+        try #require(board.setString("fast switch", forType: .string))
+        monitor.applicationDeactivated(excluded)
+        monitor.poll()
+        monitor.resumeByUser()
+        board.clearContents()
+        try #require(board.setString("tagged", forType: .string))
+        try #require(board.setString(excluded, forType: .init("org.nspasteboard.source")))
+        monitor.poll()
+        #expect(store.records.isEmpty)
+        board.clearContents()
+        try #require(board.setString("allowed", forType: .string))
+        monitor.poll()
+        library.settings.excludeClipboardApps = false
+        active = excluded
+        board.clearContents()
+        try #require(board.setString("disabled", forType: .string))
+        monitor.poll()
+        #expect(Set(store.records.map(\.body)) == ["allowed", "disabled"])
+    }
+
     @Test func pauseSkipsSecretsAcrossRestartExpiryPermissionAndSelection() throws {
         let library = try TestLibrary(); defer { library.clean() }
         let store = try library.store()
