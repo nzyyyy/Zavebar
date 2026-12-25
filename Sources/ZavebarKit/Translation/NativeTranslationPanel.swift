@@ -376,7 +376,7 @@ struct NativeTranslationPanel: View {
                 .frame(height: headerHeight)
                 .contentShape(Rectangle())
                 .gesture(WindowDragGesture())
-            style.tool("slider.horizontal.3", label: uiText("管理引擎", "Manage Engines")) {
+            style.tool("gearshape", label: uiText("管理引擎", "Manage Engines")) {
                 translation.onManageEngines?(nil)
             }
             style.tool(translation.isPinned ? "pin.fill" : "pin",
@@ -455,7 +455,7 @@ struct NativeTranslationPanel: View {
             .accessibilityLabel(uiText("源语言", "Source language"))
             .accessibilityValue(host.sourceLabel())
 
-            FoldIcon("arrow.up.right", size: 15)
+            FoldIcon("arrow.right", size: 15)
                 .foregroundStyle(style.ink)
                 .accessibilityHidden(true)
 
@@ -630,7 +630,7 @@ private struct NativeTranslationEngineRow: View {
                 .accessibilityLabel(uiText("\(entry.title)，正在翻译", "\(entry.title), translating"))
         } else {
             let failed = run?.failure != nil
-            let icon = failed ? "exclamationmark.circle" : run == nil ? "play.fill" : "arrow.clockwise"
+            let icon = run == nil ? "play.fill" : "arrow.clockwise"
             let label = failed ? uiText("重试", "Retry") : run == nil ? uiText("翻译", "Translate") : stale ? uiText("原文已修改，更新译文", "Source changed. Update translation") : uiText("重新翻译", "Translate Again")
             tool(icon, model.canTranslate ? label : uiText("输入原文", "Enter text"), color: failed ? theme.dangerColor : stale ? style.accent : style.muted,
                  dot: stale) { translation.translate(entry.id) }

@@ -251,15 +251,17 @@ extension View {
 
 struct WorkspaceControlStyle: ButtonStyle {
     var primary = false
+    var recoverableDeletion = false
     @Environment(\.workspaceTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovered = false
 
     func makeBody(configuration: Configuration) -> some View {
+        let danger = configuration.role == .destructive && (!recoverableDeletion || hovered || configuration.isPressed)
         configuration.label
             .font(.system(size: 14, weight: .medium))
-            .foregroundStyle(primary ? theme.onBrand : configuration.role == .destructive ? theme.dangerColor : theme.ink)
+            .foregroundStyle(primary ? theme.onBrand : danger ? theme.dangerColor : theme.ink)
             .padding(.horizontal, primary ? 17 : 7).frame(minWidth: 32, minHeight: primary ? 38 : 32)
             .background(primary ? theme.brand : hovered || configuration.isPressed ? theme.selection : .clear, in: FoldShape())
             .contentShape(Rectangle())

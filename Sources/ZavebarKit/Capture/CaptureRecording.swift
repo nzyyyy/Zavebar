@@ -633,7 +633,6 @@ final class NativeRecordingBar: NSView {
     private let mode = NSSegmentedControl(labels: [uiText("仅此窗口", "Window Only"), uiText("固定区域", "Fixed Area")], trackingMode: .selectOne, target: nil, action: nil)
     private let sourceIcon = NSImageView()
     private let sourceName = NSTextField(labelWithString: "")
-    private let iconView = NSImageView()
     private let titleLabel = NSTextField(labelWithString: "")
     private let systemAudioToggle = NSButton(checkboxWithTitle: uiText("系统声音", "System Audio"), target: nil, action: nil)
     private let microphoneToggle = NSButton(checkboxWithTitle: uiText("麦克风", "Mic"), target: nil, action: nil)
@@ -666,10 +665,6 @@ final class NativeRecordingBar: NSView {
         sourceName.maximumNumberOfLines = 1
         sourceIcon.imageScaling = .scaleProportionallyUpOrDown
         sourceIcon.setAccessibilityElement(false)
-        iconView.image = FoldIcon.image("record.circle", size: 16)
-        iconView.image?.isTemplate = true
-        iconView.imageScaling = .scaleProportionallyUpOrDown
-        iconView.setAccessibilityElement(false)
         titleLabel.font = .systemFont(ofSize: 13, weight: .semibold)
         titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -688,7 +683,7 @@ final class NativeRecordingBar: NSView {
             toggle.action = #selector(toggleOption(_:))
             toggle.controlSize = .small
         }
-        for view in [mode, sourceIcon, sourceName, iconView, titleLabel,
+        for view in [mode, sourceIcon, sourceName, titleLabel,
                      dot, clockLabel, cancelButton, startButton, pauseButton, stopButton, messageLabel] as [NSView] {
             addSubview(view)
         }
@@ -742,7 +737,6 @@ final class NativeRecordingBar: NSView {
                 toggle.isEnabled = !busy
                 toggle.alphaValue = busy ? 0.54 : 1
             }
-            iconView.isHidden = false
             cancelButton.isHidden = false
             startButton.isHidden = false
             dot.isHidden = true
@@ -757,7 +751,6 @@ final class NativeRecordingBar: NSView {
             pauseButton.isEnabled = !busy && !windowUnavailable
             stopButton.isEnabled = !busy
             for toggle in toggles { toggle.isHidden = true }
-            iconView.isHidden = true
             cancelButton.isHidden = true
             startButton.isHidden = true
             dot.isHidden = false
@@ -786,7 +779,6 @@ final class NativeRecordingBar: NSView {
         titleLabel.textColor = theme.nsInk
         clockLabel.textColor = theme.nsInk
         messageLabel.textColor = theme.nsDanger
-        iconView.contentTintColor = theme.nsAccent
         for (index, toggle) in toggles.enumerated() {
             toggle.attributedTitle = NSAttributedString(
                 string: toggleTitles[index],
@@ -825,17 +817,16 @@ final class NativeRecordingBar: NSView {
     private var controlSpacing: CGFloat { AppLanguage.usesChinese ? 8 : 4 }
 
     private var leadingViews: [NSView] {
-        iconView.isHidden ? [dot, titleLabel, clockLabel]
-            : [iconView, titleLabel].filter { !$0.isHidden } + toggles
+        startButton.isHidden ? [dot, titleLabel, clockLabel]
+            : (titleLabel.isHidden ? [] : [titleLabel]) + toggles
     }
 
     private var actions: [CaptureBarButton] {
-        iconView.isHidden ? [pauseButton, stopButton] : [cancelButton, startButton]
+        startButton.isHidden ? [pauseButton, stopButton] : [cancelButton, startButton]
     }
 
     private func size(of view: NSView) -> CGSize {
         if view === dot { return CGSize(width: 8, height: 8) }
-        if view === iconView { return CGSize(width: 16, height: 16) }
         let size = view.fittingSize
         return CGSize(width: ceil(size.width), height: ceil(size.height))
     }

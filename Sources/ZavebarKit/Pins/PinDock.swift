@@ -148,7 +148,7 @@ final class PinDockTab: NSPanel {
     }
 
     func updateHint(stacking: Bool) {
-        button.image = FoldIcon.image(stacking ? "square.stack.3d.up" : edge.arrow, size: 15)
+        button.image = FoldIcon.image(stacking ? "stack" : edge.arrow, size: 15)
         let label = stacking ? uiText("松开堆叠", "Release to stack") : uiText("松开停靠", "Release to dock")
         button.toolTip = label
         button.setAccessibilityLabel(label)

@@ -9,7 +9,7 @@ enum RecordKind: String, Codable, CaseIterable {
 
     var symbol: String {
         switch self {
-        case .text: "doc.on.clipboard"
+        case .text: "doc.text"
         case .image: "photo"
         case .files: "folder"
         case .note: "note.text"

@@ -54,6 +54,7 @@ struct ClipboardQueueView: View {
     let queue: ClipboardQueue
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var hovered: UUID?
+    @State private var confirmingClose = false
     private var theme: WorkspaceTheme { queue.clipboard.settings.workspaceTheme }
     private var collecting: Bool { queue.isCollectingView }
     private var finished: Bool { queue.phase == .finished }
@@ -91,6 +92,10 @@ struct ClipboardQueueView: View {
         .padding(queue.isCompact ? 5 : 8)
         .foldShell(theme, glass: queue.clipboard.settings.liquidGlassEnabled && !reduceTransparency)
         .workspaceTheme(theme)
+        .alert(uiText("关闭并清空队列？", "Close and clear the queue?"), isPresented: $confirmingClose) {
+            Button(uiText("取消", "Cancel"), role: .cancel) {}
+            Button(uiText("关闭并清空", "Close and Clear"), role: .destructive, action: queue.close)
+        }
         .onChange(of: theme, initial: true) { _, value in value.apply(to: queue.panel) }
         .onChange(of: queue.phase, initial: true) { _, _ in queue.panel?.clearAutomaticControlFocus() }
         .onChange(of: queue.isCompact) { _, _ in queue.panel?.clearAutomaticControlFocus() }
@@ -112,6 +117,7 @@ struct ClipboardQueueView: View {
             if collecting {
                 control("trash", uiText("清空队列", "Clear Queue"), iconOnly: true, action: queue.clear)
                     .disabled(queue.items.isEmpty)
+                Rectangle().fill(theme.line).frame(width: 1, height: 16).padding(.horizontal, 3)
             }
             pauseControl
             if !collecting { toggle }
@@ -140,7 +146,10 @@ struct ClipboardQueueView: View {
     }
 
     private var close: some View {
-        control("xmark", uiText("关闭并清空", "Close and Clear"), iconOnly: true, action: queue.close)
+        control("xmark", queue.items.isEmpty ? uiText("关闭", "Close") : uiText("关闭并清空", "Close and Clear"), iconOnly: true) {
+            if queue.items.isEmpty { queue.close() }
+            else { confirmingClose = true }
+        }
     }
 
     private var bar: some View {

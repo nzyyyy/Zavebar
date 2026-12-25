@@ -368,7 +368,7 @@ struct CaptureSelectionTests {
         let save = try button(uiText("保存到本地 (⌘S)", "Save As (⌘S)"))
         let cancel = try button(uiText("退出截图 (Esc)", "Exit Capture (Esc)"))
         let copy = try button(uiText("复制 (⌘C)", "Copy (⌘C)"))
-        #expect(rect(save).midX < rect(cancel).midX && rect(cancel).midX < rect(copy).midX)
+        #expect(rect(cancel).maxX < rect(brush).minX && rect(save).maxX < rect(copy).minX)
         func paintedBounds(_ button: NSView, hoverSamples: [Int] = []) throws -> CGRect {
             let bitmap = try #require(CGContext(data: nil, width: Int(button.bounds.width), height: Int(button.bounds.height),
                                                 bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),

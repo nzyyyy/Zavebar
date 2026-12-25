@@ -21,7 +21,7 @@ struct NativeSettingsView: View {
     private var groupBorderColor: Color { style.line }
 
     private let settingsTabs: [(page: SettingsPage, symbol: String)] = [
-        (.general, "gearshape"), (.history, "doc.on.clipboard"), (.capture, "crop"),
+        (.general, "gearshape"), (.history, "clipboard"), (.capture, "viewfinder"),
         (.translate, "character.bubble"), (.appearance, "sun.max"), (.privacy, "lock"), (.permissions, "shield"),
     ]
 
@@ -211,7 +211,7 @@ struct NativeSettingsView: View {
             settingGroup {
                 permissionRow(uiText("剪贴板访问", "Clipboard Access"), uiText("开启记录会保存当前和之后复制的内容，包括密码或验证码。", "History saves current and future clipboard contents, including passwords or verification codes."), "clipboard",
                               access.clipboard, initial: uiText("开启记录", "Enable History"), action: access.requestClipboard)
-                permissionRow(uiText("屏幕与系统音频录制", "Screen & System Audio Recording"), access.screen == .restart ? uiText("若已在系统中选择「稍后」，可在此重新打开 Zavebar。", "If you chose Later, reopen Zavebar here.") : uiText("截图、录屏和窗口画中画。", "For screenshots, recordings and window picture in picture."), "crop",
+                permissionRow(uiText("屏幕与系统音频录制", "Screen & System Audio Recording"), access.screen == .restart ? uiText("若已在系统中选择「稍后」，可在此重新打开 Zavebar。", "If you chose Later, reopen Zavebar here.") : uiText("截图、录屏和窗口画中画。", "For screenshots, recordings and window picture in picture."), "viewfinder",
                               access.screen, action: access.requestScreen)
                 permissionRow(uiText("辅助功能", "Accessibility"), uiText("识别界面控件，读取选中文字用于划词翻译。", "Detect interface elements and read selected text for translation."), "shield",
                               access.accessibility, action: access.requestAccessibility)
@@ -736,7 +736,7 @@ struct NativeSettingsView: View {
             if entries.isEmpty {
                 settingGroup {
                     VStack(spacing: 8) {
-                        FoldIcon("sparkles").font(.system(size: 24)).foregroundStyle(style.muted)
+                        FoldIcon("sparkles", size: 24).foregroundStyle(style.muted)
                         Text(uiText("没有可管理的翻译引擎", "No translation engines available")).font(.system(size: 13, weight: .semibold))
                         Button { model.beginAddModel() } label: { Label { Text(uiText("添加模型…", "Add Model…")) } icon: { FoldIcon("plus") } }
                             .buttonStyle(SettingsButtonStyle(prominent: true))
@@ -874,7 +874,7 @@ struct NativeSettingsView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
                     if let symbol {
-                        FoldIcon(symbol).font(.system(size: 12)).foregroundStyle(style.muted)
+                        FoldIcon(symbol, size: 14).foregroundStyle(style.muted)
                     }
                     Text(title).font(.system(size: 13, weight: .semibold))
                 }

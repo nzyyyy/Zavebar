@@ -32,7 +32,7 @@ struct RecordDetailView: View {
                     } label: {
                         FoldIcon(record.isFavorite ? "star.fill" : "star")
                     }.help(record.isFavorite ? uiText("取消收藏", "Unfavorite") : uiText("收藏", "Favorite")).accessibilityLabel(record.isFavorite ? uiText("取消收藏", "Unfavorite") : uiText("收藏", "Favorite"))
-                    if record.kind != .note {
+                    if record.kind != .note && record.kind != .files {
                         Button { controller.preview(record, origin: origin) } label: { FoldIcon("eye") }
                             .help(uiText("快速查看", "Quick Look")).accessibilityLabel(uiText("快速查看", "Quick Look"))
                     }
@@ -80,8 +80,8 @@ struct RecordDetailView: View {
             HStack(spacing: 8) {
                 if record.deletedAt == nil {
                     Button(role: .destructive) { controller.requestDeletion(of: [record], origin: origin) } label: {
-                        FoldIcon("trash")
-                    }.buttonStyle(WorkspaceControlStyle()).help(record.deletionTitle).accessibilityLabel(record.deletionTitle)
+                        FoldIcon(record.isProtected ? "trash" : "trash.slash")
+                    }.buttonStyle(WorkspaceControlStyle(recoverableDeletion: record.isProtected)).help(record.deletionTitle).accessibilityLabel(record.deletionTitle)
                 }
                 if record.kind != .image {
                     Text(record.touchedAt, format: .dateTime.year().month().day().hour().minute()).lineLimit(1)

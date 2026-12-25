@@ -598,7 +598,8 @@ struct NativeLibraryView: View {
                 if !controller.settings.sidebarVisible {
                     style.tool("gearshape", label: uiText("设置", "Settings")) { controller.showSettings() }
                 }
-                style.tool("plus", label: uiText("新建便签", "New Note")) { controller.newNote(origin: .manager) }
+                style.tool("doc.badge.plus", label: uiText("添加文件", "Add Files")) { controller.chooseFiles(origin: .manager) }
+                style.tool("note.badge.plus", label: uiText("新建便签", "New Note")) { controller.newNote(origin: .manager) }
             }
         }
         .padding(.horizontal, PanelScrollStyling.columnInset)
@@ -656,7 +657,6 @@ struct NativeLibraryView: View {
             HStack(spacing: 4) {
                 style.tool("gear", label: uiText("设置", "Settings")) { controller.showSettings() }
                 Spacer(minLength: 0)
-                style.tool("folder", label: uiText("添加文件", "Add Files")) { controller.chooseFiles(origin: .manager) }
             }.frame(height: 42).padding(.horizontal, PanelScrollStyling.columnInset).padding(.bottom, 16)
         }
     }
@@ -787,7 +787,7 @@ struct NativeLibraryView: View {
         Button(action: action) {
             HStack(spacing: 4) {
                 Text(title).lineLimit(1)
-                FoldIcon("xmark").font(.system(size: 9))
+                FoldIcon("xmark", size: 12)
             }
             .font(.system(size: 11)).padding(.horizontal, 6).frame(height: 24)
             .background(style.control, in: RoundedRectangle(cornerRadius: 5))
@@ -829,7 +829,7 @@ struct NativeLibraryView: View {
             }
         }
         return VStack(spacing: 8) {
-            FoldIcon("square.stack.3d.up").font(.system(size: 26)).foregroundStyle(style.muted)
+            FoldIcon("square.stack.3d.up", size: 26).foregroundStyle(style.muted)
                 .accessibilityHidden(true)
             Text(title).font(.system(size: 13, weight: .semibold))
             if !body.isEmpty { Text(body).font(.system(size: 11)).foregroundStyle(style.muted).multilineTextAlignment(.center) }
@@ -855,7 +855,7 @@ struct NativeLibraryView: View {
                     .id(record.id)
             } else {
                 VStack(spacing: 8) {
-                    FoldIcon("rectangle.split.2x1").font(.system(size: 26)).foregroundStyle(style.muted)
+                    FoldIcon("rectangle.split.2x1", size: 26).foregroundStyle(style.muted)
                     Text(uiText("选择一条记录", "Select a record")).font(.system(size: 13, weight: .semibold))
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -885,8 +885,9 @@ struct NativeLibraryView: View {
             }
             .help(batch.actionTitle).accessibilityLabel(batch.actionTitle)
             Button(role: .destructive) { model.perform(.delete, batch: batch) } label: {
-                FoldIcon(batch.trash ? "trash.slash" : "trash")
+                FoldIcon(batch.trash || !batch.permanent.isEmpty ? "trash.slash" : "trash")
             }
+            .buttonStyle(BatchButtonStyle(recoverableDeletion: !batch.trash && batch.permanent.isEmpty))
             .help(batch.deleteTitle).accessibilityLabel(batch.deleteTitle)
             divider.frame(height: 16).padding(.horizontal, compact ? 1 : 3)
             Button(action: model.clearSelection) { FoldIcon("xmark") }
@@ -936,12 +937,14 @@ struct NativeLibraryView: View {
 }
 
 private struct BatchButtonStyle: ButtonStyle {
+    var recoverableDeletion = false
     @Environment(\.workspaceTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovered = false
 
     func makeBody(configuration: Configuration) -> some View {
-        let tint = configuration.role == .destructive ? theme.dangerColor : theme.ink
+        let danger = configuration.role == .destructive && (!recoverableDeletion || hovered || configuration.isPressed)
+        let tint = danger ? theme.dangerColor : theme.ink
         return configuration.label
             .foregroundStyle(tint)
             .frame(width: 32, height: 32)

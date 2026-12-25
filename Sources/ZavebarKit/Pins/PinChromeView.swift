@@ -24,7 +24,7 @@ final class PinChromeView: NSView {
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         setAccessibilityElement(false)
-        headingIcon.image = FoldIcon.image("pin", size: 13)
+        headingIcon.image = FoldIcon.image("desktop.pin", size: 13)
         headingIcon.image?.isTemplate = true
         headingIcon.imageScaling = .scaleProportionallyUpOrDown
         headingIcon.setAccessibilityElement(false)

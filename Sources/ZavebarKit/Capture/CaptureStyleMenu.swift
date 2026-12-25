@@ -60,16 +60,16 @@ struct CaptureStylePreview {
         case let area as CaptureArea:
             return symbol(["rectangle", "paintbrush.pointed", "circle"][area.rawValue])
         case let effect as CaptureRedaction:
-            return symbol(["square.grid.3x3.fill", "circle.lefthalf.filled.righthalf.striped.horizontal", "eraser.line.dashed"][effect.rawValue])
+            return symbol(["square.grid.3x3.fill", "blur", "eraser.line.dashed"][effect.rawValue])
         case let badge as CaptureBadge:
             return label("1", badge: badge)
         case let format as CaptureNumberFormat:
             return label(format.label(2))
         case let link as CaptureMagnifierLink:
-            return symbol(["line.diagonal", "dot.circle.and.hand.point.up.left.fill", "rectangle.on.rectangle", "minus"][link.rawValue])
+            return symbol(["line.diagonal", "line.dotted", "rectangle.on.rectangle", "minus"][link.rawValue])
         case let position as CaptureWatermarkPosition:
-            return symbol(["square.grid.3x3", "align.horizontal.left", "align.vertical.top", "align.horizontal.right",
-                           "align.horizontal.left", "align.vertical.bottom", "align.horizontal.right", "align.horizontal.center"][position.rawValue])
+            return symbol(["square.grid.3x3", "mark.top.left", "mark.top", "mark.top.right",
+                           "mark.bottom.left", "mark.bottom", "mark.bottom.right", "mark.center"][position.rawValue])
         case let effect as CaptureOutputEffect:
             return symbol(["minus", "square.on.square", "rectangle.inset.filled"][effect.rawValue])
         default: return nil

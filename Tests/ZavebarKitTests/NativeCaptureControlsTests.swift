@@ -48,6 +48,36 @@ struct NativeCaptureControlsTests {
         #expect(FoldBrand.image.size.width == 96)
     }
 
+    @Test func distinctActionsRenderDifferentArtwork() throws {
+        for group in [
+            ["eye", "macwindow", "rectangle.split.3x1", "desktop.pin", "pin"],
+            ["gearshape", "slider.horizontal.3"], ["trash", "trash.slash"],
+            ["folder", "doc.badge.plus", "note.badge.plus", "note.text"],
+            ["photo", "photo.badge.plus"], ["xmark", "xmark.circle.fill"],
+            ["window.undock", "arrow.up.left.and.arrow.down.right"],
+            ["shape.shade", "shape.shade.fill"], ["record.circle", "video"],
+            ["clock", "timer"], ["arrow.right", "arrow.up.right"],
+            ["speaker.wave.2", "pip", "scissors", "stack"]
+        ] {
+            var rendered = Set<Data>()
+            for name in group {
+                #expect(!FoldIcon.path(name).isEmpty)
+                let data = try #require(FoldIcon.image(name, size: 16)?.tiffRepresentation)
+                #expect(rendered.insert(data).inserted, "Duplicate artwork for \(name)")
+            }
+        }
+    }
+
+    @Test func watermarkPositionsHaveDistinctPreviewsAcrossThemes() throws {
+        for theme in WorkspaceTheme.allCases {
+            let preview = CaptureStylePreview(theme)
+            let images = try CaptureWatermarkPosition.allCases.map { position in
+                try #require(preview.choice(position).preview?.tiffRepresentation)
+            }
+            #expect(Set(images).count == CaptureWatermarkPosition.allCases.count)
+        }
+    }
+
     @Test func selectionAndArrowArtworkKeepsNegativeSpace() throws {
         // Sample inside the check cutout and between open strokes on the 24-unit canvas.
         for (name, x, y) in [("checkmark.square.fill", 11, 15), ("checkmark", 10, 12),
@@ -745,8 +775,9 @@ struct NativeCaptureControlsTests {
         let surface = try #require(row.superview)
         let copy = try #require(row.arrangedSubviews.last as? NSButton)
         let labels = row.arrangedSubviews.compactMap { $0.accessibilityLabel() }
-        #expect(labels.suffix(7) == [uiText("撤销 (⌘Z)", "Undo (⌘Z)"), uiText("更多操作", "More Actions"), uiText("识别文字 (⇧C)", "Recognize Text (⇧C)"), uiText("贴图 (⌘T)", "Pin (⌘T)"),
-                                     uiText("保存到本地 (⌘S)", "Save As (⌘S)"), uiText("退出截图 (Esc)", "Exit Capture (Esc)"), uiText("复制 (⌘C)", "Copy (⌘C)")])
+        #expect(labels.first == uiText("退出截图 (Esc)", "Exit Capture (Esc)"))
+        #expect(labels.suffix(6) == [uiText("撤销 (⌘Z)", "Undo (⌘Z)"), uiText("更多操作", "More Actions"), uiText("识别文字 (⇧C)", "Recognize Text (⇧C)"), uiText("贴图 (⌘T)", "Pin (⌘T)"),
+                                     uiText("保存到本地 (⌘S)", "Save As (⌘S)"), uiText("复制 (⌘C)", "Copy (⌘C)")])
         for theme in WorkspaceTheme.allCases {
             selection.workspaceTheme = theme
             #expect((surface.layer?.backgroundColor?.alpha ?? 0) > 0)

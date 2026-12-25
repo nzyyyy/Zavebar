@@ -341,7 +341,7 @@ private struct DesktopNoteView: View {
                     .overlay(NoteDragArea())
                 HStack(spacing: 9) {
                     if panel.state.dockEdge != nil {
-                        Button { controller.desktopNotes.undock(panel) } label: { FoldIcon("arrow.up.left.and.arrow.down.right") }
+                        Button { controller.desktopNotes.undock(panel) } label: { FoldIcon("window.undock") }
                             .help(uiText("解除边缘停靠", "Undock")).accessibilityLabel(uiText("解除边缘停靠", "Undock"))
                     }
                     Button { editor.insertImage() } label: { FoldIcon("photo.badge.plus") }

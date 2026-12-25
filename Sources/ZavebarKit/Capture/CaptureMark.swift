@@ -32,12 +32,12 @@ enum MarkupTool: String, CaseIterable, Codable {
         case .text: "textformat"
         case .number: "1.circle"
         case .mosaic: "square.grid.3x3.fill"
-        case .autoMosaic: "person.crop.rectangle"
+        case .autoMosaic: "auto.mosaic.fill"
         case .line: "point.3.connected.trianglepath.dotted"
         case .eraser: "eraser"
-        case .spotlight: "lightbulb"
-        case .magnifier: "plus.magnifyingglass"
-        case .watermark: "text.below.photo"
+        case .spotlight: "spotlight.fill"
+        case .magnifier: "magnifyingglass"
+        case .watermark: "watermark"
         }
     }
 }

@@ -38,7 +38,7 @@ extension WorkspacePanelStyle {
                         .fixedSize().accessibilityLabel(uiText("搜索内容过长，请缩短", "Search too long. Shorten it."))
                 }
                 if !query.wrappedValue.isEmpty {
-                    Button { query.wrappedValue = "" } label: { FoldIcon("xmark", size: 14) }
+                    Button { query.wrappedValue = "" } label: { FoldIcon("xmark.circle.fill", size: 14) }
                         .buttonStyle(.plain).accessibilityLabel(uiText("清空搜索", "Clear Search"))
                 }
             } else {
@@ -86,7 +86,7 @@ extension WorkspacePanelStyle {
 
     func emptySearch(scoped: Bool, searchAll: @escaping () -> Void, clear: @escaping () -> Void) -> some View {
         VStack(spacing: 8) {
-            FoldIcon("magnifyingglass").font(.system(size: 26)).foregroundStyle(muted).accessibilityHidden(true)
+            FoldIcon("magnifyingglass", size: 26).foregroundStyle(muted).accessibilityHidden(true)
             Text(uiText("没有匹配的记录", "No matching records")).font(.system(size: 13, weight: .semibold))
             HStack(spacing: 6) {
                 if scoped { Button(uiText("在全部记录中搜索", "Search all records"), action: searchAll) }

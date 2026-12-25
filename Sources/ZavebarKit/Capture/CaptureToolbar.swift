@@ -79,10 +79,10 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
     private var hiddenStyleIndices: [Int] = []
     private var hiddenColorIndices: [Int] = []
     /// 设置行放不下时，把被收起的选项收进这里，而不是让它们无声消失。
-    private lazy var overflowButton = CaptureToolbarButton(uiText("更多设置", "More Settings"), symbol: "ellipsis", width: 32, height: 29) {
+    private lazy var overflowButton = CaptureToolbarButton(uiText("更多设置", "More Settings"), symbol: "chevron.down", width: 32, height: 29) {
         [weak self] button in self?.showOverflowSettings(from: button)
     }
-    private lazy var fillButton = CaptureToolbarButton(uiText("填充", "Fill"), symbol: "square", iconSize: 13, width: 63, height: 29,
+    private lazy var fillButton = CaptureToolbarButton(uiText("填充", "Fill"), symbol: "shape.shade", iconSize: 13, width: 63, height: 29,
                                                         showsTitle: true) { [weak self] _ in
         self?.canvas?.updateAppearance { $0.fill = $0.fill != true }
     }
@@ -95,7 +95,7 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
     private lazy var italicButton = CaptureToolbarButton(uiText("斜体", "Italic"), symbol: "italic", width: 28, height: 29) { [weak self] _ in
         self?.canvas?.updateAppearance { $0.textStyle.italic = $0.textStyle.italic != true }
     }
-    private lazy var outputButton = CaptureToolbarButton(uiText("截图阴影与边框", "Screenshot shadow and border"), symbol: "square.dashed", width: 25, height: 26) {
+    private lazy var outputButton = CaptureToolbarButton(uiText("截图阴影与边框", "Screenshot shadow and border"), symbol: "square.on.square", width: 25, height: 26) {
         [weak self] in self?.showImageEffect(from: $0)
     }
     private var selection = CGRect.zero
@@ -172,11 +172,11 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
         for (index, shape) in HighlightShape.allCases.enumerated() {
             highlightShapes.setLabel(shape.title, forSegment: index)
         }
-        fillButton.setIcon(fillButton.isChosen ? "checkmark.square.fill" : "square", title: uiText("填充", "Fill"))
+        fillButton.setIcon(fillButton.isChosen ? "shape.shade.fill" : "shape.shade", title: uiText("填充", "Fill"))
         radiusButton.setIcon("rectangle.roundedtop", title: uiText("圆角", "Corner radius"))
         boldButton.setIcon("bold", title: uiText("粗体", "Bold"))
         italicButton.setIcon("italic", title: uiText("斜体", "Italic"))
-        overflowButton.setIcon("ellipsis", title: uiText("更多设置", "More Settings"))
+        overflowButton.setIcon("chevron.down", title: uiText("更多设置", "More Settings"))
         refreshTool()
     }
 
@@ -217,7 +217,7 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
         fillButton.isHidden = !geometry
         let filled = style?.fill == true
         if fillButton.isChosen != filled {
-            fillButton.setIcon(filled ? "checkmark.square.fill" : "square", title: uiText("填充", "Fill"))
+            fillButton.setIcon(filled ? "shape.shade.fill" : "shape.shade", title: uiText("填充", "Fill"))
             fillButton.isChosen = filled
         }
         radiusButton.isHidden = tool != .rectangle && !(isHighlight && canvas?.highlightShape == .rectangle)
@@ -393,6 +393,12 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
         for view in mainRow.arrangedSubviews { view.removeFromSuperview() }
         toolButtons.removeAll()
         outputs.removeAll()
+        if !embedded {
+            mainRow.addArrangedSubview(CaptureToolbarButton(uiText("退出截图 (Esc)", "Exit Capture (Esc)"), symbol: "xmark", iconSize: 21) { [weak self] _ in
+                self?.onCancel?()
+            })
+            addDivider(to: mainRow)
+        }
         let groups = CaptureAnnotationPreferences.current.groups ?? Self.defaultGroups
         for group in groups {
             guard let tool = group.first else { continue }
@@ -413,11 +419,8 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
         guard !embedded else { return }
         addDivider(to: mainRow)
         mainRow.addArrangedSubview(commandButton(uiText("识别文字 (⇧C)", "Recognize Text (⇧C)"), symbol: "text.viewfinder", command: .ocr))
-        mainRow.addArrangedSubview(commandButton(uiText("贴图 (⌘T)", "Pin (⌘T)"), symbol: "pin", command: .pin))
+        mainRow.addArrangedSubview(commandButton(uiText("贴图 (⌘T)", "Pin (⌘T)"), symbol: "desktop.pin", command: .pin))
         mainRow.addArrangedSubview(commandButton(uiText("保存到本地 (⌘S)", "Save As (⌘S)"), symbol: "arrow.down.to.line", command: .save))
-        mainRow.addArrangedSubview(CaptureToolbarButton(uiText("退出截图 (Esc)", "Exit Capture (Esc)"), symbol: "xmark", iconSize: 21) { [weak self] _ in
-            self?.onCancel?()
-        })
         let copy = commandButton(uiText("复制 (⌘C)", "Copy (⌘C)"), symbol: "document.on.document", command: .copy)
         copy.isProminent = true
         mainRow.addArrangedSubview(copy)

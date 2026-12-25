@@ -249,15 +249,15 @@ struct NativeQuickPanel: View {
     private var header: some View {
         HStack(spacing: 11) {
             let detail = controller.quickDetail != nil
+            if detail {
+                style.tool("chevron.left", label: uiText("返回列表", "Back to List"), action: controller.closeQuickDetail)
+            }
             HStack(spacing: 9) {
-                FoldIcon(detail ? "note.text" : "bolt", size: 21)
+                if !detail { FoldIcon("bolt", size: 21) }
                 Text(detail ? uiText("记录详情", "Record Details") : uiText("快捷面板", "Quick Panel")).font(theme.titleFont(18))
             }
                 .frame(maxWidth: .infinity, alignment: .leading).frame(height: 48)
                 .contentShape(Rectangle()).gesture(WindowDragGesture())
-            if detail {
-                style.tool("chevron.left", label: uiText("返回列表", "Back to List"), action: controller.closeQuickDetail)
-            }
             style.tool(controller.isPinned ? "pin.fill" : "pin", label: controller.isPinned ? uiText("取消面板置顶", "Unpin Panel") : uiText("置顶面板", "Keep Panel on Top"), selected: controller.isPinned) { controller.isPinned.toggle() }
             style.tool("rectangle.split.3x1", label: uiText("打开内容库", "Open Library"), action: controller.showManager)
         }
@@ -360,8 +360,8 @@ struct NativeQuickPanel: View {
                 }
             }
             Spacer()
-            style.tool("plus", label: uiText("添加文件", "Add Files")) { controller.chooseFiles(origin: .quickPanel) }
-            style.tool("note.text", label: uiText("新建便签", "New Note")) { controller.newNote() }
+            style.tool("doc.badge.plus", label: uiText("添加文件", "Add Files")) { controller.chooseFiles(origin: .quickPanel) }
+            style.tool("note.badge.plus", label: uiText("新建便签", "New Note")) { controller.newNote() }
             style.tool("gear", label: uiText("设置", "Settings")) { controller.showSettings() }
         }
         .padding(.horizontal, 13).frame(height: 45)
