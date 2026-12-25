@@ -174,15 +174,19 @@ extension AppController {
     }
 
     func setFavorite(_ ids: Set<UUID>, _ value: Bool, origin: OperationOrigin) {
+        setFlag(.favorite, ids: ids, value: value, origin: origin)
+    }
+
+    func setFlag(_ flag: LibraryStore.Flag, ids: Set<UUID>, value: Bool, origin: OperationOrigin) {
         if !value {
-            let removals = store.unfavoriteRemovals(ids)
+            let removals = store.removalsAfterClearing(flag, ids: ids)
             if !removals.isEmpty {
                 pendingDeletion = DeleteRequest(origin: origin, ids: removals, permanentIDs: removals,
-                                                includesFiles: false, unfavoriteIDs: ids)
+                                                includesFiles: false, clearing: (flag, ids))
                 return
             }
         }
-        store.setFavorite(ids, value)
+        store.setFlag(flag, ids: ids, value: value)
     }
 
     func requestDeletion(of records: [LibraryRecord], origin: OperationOrigin) {
@@ -199,8 +203,8 @@ extension AppController {
     func confirmPendingDeletion() {
         guard let request = pendingDeletion else { return }
         pendingDeletion = nil
-        if let ids = request.unfavoriteIDs {
-            store.setFavorite(ids, false, confirmedRemovals: request.permanentIDs)
+        if let clearing = request.clearing {
+            store.setFlag(clearing.flag, ids: clearing.ids, value: false, confirmedRemovals: request.permanentIDs)
             return
         }
         let active = store.records.filter { request.ids.contains($0.id) && $0.deletedAt == nil }

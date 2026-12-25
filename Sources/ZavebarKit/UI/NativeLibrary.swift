@@ -23,6 +23,7 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
     let recordMenu = RecordMenu()
     let window: NSWindow
 
+    private(set) var pinCount = 0
     private(set) var rows: [LibraryRecord] = []
     private(set) var counts: [LibraryFilter: Int] = [:]
     var hovered: UUID?
@@ -207,6 +208,7 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
         }
         lastRevision = controller.store.revision
         lastOptions = options
+        pinCount = filter == .trash ? 0 : next.prefix { $0.pinnedAt != nil }.count
         rows = next
         if changedScope {
             checkingTrash = false
@@ -335,11 +337,12 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
             }
         } else if multiIDs.isEmpty {
             let deleted = record.deletedAt
+            let pinnedAt = record.pinnedAt
             let favorite = record.isFavorite
             guard let command = recordMenu.chooseCommand(for: record) else { return }
             refresh()
             guard selectedID == id, multiIDs.isEmpty, let current = self.record(id),
-                  current.deletedAt == deleted, current.isFavorite == favorite else { return }
+                  current.deletedAt == deleted, current.isFavorite == favorite, current.pinnedAt == pinnedAt else { return }
             perform(command, id: id)
         }
     }
@@ -354,6 +357,7 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
         case .enqueue where snapshot.canQueue:
             controller.pasteQueue.show(adding: rows.filter { snapshot.ids.contains($0.id) }.map(\.body))
         case .delete: delete(snapshot.ids)
+        case .pinToTop where !snapshot.trash: setPinned(snapshot.ids, snapshot.pinned != snapshot.ids)
         case .star where !snapshot.trash: toggleFavorite(snapshot.ids)
         case .restore where snapshot.trash: restore(snapshot.ids)
         default: break
@@ -370,6 +374,12 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
     func copySelected() {
         guard multiIDs.isEmpty, let id = selectedID, let record = active(id) else { return }
         controller.copyRecordContents(record, origin: .manager)
+    }
+
+    private func setPinned(_ ids: Set<UUID>, _ value: Bool) {
+        guard controller.finishLibraryDraft() else { return }
+        controller.setFlag(.pinned, ids: ids, value: value, origin: .manager)
+        refresh()
     }
 
     func toggleFavorite(_ ids: Set<UUID>) {
@@ -432,6 +442,7 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
         case .pin:
             do { try controller.pinRecord(record) }
             catch { controller.store.report(error, record: record) }
+        case .pinToTop: setPinned([id], record.pinnedAt == nil)
         case .star: toggleFavorite([id])
         case .convert: controller.convertToNote(record, origin: .manager)
         case .save: controller.saveImage(record, origin: .manager)
@@ -735,7 +746,7 @@ struct NativeLibraryView: View {
                 if let notice = controller.store.toast(for: .library) {
                     WorkspaceFeedback(controller: controller, notice: notice)
                 } else {
-                    Text(uiText("\(model.rows.count) 条记录\(progress)", "Records: \(model.rows.count)\(progress)"))
+                    Text(style.recordCount(model.rows.count, pinned: model.pinCount) + progress)
                 }
                 Spacer()
                 if filter == .trash && !model.rows.isEmpty {
@@ -861,6 +872,12 @@ struct NativeLibraryView: View {
                 .lineLimit(1).minimumScaleFactor(0.75)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle()).gesture(WindowDragGesture())
+            if !batch.trash {
+                Button { model.perform(.pinToTop, batch: batch) } label: {
+                    FoldIcon(batch.pinned == batch.ids ? "pin.fill" : "pin")
+                }
+                .help(batch.pinTitle).accessibilityLabel(batch.pinTitle)
+            }
             Button {
                 model.perform(batch.trash ? .restore : .star, batch: batch)
             } label: {

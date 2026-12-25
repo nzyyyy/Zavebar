@@ -27,6 +27,10 @@ extension NativeQuickPanelController {
         case .pin:
             do { try controller.pinRecord(record) }
             catch { controller.store.report(error, record: record) }
+        case .pinToTop:
+            guard controller.finishLibraryDraft() else { return }
+            controller.setFlag(.pinned, ids: [id], value: record.pinnedAt == nil, origin: .quickPanel)
+            refresh()
         case .star: if controller.finishLibraryDraft() { controller.setFavorite([record.id], !record.isFavorite, origin: .quickPanel) }
         case .convert: controller.convertToNote(record, origin: .quickPanel)
         case .save: controller.saveImage(record, origin: .quickPanel)

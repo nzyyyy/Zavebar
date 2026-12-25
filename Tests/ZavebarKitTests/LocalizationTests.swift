@@ -17,7 +17,7 @@ import Testing
     defer { AppLanguage.current.preference = original }
     let id = UUID()
     let pendingRemoval = DeleteRequest(origin: .manager, ids: [id], permanentIDs: [id],
-                                       includesFiles: false, unfavoriteIDs: [id])
+                                       includesFiles: false, clearing: (.favorite, [id]))
 
     AppLanguage.current.preference = .english
     #expect(RecordKind.text.label == "Text")

@@ -462,7 +462,7 @@ struct NativeSettingsView: View {
             }
             formRow(uiText("保留规则", "Retention"), hint: controller.store.reviewingRetention
                         ? uiText("已暂停自动清理。应用保留规则后恢复。", "Automatic cleanup is paused until you apply retention limits.")
-                        : uiText("收藏和手动保存的记录长期保留。", "Favorites and manually saved records are kept indefinitely."), last: false) {
+                        : uiText("置顶、收藏和手动保存的记录长期保留。", "Pinned, favorite and manually saved records are kept indefinitely."), last: false) {
                 Button(uiText("应用", "Apply")) { Task { await model.applyHistoryDrafts() } }
                     .buttonStyle(SettingsButtonStyle(prominent: model.historyChanged))
                     .disabled(!model.historyChanged)

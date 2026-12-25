@@ -3,6 +3,7 @@ import AppKit
 /// Freeze the scope and labels together while NSMenu runs its tracking loop.
 struct LibraryBatch: Equatable {
     let ids: Set<UUID>
+    let pinned: Set<UUID>
     let favorites: Set<UUID>
     let permanent: Set<UUID>
     let trash: Bool
@@ -10,10 +11,17 @@ struct LibraryBatch: Equatable {
 
     init(_ records: [LibraryRecord], trash: Bool) {
         ids = Set(records.map(\.id))
+        pinned = Set(records.filter { $0.pinnedAt != nil }.map(\.id))
         favorites = Set(records.filter(\.isFavorite).map(\.id))
         permanent = Set(records.filter { !$0.isProtected }.map(\.id))
         self.trash = trash
         canQueue = !trash && records.allSatisfy { $0.kind == .text && $0.deletedAt == nil }
+    }
+
+    var pinTitle: String {
+        if pinned == ids { return uiText("取消置顶 \(ids.count) 项", "Unpin (\(ids.count))") }
+        let count = ids.count - pinned.count
+        return uiText("置顶 \(count) 项", "Pin to Top (\(count))")
     }
 
     var actionTitle: String {
@@ -34,7 +42,7 @@ struct LibraryBatch: Equatable {
 @MainActor
 final class RecordMenu: NSObject {
     enum Command: String {
-        case restore, delete, copy, convert, star, enqueue
+        case restore, delete, copy, convert, star, enqueue, pinToTop
         case preview = "open-preview", pin = "pin-record", save = "save-image", index = "index-image"
         case open = "open-file", reveal = "reveal-file", path = "copy-path"
         case edit = "open-native-note", desktop = "desktop-note"
@@ -60,6 +68,8 @@ final class RecordMenu: NSObject {
         menu.autoenablesItems = false
         func add(_ title: String, _ command: Command) {
             let item = menu.addItem(withTitle: title, action: #selector(choose(_:)), keyEquivalent: "")
+            if command == .pinToTop { item.image = FoldIcon.image("pin", size: 16) }
+            if command == .pin { item.image = FoldIcon.image("desktop.pin", size: 16) }
             item.target = self
             item.representedObject = command.rawValue
         }
@@ -67,6 +77,7 @@ final class RecordMenu: NSObject {
             menu.addItem(withTitle: uiText("已选择 \(batch.ids.count) 项", "Selected: \(batch.ids.count)"), action: nil, keyEquivalent: "").isEnabled = false
             menu.addItem(.separator())
             if batch.canQueue { add(uiText("加入粘贴队列", "Add to Paste Queue"), .enqueue) }
+            if !batch.trash { add(batch.pinTitle, .pinToTop) }
             add(batch.actionTitle, batch.trash ? .restore : .star)
             menu.addItem(.separator())
             add(batch.deleteTitle, .delete)
@@ -101,6 +112,7 @@ final class RecordMenu: NSObject {
             add(uiText("放到桌面", "Show on Desktop"), .desktop)
         }
         menu.addItem(.separator())
+        add(record.pinnedAt == nil ? uiText("置顶", "Pin to Top") : uiText("取消置顶", "Unpin"), .pinToTop)
         add(record.isFavorite ? uiText("取消收藏", "Unfavorite") : uiText("收藏", "Favorite"), .star)
         add(record.isProtected ? uiText("移到最近删除", "Move to Recently Deleted") : uiText("永久删除…", "Delete Permanently…"), .delete)
         return menu

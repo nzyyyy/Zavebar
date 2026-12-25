@@ -205,7 +205,7 @@ struct NativeLibraryTests {
             #expect(host.batch == batch)
         }
         #expect(host.recordMenu.makeMenu(for: batch).items.filter { !$0.isSeparatorItem }.map(\.title)
-                == [uiText("已选择 3 项", "Selected: 3"), uiText("收藏剩余 2 项", "Favorite Remaining (2)"), uiText("删除 3 项…", "Delete (3)…")])
+                == [uiText("已选择 3 项", "Selected: 3"), uiText("置顶 3 项", "Pin to Top (3)"), uiText("收藏剩余 2 项", "Favorite Remaining (2)"), uiText("删除 3 项…", "Delete (3)…")])
         host.perform(.delete, batch: batch)
         #expect(env.controller.pendingDeletion?.ids == batch.ids)
         #expect(env.controller.pendingDeletion?.permanentCount == 2)
@@ -842,12 +842,12 @@ extension NativeLibraryTests {
         let text = try env.store.capture(.text("菜单测试"), favorite: true)
         let menu = RecordMenu()
         let items = menu.makeMenu(for: text).items
-        #expect(items.compactMap { $0.representedObject as? String } == ["copy", "open-preview", "pin-record", "enqueue", "convert", "star", "delete"])
+        #expect(items.compactMap { $0.representedObject as? String } == ["copy", "open-preview", "pin-record", "enqueue", "convert", "pinToTop", "star", "delete"])
         #expect(items.contains { $0.title == uiText("取消收藏", "Unfavorite") })
         try #require(env.store.delete(text))
         #expect(menu.makeMenu(for: text).items.map(\.title) == [uiText("恢复", "Restore"), uiText("永久删除…", "Delete Permanently…")])
         let note = try #require(env.store.newNote())
-        #expect(menu.makeMenu(for: note).items.compactMap { $0.representedObject as? String } == ["copy", "open-native-note", "desktop-note", "star", "delete"])
+        #expect(menu.makeMenu(for: note).items.compactMap { $0.representedObject as? String } == ["copy", "open-native-note", "desktop-note", "pinToTop", "star", "delete"])
     }
 
     @Test func pinRecordsWithoutCopying() throws {

@@ -25,7 +25,7 @@ Copied something else and lost a link? Press **⌃⌥Space**, search for part of
 
 | Task | How it works |
 | --- | --- |
-| [Find clipboard history](docs/guide.md#剪贴板与文件) | Search text, images and files in the Quick Panel. Use Library to organize favorites and filter by source. |
+| [Find clipboard history](docs/guide.md#剪贴板与文件) | Search text, images and files in the Quick Panel. Pin multiple items to the top in either panel. Pins sync across matching views. Click the Pinned header to expand more than three pins. Both panels count hidden pins in their totals. Use Library to batch pin, organize favorites and filter by source. |
 | [Paste in sequence](docs/guide.md#连续复制与顺序粘贴) | Open **Copy Queue** from the menu bar, copy text or links, then select **Start Pasting**. With Input Monitoring enabled, press **⌘C** again to collect the same text twice. Each **⌘V** advances one item. Pause either stage, clear the queue while collecting, or collapse it to a bar while pasting. The pause icon switches to play to resume. Hover over truncated text to read it in full. |
 | [Find a screenshot by its text](docs/guide.md#图片文字搜索) | New images are indexed on device by default. Index older images on demand. Search for an error message and copy the matching line. |
 | [Keep a reference nearby](docs/guide.md#桌面贴图) | Pin text, images or files above other windows. Stack pins along a screen edge and hold **⌥7** to see them together. |

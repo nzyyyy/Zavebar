@@ -155,7 +155,7 @@ struct LibraryPersistenceTests {
         #expect(throws: LibraryError.exceedsHistory) { try store.capture(large) }
         #expect(Set(store.records.map(\.id)) == [first.id, second.id])
         let saved = try store.capture(large, favorite: true)
-        #expect(store.unfavoriteRemovals([saved.id]) == [saved.id])
+        #expect(store.removalsAfterClearing(.favorite, ids: [saved.id]) == [saved.id])
     }
 
     @Test func restoreMergesDuplicatesAndKeepsWorkingAttachments() throws {

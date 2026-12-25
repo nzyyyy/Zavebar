@@ -130,6 +130,7 @@ final class LibraryRecord {
     var createdAt: Date
     var touchedAt: Date
     var lastCopiedAt: Date?
+    var pinnedAt: Date?
     var isFavorite: Bool
     var deletedAt: Date?
 
@@ -153,7 +154,7 @@ final class LibraryRecord {
 
     var kind: RecordKind { RecordKind(rawValue: kindRaw) ?? .text }
     var references: [FileReference] { (try? JSONDecoder().decode([FileReference].self, from: referencesData)) ?? [] }
-    var isProtected: Bool { !isClipboard || isFavorite }
+    var isProtected: Bool { !isClipboard || isFavorite || pinnedAt != nil }
     var displayTitle: String {
         if !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return title }
         switch kind {
@@ -281,12 +282,12 @@ struct HistoryLimits {
 }
 
 enum RetentionPolicy {
-    static func removals(in records: [LibraryRecord], limits: HistoryLimits, now: Date, unfavoriting: Set<UUID> = []) -> Set<UUID> {
+    static func removals(in records: [LibraryRecord], limits: HistoryLimits, now: Date, losingProtection: Set<UUID> = []) -> Set<UUID> {
         var removed = Set(records.filter {
             $0.deletedAt.map { $0 <= now.addingTimeInterval(-Double(HistoryLimits.trashDays) * 86_400) } ?? false
         }.map(\.id))
         let history = records.filter {
-            $0.deletedAt == nil && (!$0.isProtected || ($0.isClipboard && unfavoriting.contains($0.id)))
+            $0.deletedAt == nil && (!$0.isProtected || ($0.isClipboard && losingProtection.contains($0.id)))
         }
             .sorted { $0.touchedAt == $1.touchedAt ? $0.id.uuidString < $1.id.uuidString : $0.touchedAt > $1.touchedAt }
         var count = 0

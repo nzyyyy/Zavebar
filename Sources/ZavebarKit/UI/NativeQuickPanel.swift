@@ -32,6 +32,13 @@ final class NativeQuickPanelController: QuickPanelHost, NoteDetailHost, QuickSea
     private var previousQuery = ""
     private var previousFilter = LibraryFilter.all
     private(set) var rows: [LibraryRecord] = []
+    private(set) var pinsExpanded = false
+    private(set) var pinCount = 0
+    private let pinLimit = 3
+    var canFoldPins: Bool { pinCount > pinLimit }
+    var visiblePinCount: Int { pinsExpanded ? pinCount : min(pinLimit, pinCount) }
+    var totalCount: Int { rows.count + pinCount - visiblePinCount }
+    static let pinHeaderHeight: CGFloat = 28
     private var observation: ViewObservation?
 
     init(controller: AppController, panel: QuickPanel) {
@@ -60,15 +67,16 @@ final class NativeQuickPanelController: QuickPanelHost, NoteDetailHost, QuickSea
         observation?.start()
     }
 
-    private var stride: CGFloat {
-        let metrics = WorkspacePanelStyle(theme: controller.settings.workspaceTheme, scheme: .light, reduceTransparency: false, isQuickPanel: true).metrics
-        return metrics.height + metrics.gap
+    private var metrics: (top: CGFloat, height: CGFloat, gap: CGFloat) {
+        WorkspacePanelStyle(theme: controller.settings.workspaceTheme, scheme: .light, reduceTransparency: false, isQuickPanel: true).metrics
     }
+    private var stride: CGFloat { metrics.height + metrics.gap }
+    private var headerInset: CGFloat { canFoldPins ? Self.pinHeaderHeight + metrics.gap : 0 }
 
     func rememberPosition() {
         guard let scroll = listScroll, controller.quickDetailID == nil else { return }
-        let y = max(0, scroll.contentView.bounds.minY)
-        let index = Int(y / stride)
+        let y = scroll.contentView.bounds.minY - headerInset
+        let index = Int(max(0, y) / stride)
         guard rows.indices.contains(index) else { return }
         anchor = (rows[index].id, rows.indices.contains(index + 1) ? rows[index + 1].id : nil,
                   index > 0 ? rows[index - 1].id : nil, y - CGFloat(index) * stride)
@@ -80,8 +88,14 @@ final class NativeQuickPanelController: QuickPanelHost, NoteDetailHost, QuickSea
             if controller.quickDetail != nil { return }
             controller.closeQuickDetail()
         }
-        rows = controller.quickRecords
-        if previousQuery != controller.quickQuery || previousFilter != controller.quickFilter {
+        let scopeChanged = previousQuery != controller.quickQuery || previousFilter != controller.quickFilter
+        var matches = controller.quickRecords
+        pinCount = matches.prefix { $0.pinnedAt != nil }.count
+        if scopeChanged || !canFoldPins { pinsExpanded = false }
+        matches.removeSubrange(visiblePinCount..<pinCount)
+        rows = matches
+        if let hovered, !rows.contains(where: { $0.id == hovered }) { self.hovered = nil }
+        if scopeChanged {
             previousQuery = controller.quickQuery
             previousFilter = controller.quickFilter
             hovered = nil
@@ -96,7 +110,7 @@ final class NativeQuickPanelController: QuickPanelHost, NoteDetailHost, QuickSea
             if let index {
                 panel.contentView?.layoutSubtreeIfNeeded()
                 let clip = scroll.contentView
-                let point = NSPoint(x: 0, y: CGFloat(index) * stride + anchor.offset)
+                let point = NSPoint(x: 0, y: headerInset + CGFloat(index) * stride + anchor.offset)
                 clip.scroll(to: clip.constrainBoundsRect(NSRect(origin: point, size: clip.bounds.size)).origin)
                 scroll.reflectScrolledClipView(clip)
             }
@@ -105,7 +119,27 @@ final class NativeQuickPanelController: QuickPanelHost, NoteDetailHost, QuickSea
         if let keyboardID, !rows.contains(where: { $0.id == keyboardID }) { self.keyboardID = nil }
     }
 
+    func togglePins() {
+        guard canFoldPins else { return }
+        pinsExpanded.toggle()
+        refresh()
+        listScroll?.contentView.scroll(to: .zero)
+    }
+
+    func reveal(_ id: UUID, proxy: ScrollViewProxy) {
+        // Leave room above a keyboard-selected pin for the sticky header.
+        if canFoldPins, let scroll = listScroll,
+           let index = rows.prefix(visiblePinCount).firstIndex(where: { $0.id == id }),
+           CGFloat(index) * stride < scroll.contentView.bounds.minY {
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: CGFloat(index) * stride))
+            scroll.reflectScrolledClipView(scroll.contentView)
+        } else {
+            proxy.scrollTo(id)
+        }
+    }
+
     func show() {
+        pinsExpanded = false
         hovered = nil
         keyboardID = nil
         refresh()
@@ -224,7 +258,7 @@ struct NativeQuickPanel: View {
             if detail {
                 style.tool("chevron.left", label: uiText("返回列表", "Back to List"), action: controller.closeQuickDetail)
             }
-            style.tool(controller.isPinned ? "pin.fill" : "pin", label: controller.isPinned ? uiText("取消置顶", "Unpin") : uiText("置顶", "Pin"), selected: controller.isPinned) { controller.isPinned.toggle() }
+            style.tool(controller.isPinned ? "pin.fill" : "pin", label: controller.isPinned ? uiText("取消面板置顶", "Unpin Panel") : uiText("置顶面板", "Keep Panel on Top"), selected: controller.isPinned) { controller.isPinned.toggle() }
             style.tool("rectangle.split.3x1", label: uiText("打开内容库", "Open Library"), action: controller.showManager)
         }
         .foregroundStyle(style.ink)
@@ -241,7 +275,7 @@ struct NativeQuickPanel: View {
             .frame(height: style.metrics.top - 52 - 2 * style.edge, alignment: .top)
             ScrollViewReader { proxy in
                 PanelScrollView {
-                    LazyVStack(spacing: style.metrics.gap) {
+                    LazyVStack(spacing: style.metrics.gap, pinnedViews: [.sectionHeaders]) {
                         if model.rows.isEmpty {
                             if controller.quickQuery.isEmpty {
                                 style.message(controller.clipboard.pause != .none ? uiText("暂无记录", "No records yet") : controller.clipboard.state == .running
@@ -254,17 +288,53 @@ struct NativeQuickPanel: View {
                                 }, clear: { model.search("") }).padding(.top, 28)
                             }
                         }
-                        ForEach(model.rows, id: \.id) { record in
-                            NativeQuickRow(model: model, record: record, style: style)
-                                .padding(.leading, -PanelScrollStyling.rowLeadingInset)
+                        if model.canFoldPins {
+                            Section {
+                                quickRows(model.rows.prefix(model.visiblePinCount))
+                            } header: {
+                                pinHeader
+                            }
+                            quickRows(model.rows.dropFirst(model.visiblePinCount))
+                        } else {
+                            quickRows(model.rows[...])
                         }
                     }
                 }
                 .onChange(of: model.keyboardID) { _, id in
-                    if let id { proxy.scrollTo(id) }
+                    if let id { model.reveal(id, proxy: proxy) }
                 }
             }
         }
+    }
+
+    private func quickRows(_ records: ArraySlice<LibraryRecord>) -> some View {
+        ForEach(records, id: \.id) { record in
+            NativeQuickRow(model: model, record: record, style: style)
+                .padding(.leading, -PanelScrollStyling.rowLeadingInset)
+        }
+    }
+
+    private var pinHeader: some View {
+        Button {
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) { model.togglePins() }
+        } label: {
+            HStack(spacing: 5) {
+                Text(uiText("置顶", "Pinned"))
+                Text("\(model.pinCount)").monospacedDigit()
+                Spacer()
+                Text(model.pinsExpanded ? uiText("收起", "Collapse") : uiText("展开", "Expand"))
+                FoldIcon("chevron.down", size: 12).rotationEffect(.degrees(model.pinsExpanded ? 180 : 0))
+            }
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(style.muted)
+            .padding(.horizontal, PanelScrollStyling.rowLeadingInset)
+            .frame(height: NativeQuickPanelController.pinHeaderHeight)
+            .contentShape(Rectangle())
+            .modifier(CategoryHover(ink: style.ink))
+        }
+        .buttonStyle(.plain)
+        .padding(.leading, -PanelScrollStyling.rowLeadingInset)
+        .background(style.canvas)
     }
 
     private var footer: some View {
@@ -273,8 +343,9 @@ struct NativeQuickPanel: View {
                 WorkspaceFeedback(controller: controller, notice: notice)
             } else if controller.quickDetail == nil {
                 Group {
-                    let count = Text(uiText("\(model.rows.count) 条记录", "Records: \(model.rows.count)"))
-                    if model.keyboardID != nil {
+                    let count = Text(style.recordCount(model.totalCount, pinned: model.pinCount))
+                        .lineLimit(1).minimumScaleFactor(0.85)
+                    if model.keyboardID != nil && model.pinCount == 0 {
                         ViewThatFits(in: .horizontal) {
                             Text(uiText("↵  查看详情　 ⌘ C  复制", "↵  Details    ⌘ C  Copy"))
                             count

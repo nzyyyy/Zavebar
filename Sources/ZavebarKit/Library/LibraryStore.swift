@@ -178,12 +178,14 @@ final class LibraryStore {
     func visibleRecords(query: String, filter: LibraryFilter, options: LibraryOptions = .init()) -> [LibraryRecord] {
         // Read SwiftData properties once per result, not once per sort comparison.
         let matches = searchCandidates(query).filter { $0.matches("", filter: filter, options: options) }
-        var keyed: [(record: LibraryRecord, date: Date, id: String)] = matches.map { record in
+        var keyed: [(record: LibraryRecord, pinned: Bool, date: Date, id: String)] = matches.map { record in
             let date = filter == .trash ? record.deletedAt ?? record.touchedAt : record.touchedAt
-            return (record, date, record.id.uuidString)
+            let pin = filter == .trash ? nil : record.pinnedAt
+            return (record, pin != nil, pin ?? date, record.id.uuidString)
         }
         keyed.sort { lhs, rhs in
-            lhs.date == rhs.date ? lhs.id < rhs.id : lhs.date > rhs.date
+            if lhs.pinned != rhs.pinned { return lhs.pinned }
+            return lhs.date == rhs.date ? lhs.id < rhs.id : lhs.date > rhs.date
         }
         return keyed.map { $0.record }
     }
@@ -499,25 +501,42 @@ final class LibraryStore {
         setFavorite([record.id], value)
     }
 
-    func unfavoriteRemovals(_ ids: Set<UUID>) -> Set<UUID> {
-        guard records.contains(where: { ids.contains($0.id) && $0.isClipboard && $0.isFavorite && $0.deletedAt == nil })
-        else { return [] }
+    enum Flag { case favorite, pinned }
+
+    func removalsAfterClearing(_ flag: Flag, ids: Set<UUID>) -> Set<UUID> {
+        let losingProtection = Set(records.filter {
+            $0.deletedAt == nil && ids.contains($0.id) && $0.isClipboard &&
+                (flag == .favorite ? $0.isFavorite && $0.pinnedAt == nil : !$0.isFavorite && $0.pinnedAt != nil)
+        }.map(\.id))
+        guard !losingProtection.isEmpty else { return [] }
         return RetentionPolicy.removals(in: records.filter { $0.deletedAt == nil }, limits: settings.limits,
-                                        now: .now, unfavoriting: ids)
+                                        now: .now, losingProtection: losingProtection)
     }
 
     func setFavorite(_ ids: Set<UUID>, _ value: Bool, confirmedRemovals: Set<UUID> = []) {
-        let targets = records.filter { $0.deletedAt == nil && ids.contains($0.id) && $0.isFavorite != value }
+        setFlag(.favorite, ids: ids, value: value, confirmedRemovals: confirmedRemovals)
+    }
+
+    func setFlag(_ flag: Flag, ids: Set<UUID>, value: Bool, confirmedRemovals: Set<UUID> = []) {
+        let targets = records.filter {
+            $0.deletedAt == nil && ids.contains($0.id) && (flag == .favorite ? $0.isFavorite : $0.pinnedAt != nil) != value
+        }
         guard !targets.isEmpty else { return }
-        let removals = value ? [] : unfavoriteRemovals(ids)
+        let removals = value ? [] : removalsAfterClearing(flag, ids: ids)
         guard removals == confirmedRemovals, removals.isEmpty || targets.count == ids.count else {
-            notify(uiText("删除范围已变化，请重新取消收藏。", "Deletion scope changed. Remove from favorites again."), level: .warning)
+            notify(uiText("删除范围已变化，请重新操作。", "Deletion scope changed. Try again."), level: .warning)
             return
         }
         let victims = records.filter { removals.contains($0.id) }
         let names = victims.compactMap(\.imageName)
+        let now = Date.now
         guard change({
-            for record in targets { record.isFavorite = value }
+            for record in targets {
+                switch flag {
+                case .favorite: record.isFavorite = value
+                case .pinned: record.pinnedAt = value ? now : nil
+                }
+            }
             for record in victims { context.delete(record) }
         }) else { return }
         finishDeletion(removals, images: names)
@@ -570,6 +589,7 @@ final class LibraryStore {
     }
 
     private func mergeRestored(_ record: LibraryRecord, into existing: LibraryRecord, now: Date) -> String? {
+        if let pin = record.pinnedAt { existing.pinnedAt = max(existing.pinnedAt ?? pin, pin) }
         existing.isFavorite = existing.isFavorite || record.isFavorite
         if let copied = record.lastCopiedAt {
             existing.lastCopiedAt = max(existing.lastCopiedAt ?? existing.touchedAt, copied)

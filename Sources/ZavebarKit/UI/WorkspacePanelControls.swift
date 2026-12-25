@@ -1,6 +1,6 @@
 import SwiftUI
 
-private struct CategoryHover: ViewModifier {
+struct CategoryHover: ViewModifier {
     let ink: Color
     @State private var hovered = false
 
@@ -122,10 +122,23 @@ extension WorkspacePanelStyle {
             .background(Color(nsColor: WorkspaceTheme.Palette.color(colors.0)), in: FoldShape())
     }
 
+    func recordCount(_ total: Int, pinned: Int) -> String {
+        let count = uiText("\(total) 条记录", "Records: \(total)")
+        return pinned == 0 ? count : count + uiText(" · \(pinned) 条置顶", " · \(pinned) pinned")
+    }
+
+    private func rowBackground(pinned: Bool, selected: Bool, hovered: Bool) -> Color {
+        if selected { return theme.selection }
+        guard pinned else { return hovered ? ink.opacity(0.055) : .clear }
+        let dark = theme.mode == .dark || (theme.mode == .native && scheme == .dark)
+        return accent.opacity(dark ? (hovered ? 0.15 : 0.08) : (hovered ? 0.11 : 0.06))
+    }
+
     func recordRow(_ record: LibraryRecord, summary: String, hit: ImageOCRHit?, selected: Bool, hovered: Bool,
                    copyHovered: Bool, copyPressed: Bool = false, copied: Bool = false,
                    thumbnail: CGImage? = nil, multi: Bool = false,
                    onCopyHover: ((Bool) -> Void)? = nil) -> some View {
+        let pinned = record.pinnedAt != nil && record.deletedAt == nil
         let timeSize = isQuickPanel ? QuickRowTarget.copySize : CGSize(width: 40, height: 30)
         let summaryFont = isQuickPanel ? Font.system(size: 11) : captionFont
         return HStack(spacing: 12) {
@@ -143,6 +156,9 @@ extension WorkspacePanelStyle {
                 }
             }.lineLimit(1)
             Spacer(minLength: 0)
+            if pinned {
+                FoldIcon("pin.fill", size: 13).foregroundStyle(accent).accessibilityLabel(uiText("已置顶", "Pinned to top"))
+            }
             if record.isFavorite { FoldIcon("star.fill", size: 13).foregroundStyle(accent).accessibilityLabel(uiText("已收藏", "Added to favorites")) }
             Group {
                 if copied { FoldIcon("checkmark").accessibilityLabel(uiText("已复制", "Copied")) }
@@ -165,7 +181,7 @@ extension WorkspacePanelStyle {
         .padding(.leading, PanelScrollStyling.rowLeadingInset)
         .padding(.trailing, QuickRowTarget.horizontalInset)
         .frame(height: metrics.height)
-        .background(selected ? theme.selection : hovered ? ink.opacity(0.055) : .clear)
+        .background(rowBackground(pinned: pinned, selected: selected, hovered: hovered))
         .overlay(alignment: .bottomTrailing) {
             if selected {
                 Path { p in

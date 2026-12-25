@@ -15,21 +15,23 @@ struct DeleteRequest: Identifiable {
     var permanentCount: Int { permanentIDs.count }
     let includesFiles: Bool
     var changed = false
-    var unfavoriteIDs: Set<UUID>?
+    var clearing: (flag: LibraryStore.Flag, ids: Set<UUID>)?
 
     var title: String {
-        if unfavoriteIDs != nil { return uiText("取消收藏并永久删除？", "Remove from favorites and permanently delete?") }
+        if clearing?.flag == .pinned { return uiText("取消置顶并永久删除？", "Unpin and permanently delete?") }
+        if clearing?.flag == .favorite { return uiText("取消收藏并永久删除？", "Remove from favorites and permanently delete?") }
         if permanentCount == 0 { return uiText("将 \(ids.count) 条记录移到最近删除？", "Move \(englishCount(ids.count, "record")) to Recently Deleted?") }
         return protectedCount == 0 ? uiText("永久删除 \(ids.count) 条记录？", "Permanently delete \(englishCount(ids.count, "record"))?") : uiText("删除所选的 \(ids.count) 条记录？", "Delete the \(englishCount(ids.count, "selected record"))?")
     }
     var confirmTitle: String {
-        if unfavoriteIDs != nil { return uiText("取消收藏并永久删除", "Unfavorite and Delete Permanently") }
+        if clearing?.flag == .pinned { return uiText("取消置顶并永久删除", "Unpin and Delete Permanently") }
+        if clearing?.flag == .favorite { return uiText("取消收藏并永久删除", "Unfavorite and Delete Permanently") }
         if permanentCount == 0 { return uiText("移到最近删除", "Move to Recently Deleted") }
         return protectedCount == 0 ? uiText("永久删除", "Delete Permanently") : uiText("删除 \(ids.count) 条记录", "Delete \(englishCount(ids.count, "Record"))")
     }
     var message: String {
-        if let unfavoriteIDs {
-            let selected = permanentIDs.intersection(unfavoriteIDs).count
+        if let clearing {
+            let selected = permanentIDs.intersection(clearing.ids).count
             return uiText("按当前保留规则，将永久删除所选记录中的 \(selected) 条和其他历史中的 \(permanentCount - selected) 条，包括对应的本地附件。原始引用文件不受影响。此操作无法撤销。", "Your retention rules will permanently delete \(englishCount(selected, "selected record")) and \(englishCount(permanentCount - selected, "other history record")), including local attachments. Original files will be kept. This cannot be undone.")
         }
         var lines: [String] = changed ? [uiText("记录或保护状态已变化，请重新确认。", "Records or protection settings changed. Please confirm again.")] : []

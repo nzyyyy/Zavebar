@@ -19,6 +19,7 @@ struct BackupRecord: Codable, Sendable {
     var createdAt: Date
     var touchedAt: Date
     var lastCopiedAt: Date?
+    var pinnedAt: Date?
     var isFavorite: Bool
     var deletedAt: Date?
 
@@ -40,6 +41,7 @@ struct BackupRecord: Codable, Sendable {
         createdAt = record.createdAt
         touchedAt = record.touchedAt
         lastCopiedAt = record.lastCopiedAt
+        pinnedAt = record.pinnedAt
         isFavorite = record.isFavorite
         deletedAt = record.deletedAt
     }
@@ -62,6 +64,7 @@ struct BackupRecord: Codable, Sendable {
         record.ocrVersion = ocrVersion
         record.touchedAt = touchedAt
         record.lastCopiedAt = lastCopiedAt
+        record.pinnedAt = pinnedAt
         record.isFavorite = isFavorite
         record.deletedAt = deletedAt
         return record
