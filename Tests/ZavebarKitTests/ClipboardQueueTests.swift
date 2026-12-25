@@ -1,10 +1,51 @@
 import AppKit
 import Carbon
+import SwiftUI
 import Testing
 @testable import ZavebarKit
 
 @Suite(.serialized) @MainActor
 struct ClipboardQueueTests {
+    @Test(arguments: [false, true])
+    func queueTransitionsClearAutomaticFocus(compact: Bool) async throws {
+        let env = try TestEnvironment()
+        defer { env.cleanUp() }
+        let queue = ClipboardQueue(clipboard: env.controller.clipboard) { _, _ in {} }
+        defer { queue.close() }
+        queue.append(["A"])
+        queue.start()
+        queue.setCompact(compact)
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 520, height: 328),
+                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        queue.panel = panel
+        let host = NSHostingView(rootView: ClipboardQueueView(queue: queue))
+        panel.contentView = host
+        let control = NSButton()
+        host.addSubview(control)
+        host.layoutSubtreeIfNeeded()
+        await Task.yield()
+
+        func checkTransition(_ change: () -> Void) async throws {
+            try #require(panel.makeFirstResponder(control))
+            try #require(panel.firstResponder === control)
+            change()
+            host.layoutSubtreeIfNeeded()
+            await Task.yield()
+            #expect(panel.firstResponder === panel)
+        }
+
+        try await checkTransition { queue.setCompact(!compact) }
+        try await checkTransition { queue.setCompact(compact) }
+        try await checkTransition { queue.pause() }
+        try await checkTransition { queue.start() }
+        try await checkTransition { queue.skip() }
+        try await checkTransition { queue.collect() }
+        try await checkTransition { queue.clear() }
+        #expect(panel.makeFirstResponder(control))
+        await Task.yield()
+        #expect(panel.firstResponder === control)
+    }
+
     @Test func collectsEachAllowedCopyBeforeHistoryDeduplication() throws {
         let env = try TestEnvironment()
         defer { env.cleanUp() }

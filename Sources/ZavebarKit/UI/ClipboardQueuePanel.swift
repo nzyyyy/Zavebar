@@ -50,7 +50,7 @@ extension ClipboardQueue {
     }
 }
 
-private struct ClipboardQueueView: View {
+struct ClipboardQueueView: View {
     let queue: ClipboardQueue
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var hovered: UUID?
@@ -92,6 +92,11 @@ private struct ClipboardQueueView: View {
         .foldShell(theme, glass: queue.clipboard.settings.liquidGlassEnabled && !reduceTransparency)
         .workspaceTheme(theme)
         .onChange(of: theme, initial: true) { _, value in value.apply(to: queue.panel) }
+        .onChange(of: queue.phase, initial: true) { _, _ in queue.panel?.clearAutomaticControlFocus() }
+        .onChange(of: queue.isCompact) { _, _ in queue.panel?.clearAutomaticControlFocus() }
+        .onChange(of: queue.items.isEmpty) { _, empty in
+            if empty { queue.panel?.clearAutomaticControlFocus() }
+        }
     }
 
     private var header: some View {
@@ -121,16 +126,9 @@ private struct ClipboardQueueView: View {
             let pauseTitle = collecting ? uiText("暂停收集", "Pause Collection") : uiText("暂停粘贴", "Pause Pasting")
             let resumeTitle = collecting ? uiText("恢复收集", "Resume Collection") : uiText("继续粘贴", "Resume Pasting")
             control(paused ? "play.fill" : "pause.fill", paused ? resumeTitle : pauseTitle, iconOnly: true) {
-                let mouseClick = NSApp.currentEvent?.type == .leftMouseUp
                 if !paused { queue.pause() }
                 else if collecting { queue.collect() }
                 else { queue.start() }
-
-                if mouseClick {
-                    DispatchQueue.main.async { [weak panel = queue.panel] in
-                        panel?.makeFirstResponder(nil)
-                    }
-                }
             }
         }
     }

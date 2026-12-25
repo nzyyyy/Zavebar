@@ -355,7 +355,7 @@ struct NativeSettingsView: View {
             if filter.enabled {
                 privacyList(uiText("添加规则", "Add Rule"), add: { editingRule = ClipboardTextRule() }) {
                     ForEach(filter.rules) { rule in
-                        PrivacyItemRow(title: rule.title, enabled: rule.enabled, toggle: { enabled in
+                        PrivacyItemRow(window: model.window, title: rule.title, enabled: rule.enabled, toggle: { enabled in
                             if let index = settings.clipboardTextFilter.rules.firstIndex(where: { $0.id == rule.id }) {
                                 settings.clipboardTextFilter.rules[index].enabled = enabled
                             }
@@ -366,7 +366,7 @@ struct NativeSettingsView: View {
                 }
             }
         }
-        .sheet(item: $editingRule) { rule in
+        .sheet(item: $editingRule, onDismiss: { model.window.clearAutomaticControlFocus() }) { rule in
             ClipboardRuleEditor(settings: settings, draft: rule)
         }
         settingGroup {
@@ -419,7 +419,7 @@ struct NativeSettingsView: View {
         let settings = controller.settings
         let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
         let name = url.map { FileManager.default.displayName(atPath: $0.path) } ?? id
-        return PrivacyItemRow(title: name, appID: id, appURL: url, enabled: !settings.disabledClipboardExclusions.contains(id),
+        return PrivacyItemRow(window: model.window, title: name, appID: id, appURL: url, enabled: !settings.disabledClipboardExclusions.contains(id),
                               toggle: { enabled in
             if enabled { settings.disabledClipboardExclusions.remove(id) }
             else { settings.disabledClipboardExclusions.insert(id) }
@@ -506,6 +506,8 @@ struct NativeSettingsView: View {
                                 }.buttonStyle(SettingsButtonStyle(prominent: true)).disabled(stats.missing == 0)
                             }
                         }.padding(16).frame(width: 268).workspaceTheme(theme)
+                        .background(PopoverFocusReset())
+                        .onDisappear { model.window.clearAutomaticControlFocus() }
                     }
             }
             if stats.failed > 0 {
@@ -1328,6 +1330,7 @@ private struct FieldGeometry: ViewModifier {
 }
 
 private struct PrivacyItemRow: View {
+    let window: NSWindow
     let title: String
     var appID: String?
     var appURL: URL?
@@ -1380,6 +1383,8 @@ private struct PrivacyItemRow: View {
                             }.buttonStyle(SettingsButtonStyle(destructive: true))
                         }
                     }.padding(14).frame(width: 244).workspaceTheme(theme)
+                    .background(PopoverFocusReset())
+                    .onDisappear { window.clearAutomaticControlFocus() }
                 }
             }
         }

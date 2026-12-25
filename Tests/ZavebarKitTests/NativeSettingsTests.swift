@@ -7,6 +7,27 @@ import Testing
 
 @Suite(.serialized) @MainActor
 struct NativeSettingsTests {
+    @Test func popoverFocusResetLeavesEditingAndLaterNavigationAlone() async throws {
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 280, height: 140),
+                            styleMask: .borderless, backing: .buffered, defer: false)
+        let button = NSButton()
+        let editor = NSTextView()
+        panel.contentView?.addSubview(button)
+        panel.contentView?.addSubview(editor)
+        try #require(panel.makeFirstResponder(button))
+        panel.contentView?.addSubview(PopoverFocusReset.Anchor())
+        await Task.yield()
+        #expect(panel.firstResponder === panel)
+
+        panel.clearAutomaticControlFocus()
+        try #require(panel.makeFirstResponder(editor))
+        await Task.yield()
+        #expect(panel.firstResponder === editor)
+        try #require(panel.makeFirstResponder(button))
+        await Task.yield()
+        #expect(panel.firstResponder === button)
+    }
+
     @Test func permissionSetupCanSkipAndRefreshWithoutReadingClipboard() throws {
         var policy = ClipboardMonitor.AccessPolicy.undetermined
         let env = try TestEnvironment(clipboardAccess: { policy })

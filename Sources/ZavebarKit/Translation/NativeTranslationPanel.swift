@@ -257,6 +257,7 @@ final class NativeTranslationPanelController: NSObject {
         guard let anchor, anchor.window != nil else { return }
         let y = anchor.isFlipped ? anchor.bounds.maxY : anchor.bounds.minY
         menu.popUp(positioning: nil, at: NSPoint(x: anchor.bounds.minX, y: y), in: anchor)
+        panel.clearAutomaticControlFocus()
     }
 }
 
@@ -448,6 +449,7 @@ struct NativeTranslationPanel: View {
                 if !$0, host.languagePicker == .source { host.languagePicker = nil }
             })) {
                 LanguagePickerContent(host: host, side: .source).workspaceTheme(theme)
+                    .onDisappear { host.panel.clearAutomaticControlFocus() }
             }
             .help(uiText("选择源语言 · \(host.sourceLabel())", "Choose source language · \(host.sourceLabel())"))
             .accessibilityLabel(uiText("源语言", "Source language"))
@@ -471,6 +473,7 @@ struct NativeTranslationPanel: View {
                 if !$0, host.languagePicker == .target { host.languagePicker = nil }
             })) {
                 LanguagePickerContent(host: host, side: .target).workspaceTheme(theme)
+                    .onDisappear { host.panel.clearAutomaticControlFocus() }
             }
             .help(uiText("选择目标语言 · \(host.targetLabel())", "Choose target language · \(host.targetLabel())"))
             .accessibilityLabel(uiText("目标语言", "Target language"))
