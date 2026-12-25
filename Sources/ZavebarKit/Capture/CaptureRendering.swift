@@ -118,7 +118,7 @@ final class MarkupDocument {
                          space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
     }
 
-    static func png(_ image: CGImage) throws -> Data {
+    nonisolated static func png(_ image: CGImage) throws -> Data {
         let data = NSMutableData()
         guard let output = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil) else {
             throw LibraryError.invalidImage

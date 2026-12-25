@@ -78,6 +78,7 @@ extension CaptureTools {
 
     func confirmQuit() -> Bool {
         var reasons: [String] = []
+        if scrolling != nil { reasons.append(uiText("滚动截图尚未导出。", "The scrolling screenshot has not been exported.")) }
         if recorder?.hasUnsavedWork == true { reasons.append(uiText("当前录屏将中止。", "The current recording will stop.")) }
         let exporting = playbacks.values.filter(\.exporting).count
         let unsaved = playbacks.values.filter(\.needsOriginal).count
@@ -85,7 +86,9 @@ extension CaptureTools {
         if unsaved > 0 { reasons.append(uiText("\(unsaved) 段录屏尚无完整 MP4，退出将删除原片。可取消退出，关闭回放并选择保留到下次启动。", "Recordings without a full MP4: \(unsaved). Quitting deletes the originals. To keep them, cancel, close playback and choose Keep Until Next Launch.")) }
         guard !reasons.isEmpty else { return true }
         let alert = NSAlert()
-        alert.messageText = uiText("仍有录屏工作未完成，退出 Zavebar？", "Quit Zavebar with unfinished recordings?")
+        alert.messageText = scrolling == nil
+            ? uiText("仍有录屏工作未完成，退出 Zavebar？", "Quit Zavebar with unfinished recordings?")
+            : uiText("放弃当前截图并退出 Zavebar？", "Discard the capture and quit Zavebar?")
         alert.informativeText = reasons.joined(separator: "\n")
         alert.addButton(withTitle: uiText("取消退出", "Cancel Quit"))
         alert.addButton(withTitle: uiText("放弃并退出", "Discard and Quit")).hasDestructiveAction = true

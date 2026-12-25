@@ -577,6 +577,7 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
             actions.append(contentsOf: [
                 (uiText("重做", "Redo"), "arrow.uturn.forward", "⌘Y", { [weak self] in self?.canvas?.editHistory(redo: true) }),
                 (uiText("收藏", "Favorite"), "star", nil, { [weak self] in self?.onCommand?(.favorite) }),
+                (uiText("滚动截图", "Scrolling Screenshot"), "arrow.down", "L", { [weak self] in self?.onCommand?(.scroll) }),
                 (uiText("录屏", "Record Screen"), "record.circle", "G", { [weak self] in self?.onCommand?(.record) }),
                 (uiText("选择当前屏幕", "Select Current Screen"), "arrow.up.left.and.arrow.down.right", "⌘A", { [weak self] in self?.onCommand?(.fullScreen) }),
             ])

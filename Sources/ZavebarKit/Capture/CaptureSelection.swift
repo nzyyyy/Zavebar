@@ -36,7 +36,7 @@ struct CaptureGeometry {
 }
 
 enum CaptureCommand {
-    case copy, save, pin, ocr, favorite, record, fullScreen
+    case copy, save, pin, ocr, favorite, scroll, record, fullScreen
 }
 
 struct RecordingWindow: Sendable {
@@ -54,12 +54,14 @@ struct CaptureWindow: Sendable {
 
 @MainActor
 final class CapturePanel: NSPanel {
+    var onPointerDown: (() -> Void)?
     var captureKey: ((NSEvent) -> Bool)?
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
     override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown { onPointerDown?() }
         if event.type == .keyDown, !(firstResponder is NSTextView), captureKey?(event) == true { return }
         super.sendEvent(event)
     }
@@ -426,6 +428,8 @@ final class CaptureSelection: NSView {
             case (true, "t") where selection != nil: onCommand?(.pin)
             case (true, "z") where selection != nil: canvas?.editHistory(redo: shift)
             case (false, "c") where shift && selection != nil: onCommand?(.ocr)
+            case (false, "l") where selection != nil && event.modifierFlags.intersection([.option, .shift, .control]).isEmpty:
+                onCommand?(.scroll)
             case (false, "g") where selection != nil: onCommand?(.record)
             default:
                 guard let selection, let geometry else { return false }

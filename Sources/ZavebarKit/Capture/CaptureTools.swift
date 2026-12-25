@@ -12,13 +12,14 @@ final class CaptureTools {
     private var ocrWindow: CaptureOCRWindow?
     private var selected: CaptureSelection?
     private var returnApplication: NSRunningApplication?
+    private(set) var scrolling: ScrollCaptureSession?
     var recorder: CaptureRecording?
     var playbacks: [URL: RecordingPlayback] = [:]
     private var restoreFocusAfterCapture: (() -> Void)?
     weak var trackingMenu: NSMenu?
     var onCaptureActivityChanged: (() -> Void)?
     private(set) var isSelecting = false
-    var isCapturing: Bool { isSelecting || recorder != nil }
+    var isCapturing: Bool { isSelecting || recorder != nil || scrolling != nil }
 
     @MainActor private struct Overlay {
         let screen: NSScreen
@@ -41,6 +42,7 @@ final class CaptureTools {
         pins.refreshLanguage()
         windowPicker?.title = uiText("选择画中画窗口", "Choose a Picture in Picture Window")
         ocrWindow?.refreshLanguage()
+        scrolling?.refresh()
         recorder?.refreshLanguage()
         for playback in playbacks.values { playback.refreshLanguage() }
     }
@@ -56,6 +58,7 @@ final class CaptureTools {
             (panel.contentView as? CaptureSelection)?.liquidGlassEnabled = store.settings.liquidGlassEnabled
         }
         ocrWindow?.applyWorkspaceTheme(theme)
+        scrolling?.theme = theme
         recorder?.workspaceTheme = theme
         for playback in playbacks.values { playback.workspaceTheme = theme }
     }
@@ -85,6 +88,7 @@ final class CaptureTools {
             endSelection(restoreFocus: true)
             return
         }
+        if let scrolling { scrolling.showControls(); return }
         if let recorder {
             recorder.explainScreenshotUnavailable()
             return
@@ -218,6 +222,30 @@ final class CaptureTools {
         selection.onCommand = { [weak self, weak selection, weak panel] command in
             guard let self, let selection, let panel, let canvas = selection.canvas else { return }
             if command == .fullScreen { selection.select(selection.bounds); return }
+            if command == .scroll {
+                guard scrolling == nil, let rect = selection.sourceRect, let size = selection.pixelSize,
+                      let screen = panel.screen else { return }
+                canvas.finishTextEditing()
+                _ = canvas.finishLine()
+                guard canvas.document.marks.isEmpty, !canvas.recognizingPrivacy else {
+                    showCaptureFeedback(uiText("请在标注前开始滚动截图", "Start scrolling before adding markup"), in: panel)
+                    return
+                }
+                guard size.width >= 16, size.height >= 64 else {
+                    showCaptureFeedback(uiText("请扩大选区", "Select a larger area"), in: panel)
+                    return
+                }
+                let frame = panel.convertToScreen(selection.convert(rect, to: nil))
+                let session = ScrollCaptureSession(theme: store.settings.workspaceTheme, clipboard: clipboard, pixels: size)
+                session.onClose = { [weak self] in
+                    self?.scrolling = nil
+                    self?.onCaptureActivityChanged?()
+                }
+                scrolling = session
+                endSelection(restoreFocus: true)
+                session.start(display: selection.displayID, rect: rect, frame: frame, screen: screen)
+                return
+            }
             if command == .record { startRecording(from: selection, host: panel); return }
             perform(command, canvas: canvas, host: panel)
         }
@@ -291,7 +319,7 @@ final class CaptureTools {
                 _ = try store.capture(.image(canvas.document.png()), favorite: true)
                 if !isSelection { showCaptureFeedback(uiText("已收藏", "Added to favorites"), in: host) }
                 if isSelection { endSelection(restoreFocus: true) }
-            case .record, .fullScreen:
+            case .scroll, .record, .fullScreen:
                 break
             }
         } catch { showError(error, host: host) }
@@ -371,6 +399,7 @@ final class CaptureTools {
         ocrWindow?.onClose = nil
         ocrWindow?.close()
         endSelection(restoreFocus: false)
+        scrolling?.close()
         recorder?.stop()
         for playback in playbacks.values { playback.stop() }
         playbacks.removeAll()
