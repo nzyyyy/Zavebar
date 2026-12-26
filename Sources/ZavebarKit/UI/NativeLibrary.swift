@@ -21,11 +21,12 @@ private final class LibraryWindow: NSWindow {
 final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelegate, NoteDetailHost, QuickSearchHost {
     let controller: AppController
     let recordMenu = RecordMenu()
+    let favoriteDrop = FavoriteDropTarget()
     let window: NSWindow
 
     private(set) var pinCount = 0
     private(set) var rows: [LibraryRecord] = []
-    private(set) var counts: [LibraryFilter: Int] = [:]
+    private(set) var counts: [LibrarySection: Int] = [:]
     var hovered: UUID?
     private(set) var keyboardTarget: UUID?
     @ObservationIgnored private var lastRevision = -1
@@ -41,14 +42,12 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
     @ObservationIgnored weak var editor: NoteTextView?
     @ObservationIgnored weak var listScroll: NSScrollView?
     private var previousQuery = ""
-    private var previousFilter = LibraryFilter.all
+    private var previousFilter = LibrarySection.all
     private var observation: ViewObservation?
 
-    static var railGroups: [(label: String?, filters: [LibraryFilter])] { [
-        (nil, [.all, .favorites]),
-        (uiText("内容类型", "Content type"), [.text, .images, .files, .notes]),
-        (nil, [.trash]),
-    ] }
+    static let railGroups: [[LibrarySection]] = [
+        [.clipboard, .notes, .collection], [.favorites, .all], [.trash]
+    ]
 
     init(controller: AppController) {
         self.controller = controller
@@ -77,7 +76,7 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
         host.sizingOptions = []
         host.safeAreaRegions = []
         host.themeProvider = { [weak controller] in controller?.settings.workspaceTheme ?? .native }
-        host.registerForDraggedTypes([.fileURL])
+        host.registerForDraggedTypes(AppController.libraryDropTypes)
         window.contentView = host
         observation = ViewObservation(read: { [weak self] in
             guard let self else { return }
@@ -145,7 +144,7 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
 
     // MARK: - State
 
-    var currentFilter: LibraryFilter { controller.mainFilter ?? .all }
+    var currentFilter: LibrarySection { controller.mainFilter ?? .all }
     var options: LibraryOptions { controller.mainOptions }
 
     var selectedID: UUID? {
@@ -176,19 +175,11 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
 
     var hasScope: Bool { options.source != .all || options.favoritesOnly }
 
-    static func filterLabel(_ filter: LibraryFilter) -> String {
-        switch filter {
-        case .all: uiText("全部记录", "All Records")
-        case .favorites: uiText("我的收藏", "Favorites")
-        default: filter.label
-        }
-    }
-
     var searchPrompt: String {
         currentFilter == .all && hasScope ? uiText("搜索筛选结果", "Search filtered records") : currentFilter.searchPrompt
     }
 
-    func count(for filter: LibraryFilter) -> Int { counts[filter] ?? 0 }
+    func count(for filter: LibrarySection) -> Int { counts[filter] ?? 0 }
 
     func record(_ id: UUID) -> LibraryRecord? {
         controller.store.records.first { $0.id == id }
@@ -217,7 +208,7 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
             checkingTrash = false
         }
         controller.selection.reconcile(visible: rows)
-        counts = Self.filterCounts(store: controller.store, query: controller.mainQuery, options: options)
+        counts = Self.filterCounts(store: controller.store, query: controller.mainQuery)
         if changedScope {
             keyboardTarget = nil
             previousQuery = controller.mainQuery
@@ -231,21 +222,15 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
         }
     }
 
-    private static func filterCounts(store: LibraryStore, query: String, options: LibraryOptions) -> [LibraryFilter: Int] {
-        var result: [LibraryFilter: Int] = [:]
+    private static func filterCounts(store: LibraryStore, query: String) -> [LibrarySection: Int] {
+        var result: [LibrarySection: Int] = [:]
         for record in store.searchCandidates(query) {
             if record.deletedAt != nil {
                 result[.trash, default: 0] += 1
                 continue
             }
-            guard record.matches("", filter: .all, options: options) else { continue }
             result[.all, default: 0] += 1
-            switch record.kind {
-            case .text: result[.text, default: 0] += 1
-            case .image: result[.images, default: 0] += 1
-            case .files: result[.files, default: 0] += 1
-            case .note: result[.notes, default: 0] += 1
-            }
+            result[record.section, default: 0] += 1
             if record.isFavorite { result[.favorites, default: 0] += 1 }
         }
         return result
@@ -264,15 +249,19 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
     }
 
     @discardableResult
-    func setFilter(_ filter: LibraryFilter, source: LibraryOptions.Source? = nil, favoritesOnly: Bool? = nil) -> Bool {
+    func setFilter(_ filter: LibrarySection) -> Bool {
         guard controller.finishLibraryDraft(), controller.store.flush() else { return false }
-        var options = controller.mainOptions
-        if let source, let favoritesOnly { options = LibraryOptions(source: source, favoritesOnly: favoritesOnly) }
-        if filter == .trash { options = .init() }
-        controller.mainOptions = options
+        controller.mainOptions = .init()
         controller.mainFilter = filter
         refresh()
         return true
+    }
+
+    @discardableResult
+    func setKind(_ kind: RecordKind?) -> Bool {
+        var next = options
+        next.kind = kind
+        return applyScope(next)
     }
 
     @discardableResult
@@ -591,8 +580,8 @@ struct NativeLibraryView: View {
             if let batch = model.batch {
                 multiBar(batch).transition(.opacity)
             } else {
-                Text(NativeLibraryController.filterLabel(model.currentFilter))
-                    .font(theme.titleFont(18)).lineLimit(1)
+                Text(model.currentFilter.label)
+                    .font(theme.titleFont(18)).lineLimit(1).minimumScaleFactor(0.75)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle()).gesture(WindowDragGesture())
                 if !controller.settings.sidebarVisible {
@@ -624,20 +613,15 @@ struct NativeLibraryView: View {
                 .gesture(WindowDragGesture())
             PanelScrollView {
                 VStack(alignment: .leading, spacing: 4) {
-                    ForEach(Array(NativeLibraryController.railGroups.enumerated()), id: \.offset) { _, group in
-                        if let label = group.label {
-                            Text(label).font(.system(size: 12, weight: .semibold)).foregroundStyle(style.muted)
-                                .padding(.horizontal, 12).padding(.top, 17).padding(.bottom, 6)
-                        } else if group.filters.first == .trash {
-                            WorkspaceDivider().padding(.vertical, 12)
-                        }
-                        ForEach(group.filters) { filter in
+                    ForEach(Array(NativeLibraryController.railGroups.enumerated()), id: \.offset) { index, group in
+                        if index > 0 { WorkspaceDivider().padding(.vertical, 12) }
+                        ForEach(group) { filter in
                             let selected = filter == model.currentFilter
                             Button { model.setFilter(filter) } label: {
                                 HStack(spacing: 0) {
                                     FoldIcon(filter.symbol).foregroundStyle(selected ? theme.highlight : style.ink)
                                         .padding(.trailing, 11)
-                                    Text(NativeLibraryController.filterLabel(filter)).lineLimit(1).minimumScaleFactor(0.85)
+                                    Text(filter.label).lineLimit(2).minimumScaleFactor(0.85)
                                     Spacer(minLength: 11)
                                     Text("\(model.count(for: filter))").font(.custom("Menlo", size: 12)).foregroundStyle(selected ? theme.onBrand : style.muted).fixedSize()
                                 }
@@ -649,6 +633,9 @@ struct NativeLibraryView: View {
                             }
                             .buttonStyle(.plain)
                             .accessibilityAddTraits(selected ? .isSelected : [])
+                            .background {
+                                if filter == .favorites { FavoriteDropAnchor(target: model.favoriteDrop) }
+                            }
                         }
                     }
                 }
@@ -667,8 +654,8 @@ struct NativeLibraryView: View {
         return VStack(spacing: 0) {
             header
             if collapsed {
-                style.categories(NativeLibraryController.railGroups.flatMap(\.filters),
-                    selection: Binding(get: { model.currentFilter }, set: { model.setFilter($0) }))
+                style.categories(LibrarySection.allCases,
+                    favoriteDrop: model.favoriteDrop, selection: Binding(get: { model.currentFilter }, set: { model.setFilter($0) }))
                     .padding(.horizontal, PanelScrollStyling.columnInset)
             }
             HStack(spacing: 8) {
@@ -687,18 +674,21 @@ struct NativeLibraryView: View {
                     .popover(isPresented: $showScope, arrowEdge: .bottom) {
                         VStack(alignment: .leading, spacing: 12) {
                             Text(uiText("筛选记录", "Filter Records")).font(theme.titleFont(16))
-                            Picker(uiText("来源", "Source"), selection: $draftSource) {
-                                Text(uiText("全部来源", "All Sources")).tag(LibraryOptions.Source.all)
-                                Text(uiText("剪贴板", "Clipboard")).tag(LibraryOptions.Source.clipboard)
-                                Text(uiText("手动添加", "Manual")).tag(LibraryOptions.Source.manual)
-                            }.pickerStyle(.radioGroup)
-                            WorkspaceDivider()
-                            Toggle(uiText("仅显示收藏", "Favorites only"), isOn: $draftFavorites)
+                            if filter.isAggregate {
+                                Picker(uiText("来源", "Source"), selection: $draftSource) {
+                                    Text(uiText("全部来源", "All Sources")).tag(LibraryOptions.Source.all)
+                                    Text(uiText("剪贴板", "Clipboard")).tag(LibraryOptions.Source.clipboard)
+                                    Text(uiText("手动添加", "Manual")).tag(LibraryOptions.Source.manual)
+                                }.pickerStyle(.radioGroup)
+                            }
+                            if filter != .favorites {
+                                Toggle(uiText("仅显示收藏", "Favorites only"), isOn: $draftFavorites)
+                            }
                             HStack {
                                 Button(uiText("重置", "Reset")) { draftSource = .all; draftFavorites = false }
                                 Spacer()
                                 Button(uiText("应用", "Apply")) {
-                                    if model.applyScope(LibraryOptions(source: draftSource, favoritesOnly: draftFavorites)) {
+                                    if model.applyScope(LibraryOptions(source: draftSource, favoritesOnly: draftFavorites, kind: model.options.kind)) {
                                         showScope = false
                                     }
                                 }.buttonStyle(WorkspaceControlStyle(primary: true))
@@ -713,6 +703,10 @@ struct NativeLibraryView: View {
                 }
             }
             .padding(.horizontal, PanelScrollStyling.columnInset).padding(.top, collapsed ? 10 : 0).padding(.bottom, 12)
+            if !filter.kinds.isEmpty {
+                style.kindFilters(filter.kinds, selected: model.options.kind) { model.setKind($0) }
+                    .padding(.horizontal, PanelScrollStyling.columnInset).padding(.bottom, 8)
+            }
             if filter != .trash && model.hasScope { scopeTags }
             GeometryReader { viewport in
                 ScrollViewReader { proxy in
@@ -722,15 +716,21 @@ struct NativeLibraryView: View {
                                 if controller.mainQuery.isEmpty {
                                     emptyView.padding(.top, 28)
                                 } else {
-                                    style.emptySearch(scoped: filter != .all || model.hasScope, searchAll: {
-                                        model.setFilter(.all, source: .all, favoritesOnly: false)
+                                    style.emptySearch(scoped: filter != .all || model.hasScope || model.options.kind != nil, searchAll: {
+                                        model.setFilter(.all)
                                     }, clear: { model.search("") }).padding(.top, 28)
                                 }
                             } else {
-                                ForEach(model.rows, id: \.id) { record in
-                                    LibraryRowView(model: model, record: record, style: style)
-                                        .padding(.leading, -PanelScrollStyling.rowLeadingInset)
+                                if model.pinCount > 0 {
+                                    style.pinnedHeading(model.pinCount)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .frame(height: 24)
+                                    libraryRows(model.rows.prefix(model.pinCount))
+                                    if model.rows.count > model.pinCount {
+                                        WorkspaceDivider().frame(height: 7)
+                                    }
                                 }
+                                libraryRows(model.rows.dropFirst(model.pinCount))
                             }
                         }
                         .panelColumn(width: viewport.size.width).padding(.bottom, 7)
@@ -760,17 +760,24 @@ struct NativeLibraryView: View {
         .background(theme.surface)
     }
 
+    private func libraryRows(_ rows: ArraySlice<LibraryRecord>) -> some View {
+        ForEach(rows, id: \.id) { record in
+            LibraryRowView(model: model, record: record, style: style)
+                .padding(.leading, -PanelScrollStyling.rowLeadingInset)
+        }
+    }
+
     private var scopeTags: some View {
         let options = controller.mainOptions
         return HStack(spacing: 6) {
             if options.source != .all {
                 scopeTag(sourceTitle(options.source)) {
-                    model.applyScope(LibraryOptions(source: .all, favoritesOnly: options.favoritesOnly))
+                    model.applyScope(LibraryOptions(source: .all, favoritesOnly: options.favoritesOnly, kind: options.kind))
                 }
             }
             if options.favoritesOnly {
                 scopeTag(uiText("仅收藏", "Favorites only")) {
-                    model.applyScope(LibraryOptions(source: options.source, favoritesOnly: false))
+                    model.applyScope(LibraryOptions(source: options.source, favoritesOnly: false, kind: options.kind))
                 }
             }
             if options.source != .all && options.favoritesOnly {
@@ -809,18 +816,18 @@ struct NativeLibraryView: View {
         let title: String
         let body: String
         let buttons: [(String, () -> Void)]
-        if model.hasScope {
-            title = uiText("没有符合筛选条件的记录", "No records match these filters"); body = ""
-            buttons = [(uiText("清除筛选", "Clear Filters"), { model.applyScope(.init()) })]
-        } else if filter == .images {
+        if !model.hasScope && filter == .clipboard && model.options.kind == .image {
             title = uiText("暂无图片", "No images"); body = uiText("复制图片后可在本机识别图中文字。", "Copy an image to recognize its text on this Mac.")
             buttons = [(uiText("图片文字搜索设置", "Image Text Search Settings"), { controller.showSettings(imageOCR: true) })]
+        } else if model.hasScope || model.options.kind != nil {
+            title = uiText("没有符合筛选条件的记录", "No records match these filters"); body = ""
+            buttons = [(uiText("清除筛选", "Clear Filters"), { model.applyScope(.init()) })]
         } else {
             title = filter == .trash ? uiText("最近删除为空", "Recently Deleted is empty") : uiText("暂无记录", "No records")
             body = filter == .all ? uiText("添加文件、复制内容或新建便签。", "Add files, copy content or create a note.") : ""
             if filter == .notes {
                 buttons = [(uiText("新建便签", "New Note"), { controller.newNote(origin: .manager) })]
-            } else if filter == .files {
+            } else if filter == .collection {
                 buttons = [(uiText("添加文件", "Add Files"), { controller.chooseFiles(origin: .manager) })]
             } else if filter != .all && filter != .trash {
                 buttons = [(uiText("查看全部", "View All"), { model.setFilter(.all) })]
@@ -909,7 +916,8 @@ struct NativeLibraryView: View {
             VStack(spacing: 12) {
                 HStack(spacing: -8) {
                     ForEach(Array(records.prefix(3)), id: \.id) { record in
-                        LibrarySummaryMark(record: record, store: controller.store, style: style)
+                        RecordMark(record: record, store: controller.store, style: style)
+                            .overlay(FoldShape().stroke(style.canvas, lineWidth: 2))
                     }
                 }
                 .padding(.bottom, 6).accessibilityHidden(true)
@@ -955,30 +963,6 @@ private struct BatchButtonStyle: ButtonStyle {
     }
 }
 
-private struct LibrarySummaryMark: View {
-    let record: LibraryRecord
-    let store: LibraryStore
-    let style: WorkspacePanelStyle
-    @State private var thumbnail: CGImage?
-
-    var body: some View {
-        Group {
-            if let thumbnail {
-                Image(decorative: thumbnail, scale: 1).resizable().scaledToFill()
-                    .frame(width: 40, height: 42).clipShape(FoldShape())
-            } else {
-                style.mark(record.kind)
-            }
-        }
-        .overlay(FoldShape().stroke(style.canvas, lineWidth: 2))
-        .task(id: record.imageName) {
-            guard let name = record.imageName, let url = store.imageURL(for: record) else { return }
-            let image = await RecordImageCache.shared.image(name: name, url: url, maximumPixelSize: 96)
-            if !Task.isCancelled { thumbnail = image?.image }
-        }
-    }
-}
-
 private struct LibraryBlankArea: NSViewRepresentable {
     let model: NativeLibraryController
 
@@ -1001,7 +985,6 @@ private struct LibraryRowView: View {
     let model: NativeLibraryController
     let record: LibraryRecord
     let style: WorkspacePanelStyle
-    @State private var thumbnail: CGImage?
     @State private var copyHover = false
 
     var body: some View {
@@ -1022,10 +1005,10 @@ private struct LibraryRowView: View {
                 .accessibilityLabel(uiText("勾选 \(record.displayTitle)", "Select \(record.displayTitle)"))
                 .accessibilityAddTraits(checked ? .isSelected : [])
             }
-            style.recordRow(record, summary: controller.store.listSummary(for: record), hit: hit,
+            style.recordRow(record, store: controller.store, section: model.currentFilter, hit: hit,
                             selected: isSelected || isMulti, hovered: model.hovered == record.id,
                             copyHovered: !isTrash && model.multiIDs.isEmpty && copyHover, copied: controller.copiedRecordID == record.id && controller.copyOrigin == .manager,
-                            thumbnail: thumbnail, multi: isMulti, onCopyHover: { copyHover = $0 })
+                            multi: isMulti, onCopyHover: { copyHover = $0 })
                 .overlay(alignment: .leading) {
                     if isMulti { Rectangle().fill(style.accent).frame(width: 3).allowsHitTesting(false) }
                 }
@@ -1035,16 +1018,11 @@ private struct LibraryRowView: View {
                     else if model.hovered == record.id { model.hovered = nil }
                 }
                 .accessibilityElement(children: .combine)
+                .accessibilityValue(style.recordStatus(record))
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { model.select(record.id) }
                 .accessibilityActions {
                     if !isTrash && model.multiIDs.isEmpty { Button(uiText("复制", "Copy")) { model.copy(record.id) } }
-                }
-                .task(id: record.imageName) {
-                    thumbnail = nil
-                    guard let name = record.imageName, let url = controller.store.imageURL(for: record) else { return }
-                    let image = await RecordImageCache.shared.image(name: name, url: url, maximumPixelSize: 96)
-                    if !Task.isCancelled, record.imageName == name { thumbnail = image?.image }
                 }
         }
     }
@@ -1130,16 +1108,15 @@ struct LibraryRowTarget: NSViewRepresentable {
 
 final class LibraryHostingView: PanelHostingView<NativeLibraryView> {
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
-        sender.draggingSource == nil && sender.draggingPasteboard.availableType(from: [.fileURL]) != nil ? .copy : []
+        sender.draggingSource == nil && sender.draggingSourceOperationMask.contains(.copy)
+            && sender.draggingPasteboard.availableType(from: AppController.libraryDropTypes) != nil ? .copy : []
     }
 
     override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { draggingEntered(sender) }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        guard sender.draggingSource == nil,
-              let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self],
-                  options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty,
-              rootView.model.finishEditing() else { return false }
-        return rootView.model.controller.addDroppedFiles(urls, isLocal: false, origin: .manager)
+        guard draggingEntered(sender) == .copy, rootView.model.finishEditing() else { return false }
+        return rootView.model.controller.acceptLibraryDrop(sender.draggingPasteboard, isLocal: sender.draggingSource != nil,
+            favorite: rootView.model.favoriteDrop.contains(sender), origin: .manager)
     }
 }

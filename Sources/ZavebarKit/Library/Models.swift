@@ -3,9 +3,19 @@ import CryptoKit
 import Darwin
 import Observation
 import SwiftData
+import UniformTypeIdentifiers
 
 enum RecordKind: String, Codable, CaseIterable {
     case text, image, files, note
+
+    var filterLabel: String {
+        switch self {
+        case .files: uiText("文件", "Files")
+        case .image: uiText("图片", "Images")
+        case .note: uiText("便签", "Notes")
+        case .text: label
+        }
+    }
 
     var symbol: String {
         switch self {
@@ -29,46 +39,56 @@ struct LibraryOptions: Equatable, Encodable {
     enum Source: String, Encodable { case all, clipboard, manual }
     var source: Source = .all
     var favoritesOnly = false
+    var kind: RecordKind?
 }
 
-enum LibraryFilter: String, CaseIterable, Identifiable {
-    case all, text, images, files, notes, favorites, trash
+enum LibrarySection: String, CaseIterable, Identifiable {
+    case clipboard, notes, collection, favorites, all, trash
     var id: String { rawValue }
+    static let quickFilters: [Self] = [.clipboard, .notes, .collection, .favorites]
+
+    var kinds: [RecordKind] {
+        switch self {
+        case .clipboard, .collection: [.text, .image, .files]
+        case .favorites, .all: RecordKind.allCases
+        case .notes, .trash: []
+        }
+    }
+
+    var isAggregate: Bool { self == .all || self == .favorites }
+
     var label: String {
         switch self {
-        case .all: uiText("全部", "All")
-        case .text: uiText("文本", "Text")
-        case .images: uiText("图片", "Images")
-        case .files: uiText("文件", "Files")
+        case .clipboard: uiText("剪贴板", "Clipboard")
+        case .collection: uiText("收纳", "Shelf")
+        case .all: uiText("全部记录", "All Records")
         case .notes: uiText("便签", "Notes")
         case .favorites: uiText("收藏", "Favorites")
         case .trash: uiText("最近删除", "Recently Deleted")
         }
     }
+
     var symbol: String {
         switch self {
+        case .clipboard: "clipboard"
+        case .collection: "tray"
         case .all: "square.stack.3d.up"
-        case .text: "doc.text"
-        case .images: "photo"
-        case .files: "folder"
         case .notes: "note.text"
         case .favorites: "star"
         case .trash: "trash"
         }
     }
+
     var searchPrompt: String {
         switch self {
+        case .clipboard: uiText("搜索剪贴板", "Search clipboard")
+        case .collection: uiText("搜索收纳", "Search shelf")
         case .all: uiText("搜索全部记录", "Search all records")
         case .favorites: uiText("搜索收藏", "Search favorites")
-        case .text: uiText("搜索文本", "Search text")
-        case .images: uiText("搜索图片名称、大小或图中文字", "Search image names, sizes or text")
-        case .files: uiText("搜索文件名或路径", "Search file names or paths")
         case .notes: uiText("搜索便签", "Search notes")
         case .trash: uiText("搜索最近删除", "Search Recently Deleted")
         }
     }
-
-    static var quickFilters: [Self] { [.all, .text, .images, .files, .notes, .favorites] }
 }
 
 struct FileReference: Codable, Identifiable, Equatable {
@@ -77,6 +97,10 @@ struct FileReference: Codable, Identifiable, Equatable {
     var path: String
     var name: String
     var isDirectory: Bool
+
+    var isImage: Bool {
+        !isDirectory && UTType(filenameExtension: (name as NSString).pathExtension)?.conforms(to: .image) == true
+    }
 
     static func checkReadable(_ url: URL) throws {
         // Opening without reading lets macOS request protected-folder access before sharing the URL.
@@ -154,6 +178,7 @@ final class LibraryRecord {
 
     var kind: RecordKind { RecordKind(rawValue: kindRaw) ?? .text }
     var references: [FileReference] { (try? JSONDecoder().decode([FileReference].self, from: referencesData)) ?? [] }
+    var section: LibrarySection { kind == .note ? .notes : isClipboard ? .clipboard : .collection }
     var isProtected: Bool { !isClipboard || isFavorite || pinnedAt != nil }
     var displayTitle: String {
         if !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return title }
@@ -184,20 +209,18 @@ final class LibraryRecord {
         }
     }
     var deletionTitle: String { isProtected ? uiText("移到最近删除", "Move to Recently Deleted") : uiText("永久删除", "Delete Permanently") }
-    func matches(_ query: String, filter: LibraryFilter, options: LibraryOptions = .init()) -> Bool {
+    func matches(_ query: String, filter: LibrarySection, options: LibraryOptions = .init()) -> Bool {
         if filter == .trash {
             guard deletedAt != nil else { return false }
         } else {
             guard deletedAt == nil else { return false }
             if options.favoritesOnly && !isFavorite { return false }
             if options.source != .all && isClipboard != (options.source == .clipboard) { return false }
-            switch filter {
-            case .text: if kind != .text { return false }
-            case .images: if kind != .image { return false }
-            case .files: if kind != .files { return false }
-            case .notes: if kind != .note { return false }
-            case .favorites: if !isFavorite { return false }
-            default: break
+            if filter == .favorites {
+                guard isFavorite else { return false }
+            } else if filter != .all && filter != section { return false }
+            if let requested = options.kind, requested != kind {
+                guard requested == .image, kind == .files, references.contains(where: \.isImage) else { return false }
             }
         }
         return query.isEmpty || containsText(query.trimmingCharacters(in: .whitespacesAndNewlines))

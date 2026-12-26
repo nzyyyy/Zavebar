@@ -30,7 +30,7 @@ struct NativeCaptureControlsTests {
     }
 
     @Test func foldArtworkLoadsForNavigationAndMarkupTools() throws {
-        let names = MarkupTool.allCases.map(\.icon) + LibraryFilter.quickFilters.map(\.symbol)
+        let names = MarkupTool.allCases.map(\.icon) + LibrarySection.allCases.map(\.symbol) + RecordKind.allCases.map(\.symbol)
             + ["trash", "gearshape", "sun.max", "sidebar.left", "magnifyingglass", "pin", "doc.on.doc",
                "text.viewfinder", "record.circle", "play.fill", "pause.fill", "stop.fill", "character.bubble"]
         for name in names {

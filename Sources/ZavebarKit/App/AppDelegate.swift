@@ -56,7 +56,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             controller.captureTools.restoreOpenPins()
             controller.updateDesktopFloatingBall()
             item.button?.window?.delegate = self
-            item.button?.window?.registerForDraggedTypes([.fileURL])
+            item.button?.window?.registerForDraggedTypes(AppController.libraryDropTypes)
             statusDragMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] _ in
                 MainActor.assumeIsolated { self?.trackStatusDrag() }
             }
@@ -152,7 +152,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
 
     public func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
         guard sender.draggingSource == nil, sender.draggingSourceOperationMask.contains(.copy),
-              sender.draggingPasteboard.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) else { return [] }
+              sender.draggingPasteboard.availableType(from: AppController.libraryDropTypes) != nil else { return [] }
         dismissStatusDrop?.cancel()
         if let panel = statusDropPanel, sender.draggingDestinationWindow === panel {
             panel.setTargeted(true)
@@ -190,17 +190,15 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
 
     public func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
         finishStatusDrag()
-        guard let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL],
-              !urls.isEmpty else { return false }
-        guard let controller, sender.draggingSource == nil else { return false }
+        guard let controller, sender.draggingSource == nil, sender.draggingSourceOperationMask.contains(.copy) else { return false }
         let previous = controller.store.notice(for: .library)?.id
-        let added = controller.addDroppedFiles(urls, isLocal: false)
-        if let notice = controller.store.notice(for: .library), notice.id != previous, notice.level != .success,
+        let added = controller.acceptLibraryDrop(sender.draggingPasteboard, isLocal: sender.draggingSource != nil, origin: .background)
+        if let notice = controller.store.notice(for: .library), notice.id != previous,
            let (anchor, visible) = statusDropAnchor() {
             showStatusDropPanel(below: anchor, in: visible)
             statusDropPanel?.showResult(notice.message)
             dismissStatusDrop = Task { [weak self] in
-                do { try await Task.sleep(for: .seconds(5)) } catch { return }
+                do { try await Task.sleep(for: .seconds(notice.level == .success ? 1.5 : 5)) } catch { return }
                 self?.hideStatusDropPanel()
             }
         } else if added && controller.windows.mainWindow?.isVisible != true {

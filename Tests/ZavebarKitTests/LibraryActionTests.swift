@@ -82,11 +82,12 @@ struct LibraryActionTests {
         controller.clipboard.stop()
         defer { controller.stop() }
 
-        #expect(!controller.addDroppedFiles([file], isLocal: true))
+        try #require(pasteboard.writeObjects([file as NSURL]))
+        #expect(!controller.acceptLibraryDrop(pasteboard, isLocal: true, origin: .background))
         #expect(store.records.map(\.id) == [clipboardRecord.id])
         #expect(controller.mainSelection == nil)
 
-        #expect(controller.addDroppedFiles([file], isLocal: false))
+        #expect(controller.acceptLibraryDrop(pasteboard, isLocal: false, origin: .background))
         #expect(store.records.count == 2)
         #expect(store.records.first { !$0.isClipboard }?.references.first?.path == file.path)
     }

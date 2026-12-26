@@ -247,7 +247,7 @@ struct ImageDetailView: View {
                         Text(record.displayTitle).font(theme.titleFont(18)).lineLimit(1)
                         HStack {
                             Text(record.touchedAt, format: .dateTime.year().month().day().hour().minute())
-                            Text(record.isClipboard ? uiText("·　剪贴板", "· Clipboard") : "·　Zavebar")
+                            Text("·　" + record.section.label)
                             Text("·　" + record.subtitle)
                         }.font(.system(size: 12)).foregroundStyle(theme.muted)
                     }.padding(.vertical, 12)

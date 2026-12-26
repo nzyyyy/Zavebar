@@ -234,8 +234,9 @@ struct LibraryQuickPanelTests {
         controller.toggleQuickPanel()
         let panel = try #require(application.windows.first { $0 is QuickPanel && $0.delegate === controller })
         try await waitForQuickPanelPresentation(controller, panel: panel)
-        for (record, filter) in [(image, LibraryFilter.images), (files, .files), (manualFile, .files)] {
+        for (record, filter) in [(image, LibrarySection.clipboard), (files, .clipboard), (manualFile, .collection)] {
             controller.quickFilter = filter
+            controller.selection.quickKind = record.kind
             controller.showQuickDetail(record)
             #expect(controller.quickDetail?.id == record.id)
             #expect(panel.isVisible)
@@ -245,8 +246,9 @@ struct LibraryQuickPanelTests {
             #expect(controller.quickSelection == nil)
         }
 
-        controller.quickFilter = .text
+        controller.quickFilter = .clipboard
         controller.quickQuery = "完整正文"
+        controller.selection.quickKind = .text
         controller.showQuickDetail(text)
         #expect(controller.quickDetail?.id == text.id)
         #expect(application.windows.filter { $0.delegate === controller } == [panel])
@@ -261,7 +263,7 @@ struct LibraryQuickPanelTests {
         #expect(controller.handleKey(escape) == nil)
         #expect(controller.quickDetail == nil)
         #expect(controller.quickSelection == nil)
-        #expect(controller.quickFilter == .text)
+        #expect(controller.selection.quickKind == .text)
         #expect(controller.quickQuery == "完整正文")
         #expect(panel.isVisible)
         #expect(controller.handleKey(enter) === enter)
@@ -359,15 +361,15 @@ struct LibraryQuickPanelTests {
             #expect(!controller.settings.liquidGlassEnabled)
             #expect(panel.frame == target)
             #expect(controller.quickSelection == nil)
-            controller.quickFilter = .text
+            controller.selection.quickKind = .text
             controller.quickQuery = "first"
             controller.isPinned = false
             controller.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification, object: panel))
             #expect(!panel.isVisible)
             controller.toggleQuickPanel()
             #expect(controller.quickQuery.isEmpty)
-            #expect(controller.quickFilter == .all)
-            #expect(controller.quickRecords.count == store.visibleRecords(query: "", filter: .all).count)
+            #expect(controller.quickFilter == .clipboard && controller.selection.quickKind == nil)
+            #expect(controller.quickRecords.count == store.visibleRecords(query: "", filter: .clipboard).count)
             controller.closeQuickPanel(returnFocus: false)
         }
         let settings = AppSettings(defaults: library.settings.defaults)
@@ -451,7 +453,7 @@ struct LibraryQuickPanelTests {
             #expect(!(panel.firstResponder is NSButton))
         }
 
-        controller.quickFilter = .text
+        controller.selection.quickKind = .text
         controller.changeWorkspaceTheme(.dark)
         try await Task.sleep(for: .milliseconds(50))
         #expect(panel.appearance?.name == .darkAqua)
@@ -461,7 +463,7 @@ struct LibraryQuickPanelTests {
         #expect(panel.firstResponder === panel)
         try await Task.sleep(for: .milliseconds(50))
         #expect(panel.firstResponder === panel)
-        #expect(controller.quickFilter == .text)
+        #expect(controller.selection.quickKind == .text)
 
         controller.showQuickDetail(files)
         try await Task.sleep(for: .milliseconds(50))
@@ -550,7 +552,7 @@ struct LibraryQuickPanelTests {
         let quickFile = try library.file("quick.txt")
         #expect(controller.addFiles([quickFile], origin: .quickPanel))
         #expect(store.records.contains { $0.references.first?.path == quickFile.path })
-        #expect(controller.quickFilter == .files)
+        #expect(controller.quickFilter == .collection)
         #expect(controller.quickQuery.isEmpty)
         #expect(controller.quickSelection == nil)
         #expect(application.windows.contains { $0 is QuickPanel && $0.delegate === controller && $0.isVisible })
@@ -558,7 +560,7 @@ struct LibraryQuickPanelTests {
         let managerFile = try library.file("manager.txt")
         #expect(controller.addFiles([managerFile], origin: .manager))
         let managerRecord = try #require(store.records.first { $0.references.first?.path == managerFile.path })
-        #expect(controller.mainFilter == .files)
+        #expect(controller.mainFilter == .collection)
         #expect(controller.mainSelection == managerRecord.id)
         #expect(!application.windows.contains { $0 is QuickPanel && $0.delegate === controller && $0.isVisible })
     }

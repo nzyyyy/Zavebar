@@ -17,11 +17,13 @@ struct LibraryPinTests {
         quick.perform(.pinToTop, id: text.id)
         library.refresh()
         #expect(library.rows.first?.id == text.id)
+        library.setFilter(.all)
+        quick.setFilter(.all)
         library.perform(.pinToTop, id: note.id)
         _ = try env.store.capture(.text("first"))
         quick.refresh()
         #expect(quick.rows.map(\.id) == [note.id, text.id, other.id])
-        quick.setFilter(.text)
+        quick.setKind(.text)
         quick.refresh()
         #expect(quick.rows.map(\.id) == [text.id, other.id])
         quick.search("second")
@@ -83,14 +85,14 @@ struct LibraryPinTests {
         #expect(quick.canFoldPins && !quick.pinsExpanded && quick.visiblePinCount == 3)
     }
 
-    @Test(arguments: [WorkspaceTheme.light, .dark])
-    func narrowQuickPanelKeepsKeyboardSelectionBelowPinHeader(theme: WorkspaceTheme) async throws {
+    @Test(arguments: [WorkspaceTheme.light, .dark], [3, 10])
+    func narrowQuickPanelKeepsKeyboardSelectionBelowPinHeader(theme: WorkspaceTheme, count: Int) async throws {
         let env = try TestEnvironment()
         defer { env.cleanUp() }
         let c = env.controller
         c.changeWorkspaceTheme(theme)
         for i in 0..<24 { _ = try env.store.capture(.text("row-\(i)")) }
-        env.store.setFlag(.pinned, ids: Set(c.mainRecords.prefix(10).map(\.id)), value: true)
+        env.store.setFlag(.pinned, ids: Set(c.mainRecords.prefix(count).map(\.id)), value: true)
         c.performShortcut(.quickPanel)
         let quick = try #require(c.quickHost as? NativeQuickPanelController)
         quick.panel.setFrame(NSRect(origin: NSPoint(x: -20000, y: -20000), size: QuickPanel.minimumSize), display: true)
@@ -102,10 +104,10 @@ struct LibraryPinTests {
             let point = clip.convert(NSPoint(x: 60, y: clip.bounds.minY + y), to: nil)
             return (quick.panel.contentView?.hitTest(point) as? QuickRowTarget.Target)?.row.id
         }
-        clip.scroll(to: NSPoint(x: 0, y: 300))
+        clip.scroll(to: NSPoint(x: 0, y: count == 3 ? 60 : 300))
         try await Task.sleep(for: .milliseconds(120))
         #expect(row(at: 12) == nil)
-        quick.keyboardID = quick.rows[2].id
+        quick.keyboardID = quick.rows[count == 3 ? 0 : 2].id
         try await Task.sleep(for: .milliseconds(120))
         #expect(row(at: 40) == quick.keyboardID)
         clip.scroll(to: NSPoint(x: 0, y: 600))

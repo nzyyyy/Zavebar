@@ -65,17 +65,16 @@ extension NativeQuickPanelController {
 
 final class QuickHostingView: PanelHostingView<NativeQuickPanel> {
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
-        sender.draggingSource == nil && sender.draggingPasteboard.availableType(from: [.fileURL]) != nil ? .copy : []
+        sender.draggingSource == nil && sender.draggingSourceOperationMask.contains(.copy)
+            && sender.draggingPasteboard.availableType(from: AppController.libraryDropTypes) != nil ? .copy : []
     }
 
     override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { draggingEntered(sender) }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        guard sender.draggingSource == nil,
-              let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self],
-                  options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty,
-              rootView.model.finishEditing() else { return false }
-        return rootView.model.controller.addDroppedFiles(urls, isLocal: false, origin: .quickPanel)
+        guard draggingEntered(sender) == .copy, rootView.model.finishEditing() else { return false }
+        return rootView.model.controller.acceptLibraryDrop(sender.draggingPasteboard, isLocal: sender.draggingSource != nil,
+            favorite: rootView.model.favoriteDrop.contains(sender), origin: .quickPanel)
     }
 }
 

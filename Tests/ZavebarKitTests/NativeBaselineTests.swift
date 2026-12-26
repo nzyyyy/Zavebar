@@ -46,7 +46,7 @@ struct NativeBaselineTests {
         #expect(env.pasteboard.name.rawValue.hasPrefix("ZavebarTest-"))
         let rows = try env.seedNativeBaseline()
         #expect(store.visibleRecords(query: "", filter: .all).map(\.id) == rows.map(\.id))
-        #expect(store.visibleRecords(query: "refused", filter: .images).first?.id == rows[2].id)
+        #expect(store.visibleRecords(query: "refused", filter: .all, options: .init(kind: .image)).first?.id == rows[2].id)
         #expect(store.visibleRecords(query: "", filter: .favorites).first?.id == rows[0].id)
         #expect(store.visibleRecords(query: "", filter: .trash).first?.body == "已删除")
         #expect(rows[5].noteDocumentData != nil)

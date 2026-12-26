@@ -310,8 +310,8 @@ struct LibraryPersistenceTests {
         #expect(store.visibleRecords(query: "旅行", filter: .all).count == 1)
         let file = try library.file("project.pdf")
         _ = store.addFiles([file])
-        #expect(store.visibleRecords(query: "project.pdf", filter: .files).count == 1)
-        #expect(store.visibleRecords(query: library.root.path, filter: .files).count == 1)
+        #expect(store.visibleRecords(query: "project.pdf", filter: .all, options: .init(kind: .files)).count == 1)
+        #expect(store.visibleRecords(query: library.root.path, filter: .all, options: .init(kind: .files)).count == 1)
         store.delete(note)
         #expect(store.visibleRecords(query: "旅行", filter: .all).isEmpty)
         #expect(store.visibleRecords(query: "旅行", filter: .trash).count == 1)
@@ -487,6 +487,7 @@ struct LibraryPersistenceTests {
                                        temporaryContent: TemporaryContentStore(directory: library.root.appendingPathComponent("Content")))
         controller.clipboard.stop()
         defer { controller.stop() }
+        controller.mainFilter = .all
         controller.quickSelection = text.id
         controller.reconcileMainSelection()
         #expect(controller.mainSelectedIDs.count == 1)

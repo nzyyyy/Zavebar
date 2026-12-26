@@ -175,7 +175,7 @@ final class LibraryStore {
         return matches
     }
 
-    func visibleRecords(query: String, filter: LibraryFilter, options: LibraryOptions = .init()) -> [LibraryRecord] {
+    func visibleRecords(query: String, filter: LibrarySection, options: LibraryOptions = .init()) -> [LibraryRecord] {
         // Read SwiftData properties once per result, not once per sort comparison.
         let matches = searchCandidates(query).filter { $0.matches("", filter: filter, options: options) }
         var keyed: [(record: LibraryRecord, pinned: Bool, date: Date, id: String)] = matches.map { record in
@@ -243,6 +243,15 @@ final class LibraryStore {
 
     @discardableResult
     func capture(_ payload: ClipboardPayload, now: Date = .now, favorite: Bool = false) throws -> LibraryRecord {
+        try save(payload, now: now, isClipboard: true, favorite: favorite)
+    }
+
+    @discardableResult
+    func collect(_ payload: ClipboardPayload, favorite: Bool) throws -> LibraryRecord {
+        try save(payload, now: .now, isClipboard: false, favorite: favorite)
+    }
+
+    private func save(_ payload: ClipboardPayload, now: Date, isClipboard: Bool, favorite: Bool) throws -> LibraryRecord {
         guard flush() else { throw CocoaError(.fileWriteUnknown) }
         switch payload {
         case .text(let text):
@@ -255,12 +264,12 @@ final class LibraryStore {
             guard !urls.isEmpty, urls.allSatisfy(\.isFileURL) else { throw LibraryError.invalidFile }
         }
         let fingerprint = payload.fingerprint
-        if let existing = records.first(where: { $0.isClipboard && $0.deletedAt == nil && $0.fingerprint == fingerprint }) {
+        if let existing = records.first(where: { $0.isClipboard == isClipboard && $0.deletedAt == nil && $0.fingerprint == fingerprint }) {
             let previousTouchedAt = existing.touchedAt
             let previousCopiedAt = existing.lastCopiedAt
             let previousFavorite = existing.isFavorite
             existing.touchedAt = now
-            existing.lastCopiedAt = now
+            if isClipboard { existing.lastCopiedAt = now }
             existing.isFavorite = previousFavorite || favorite
             do { try context.save() }
             catch {
@@ -279,20 +288,20 @@ final class LibraryStore {
             let record: LibraryRecord
             switch payload {
             case .text(let text):
-                record = try LibraryRecord(kind: .text, isClipboard: true, body: text, fingerprint: fingerprint, byteCount: text.utf8.count, now: now)
+                record = try LibraryRecord(kind: .text, isClipboard: isClipboard, body: text, fingerprint: fingerprint, byteCount: text.utf8.count, now: now)
             case .image(let data):
                 let name = UUID().uuidString + ".image"
                 let url = try imageURL(name: name)
                 attachment = url
                 try writeImage(data, url)
                 try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
-                record = try LibraryRecord(kind: .image, isClipboard: true, imageName: name, fingerprint: fingerprint, byteCount: data.count, now: now)
+                record = try LibraryRecord(kind: .image, isClipboard: isClipboard, imageName: name, fingerprint: fingerprint, byteCount: data.count, now: now)
             case .files(let urls):
                 let references = try urls.map { try FileReference(url: $0) }
-                record = try LibraryRecord(kind: .files, isClipboard: true, references: references, fingerprint: fingerprint,
+                record = try LibraryRecord(kind: .files, isClipboard: isClipboard, references: references, fingerprint: fingerprint,
                                            byteCount: try JSONEncoder().encode(references).count, now: now)
             }
-            guard favorite || record.byteCount <= settings.limits.bytes else { throw LibraryError.exceedsHistory }
+            guard !isClipboard || favorite || record.byteCount <= settings.limits.bytes else { throw LibraryError.exceedsHistory }
             record.isFavorite = favorite
             context.insert(record)
             try context.save()
@@ -533,7 +542,7 @@ final class LibraryStore {
             let prefix = savedCount > 0 ? uiText("已添加 \(savedCount) 个文件，但有部分失败：", "Some files failed. Added: \(savedCount). ") : uiText("文件未添加：", "File not added: ")
             notify(prefix + failures.joined(separator: uiText("；", "; ")), level: .warning, surface: surface)
         } else if savedCount > 0 {
-            notify(savedCount == 1 ? uiText("已添加文件", "File added") : uiText("已添加 \(savedCount) 个文件", "Added \(savedCount) files"), level: .success, surface: surface)
+            notify(savedCount == 1 ? uiText("已收纳 1 个文件", "1 file added to Shelf") : uiText("已收纳 \(savedCount) 个文件", "\(savedCount) files added to Shelf"), level: .success, surface: surface)
         }
         return last
     }
@@ -621,7 +630,7 @@ final class LibraryStore {
             guard let paths = try? references.map({ try $0.resolved().url.path }) else { return nil }
             return (record.isClipboard ? "clipboard:" : "manual:") + paths.joined(separator: "\0")
         }
-        return record.isClipboard ? record.fingerprint : nil
+        return record.fingerprint.map { (record.isClipboard ? "clipboard:" : "manual:") + $0 }
     }
 
     private func hasValidImage(_ record: LibraryRecord) -> Bool {

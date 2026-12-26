@@ -14,7 +14,7 @@ struct RecordDetailView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 5) {
-                HStack { FoldIcon(record.kind.symbol); Text(record.kind.label) }
+                HStack { FoldIcon(record.kind.symbol); Text(record.kind == .files ? uiText("文件引用", "File Reference") : record.kind.label) }
                     .font(.system(size: 11)).foregroundStyle(.secondary)
                 Spacer()
                 if record.deletedAt != nil {

@@ -1,5 +1,21 @@
 import SwiftUI
 
+@MainActor
+final class FavoriteDropTarget {
+    weak var view: NSView?
+
+    func contains(_ sender: NSDraggingInfo) -> Bool {
+        guard let view, view.window != nil, !view.isHiddenOrHasHiddenAncestor else { return false }
+        return view.visibleRect.contains(view.convert(sender.draggingLocation, from: nil))
+    }
+}
+
+struct FavoriteDropAnchor: NSViewRepresentable {
+    let target: FavoriteDropTarget
+    func makeNSView(context: Context) -> NSView { NSView() }
+    func updateNSView(_ nsView: NSView, context: Context) { target.view = nsView }
+}
+
 struct CategoryHover: ViewModifier {
     let ink: Color
     @State private var hovered = false
@@ -25,7 +41,7 @@ extension WorkspacePanelStyle {
     }
 
     func search(_ prompt: String, query: Binding<String>, host: (any QuickSearchHost)? = nil,
-                origin: OperationOrigin = .quickPanel) -> some View {
+                origin: OperationOrigin = .quickPanel, allRecords: Binding<Bool>? = nil) -> some View {
         HStack(spacing: 6) {
             FoldIcon("magnifyingglass")
             if let host {
@@ -40,6 +56,14 @@ extension WorkspacePanelStyle {
                 if !query.wrappedValue.isEmpty {
                     Button { query.wrappedValue = "" } label: { FoldIcon("xmark.circle.fill", size: 14) }
                         .buttonStyle(.plain).accessibilityLabel(uiText("清空搜索", "Clear Search"))
+                }
+                if let allRecords {
+                    Rectangle().fill(line).frame(width: 1, height: 16).padding(.horizontal, 4)
+                    Toggle(uiText("全库", "All records"), isOn: allRecords)
+                        .toggleStyle(.checkbox).tint(accent)
+                        .font(.system(size: 12, weight: .medium)).fixedSize()
+                        .accessibilityLabel(LibrarySection.all.searchPrompt)
+                        .help(LibrarySection.all.searchPrompt)
                 }
             } else {
                 TextField(prompt, text: query).literalInput(.zavebarSearch).textFieldStyle(.plain).foregroundStyle(ink)
@@ -58,30 +82,91 @@ extension WorkspacePanelStyle {
         }
     }
 
-    func categories(_ tabs: [LibraryFilter], selection: Binding<LibraryFilter>) -> some View {
+    private var categoryInset: CGFloat { isQuickPanel ? 7 : 6 }
+
+    func pinnedHeading(_ count: Int) -> some View {
+        HStack(spacing: 5) {
+            Text(uiText("置顶", "Pinned"))
+            Text("\(count)").monospacedDigit()
+        }
+        .font(.system(size: 12, weight: .medium))
+        .foregroundStyle(muted)
+        .padding(.leading, categoryInset)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    func categories(_ tabs: [LibrarySection], favoriteDrop: FavoriteDropTarget, compact: Bool = false,
+                    selection: Binding<LibrarySection>) -> some View {
         HStack(spacing: 3) {
             ForEach(tabs) { tab in
                 let selected = tab == selection.wrappedValue
-                let button = Button { selection.wrappedValue = tab } label: {
-                    FoldIcon(tab.symbol).frame(width: 32, height: 32)
-                        .foregroundStyle(selected ? accent : ink)
-                        .background(selected ? theme.selection : .clear, in: RoundedRectangle(cornerRadius: 9))
-                        .contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityLabel(tab.label).help(tab.label)
-                    .accessibilityAddTraits(selected ? .isSelected : [])
-                if isQuickPanel {
-                    button.modifier(CategoryHover(ink: ink))
-                } else {
-                    button
+                if isQuickPanel && tab == .favorites {
+                    Rectangle().fill(line).frame(width: 1, height: 16)
+                }
+                Button { selection.wrappedValue = tab } label: {
+                    Group {
+                        if isQuickPanel {
+                            HStack(spacing: 4) {
+                                if tab == .favorites { FoldIcon(tab.symbol, size: 15) }
+                                if tab != .favorites || !compact {
+                                    Text(tab.label).font(.system(size: compact ? 12 : 13, weight: selected ? .semibold : .medium))
+                                        .lineLimit(1).minimumScaleFactor(0.9)
+                                }
+                            }
+                            .padding(.horizontal, compact && tab != .clipboard ? 4 : categoryInset)
+                            .frame(minWidth: 28)
+                        } else {
+                            FoldIcon(tab.symbol).frame(width: 32)
+                        }
+                    }
+                    .frame(height: 32)
+                    .foregroundStyle(selected ? accent : ink)
+                    .background(selected ? theme.selection : .clear, in: RoundedRectangle(cornerRadius: 9))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).accessibilityLabel(tab.label).help(tab.label)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .modifier(CategoryHover(ink: ink))
+                .background {
+                    if tab == .favorites { FavoriteDropAnchor(target: favoriteDrop) }
                 }
             }
-            Spacer(minLength: 0)
-            if tabs.count <= 6 {
-                Text(selection.wrappedValue.label).font(captionFont).foregroundStyle(muted)
-                    .frame(width: isQuickPanel ? QuickRowTarget.copySize.width : nil)
-                    .padding(.trailing, isQuickPanel ? QuickRowTarget.horizontalInset : 0)
-            }
         }
+    }
+
+    func kindFilters(_ kinds: [RecordKind], selected: RecordKind?, select: @escaping (RecordKind?) -> Void) -> some View {
+        HStack(spacing: 2) {
+            if !isQuickPanel {
+                kindButton(nil, selected: selected, select: select)
+            }
+            ForEach(kinds, id: \.self) { kind in
+                kindButton(kind, selected: selected, select: select)
+            }
+            if !isQuickPanel { Spacer(minLength: 0) }
+        }
+    }
+
+    private func kindButton(_ kind: RecordKind?, selected: RecordKind?, select: @escaping (RecordKind?) -> Void) -> some View {
+        let active = kind == selected
+        let title = kind?.filterLabel ?? uiText("全部", "All")
+        return Button { select(active ? nil : kind) } label: {
+            Group {
+                if isQuickPanel, let kind {
+                    FoldIcon(kind.symbol, size: 16).frame(width: 28, height: 32)
+                } else {
+                    Text(title).lineLimit(1).minimumScaleFactor(0.85)
+                        .font(.system(size: 12, weight: active ? .semibold : .medium))
+                        .padding(.horizontal, categoryInset).frame(height: 28)
+                }
+            }
+            .foregroundStyle(active ? accent : muted)
+            .background(active ? theme.selection : .clear, in: RoundedRectangle(cornerRadius: 8))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityLabel(title).help(title)
+        .accessibilityAddTraits(active ? .isSelected : [])
+        .modifier(CategoryHover(ink: ink))
     }
 
     func emptySearch(scoped: Bool, searchAll: @escaping () -> Void, clear: @escaping () -> Void) -> some View {
@@ -127,6 +212,13 @@ extension WorkspacePanelStyle {
         return pinned == 0 ? count : count + uiText(" · \(pinned) 条置顶", " · \(pinned) pinned")
     }
 
+    func recordStatus(_ record: LibraryRecord) -> String {
+        var labels: [String] = []
+        if record.pinnedAt != nil && record.deletedAt == nil { labels.append(uiText("已置顶", "Pinned to top")) }
+        if record.isFavorite { labels.append(uiText("已收藏", "Added to favorites")) }
+        return labels.joined(separator: uiText("，", ", "))
+    }
+
     private func rowBackground(pinned: Bool, selected: Bool, hovered: Bool) -> Color {
         if selected { return theme.selection }
         guard pinned else { return hovered ? ink.opacity(0.055) : .clear }
@@ -134,32 +226,31 @@ extension WorkspacePanelStyle {
         return accent.opacity(dark ? (hovered ? 0.15 : 0.08) : (hovered ? 0.11 : 0.06))
     }
 
-    func recordRow(_ record: LibraryRecord, summary: String, hit: ImageOCRHit?, selected: Bool, hovered: Bool,
+    func recordRow(_ record: LibraryRecord, store: LibraryStore, section: LibrarySection, hit: ImageOCRHit?, selected: Bool, hovered: Bool,
                    copyHovered: Bool, copyPressed: Bool = false, copied: Bool = false,
-                   thumbnail: CGImage? = nil, multi: Bool = false,
+                   multi: Bool = false,
                    onCopyHover: ((Bool) -> Void)? = nil) -> some View {
         let pinned = record.pinnedAt != nil && record.deletedAt == nil
         let timeSize = isQuickPanel ? QuickRowTarget.copySize : CGSize(width: 40, height: 30)
+        let summary = store.listSummary(for: record)
+        let source = section.isAggregate ? record.section.label : ""
+        let prefix = source.isEmpty ? "" : source + " · "
         let summaryFont = isQuickPanel ? Font.system(size: 11) : captionFont
         return HStack(spacing: 12) {
-            if let thumbnail {
-                Image(decorative: thumbnail, scale: 1).resizable().scaledToFill()
-                    .frame(width: 40, height: 42).clipShape(FoldShape())
-            } else { mark(record.kind).accessibilityLabel(record.kind.label) }
+            RecordMark(record: record, store: store, style: self)
             VStack(alignment: .leading, spacing: 2) {
                 Text(record.displayTitle).font(titleFont).frame(height: 18)
                 if let hit {
-                    Text("\(uiText("图中文字 · ", "Image text · "))\(hit.before)\(Text(hit.match).bold().foregroundStyle(accent))\(hit.after)")
+                    Text("\(prefix)\(uiText("图中文字 · ", "Image text · "))\(hit.before)\(Text(hit.match).bold().foregroundStyle(accent))\(hit.after)")
                         .font(summaryFont).foregroundStyle(muted).frame(height: 15)
-                } else if !summary.isEmpty {
-                    Text(summary).font(summaryFont).foregroundStyle(muted).frame(height: 15)
+                } else if !summary.isEmpty || !source.isEmpty {
+                    Text(summary.isEmpty ? source : prefix + summary).font(summaryFont).foregroundStyle(muted).frame(height: 15)
                 }
             }.lineLimit(1)
             Spacer(minLength: 0)
-            if pinned {
-                FoldIcon("pin.fill", size: 13).foregroundStyle(accent).accessibilityLabel(uiText("已置顶", "Pinned to top"))
+            if record.isFavorite && section != .favorites {
+                FoldIcon("star.fill", size: 13).foregroundStyle(accent)
             }
-            if record.isFavorite { FoldIcon("star.fill", size: 13).foregroundStyle(accent).accessibilityLabel(uiText("已收藏", "Added to favorites")) }
             Group {
                 if copied { FoldIcon("checkmark").accessibilityLabel(uiText("已复制", "Copied")) }
                 else if copyHovered { FoldIcon("doc.on.doc") }
@@ -192,5 +283,38 @@ extension WorkspacePanelStyle {
         .clipShape(FoldShape(radius: 11))
         .contentShape(Rectangle())
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+struct RecordMark: View {
+    let record: LibraryRecord
+    let store: LibraryStore
+    let style: WorkspacePanelStyle
+    @State private var thumbnail: CGImage?
+
+    var body: some View {
+        let url = store.thumbnailURL(for: record)
+        Group {
+            if let thumbnail {
+                Image(decorative: thumbnail, scale: 1).resizable().scaledToFill()
+                    .frame(width: 40, height: 42).clipShape(FoldShape())
+                    .accessibilityLabel(record.kind.label)
+            } else {
+                style.mark(record.kind).accessibilityLabel(record.kind.label)
+            }
+        }
+        .task(id: url) {
+            thumbnail = nil
+            guard let url else { return }
+            let name: String
+            if let stored = record.imageName {
+                name = stored
+            } else {
+                guard let date = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate else { return }
+                name = "\(url.path)-\(date.timeIntervalSince1970)"
+            }
+            let result = await RecordImageCache.shared.image(name: name, url: url, maximumPixelSize: 96)
+            if !Task.isCancelled { thumbnail = result?.image }
+        }
     }
 }

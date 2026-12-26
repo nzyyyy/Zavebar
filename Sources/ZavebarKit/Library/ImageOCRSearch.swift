@@ -49,7 +49,7 @@ extension AppController {
         let query = quick ? quickQuery : mainQuery
         let filter = quick ? quickFilter : mainFilter ?? .all
         guard record.kind == .image,
-              record.matches(query, filter: filter, options: quick ? .init() : mainOptions) else {
+              record.matches(query, filter: filter, options: quick ? quickOptions : mainOptions) else {
             throw AppActionError.invalidRequest
         }
         if action == "indexImage" {
@@ -92,7 +92,7 @@ extension AppController {
             try clipboard.copyTextWithoutHistory(text)
         }, favoriteText: { [weak self] text in
             guard let self else { throw LibraryError.invalidRequest }
-            _ = try store.capture(.text(text), favorite: true)
+            _ = try store.collect(.text(text), favorite: true)
         })
         manager.viewer = (id, window)
         window.applyWorkspaceTheme(settings.workspaceTheme)

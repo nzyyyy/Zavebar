@@ -27,38 +27,54 @@ extension AppController {
     }
 
     @discardableResult
-    func addFiles(_ urls: [URL], origin: OperationOrigin = .background) -> Bool {
+    func addFiles(_ urls: [URL], favorite: Bool = false, origin: OperationOrigin = .background) -> Bool {
         guard (origin == .quickPanel ? finishQuickEditing() : finishLibraryDraft()) else { return false }
-        guard let record = actions.addFiles(urls, surface: origin == .quickPanel ? .quick : .library) else {
+        guard let record = actions.addFiles(urls, favorite: favorite, surface: origin == .quickPanel ? .quick : .library) else {
             if origin == .quickPanel { showQuickPanel() }
             return false
         }
+        revealCollected(record, favorite: favorite, origin: origin)
+        return true
+    }
+
+    private func revealCollected(_ record: LibraryRecord, favorite: Bool, origin: OperationOrigin) {
         switch origin {
         case .quickPanel:
-            quickFilter = .files
+            quickFilter = favorite ? .favorites : .collection
             quickQuery = ""
             quickDetailID = nil
             quickSelection = nil
             showQuickPanel()
-        case .manager:
-            showManager()
-            mainFilter = .files
-            mainOptions = .init()
-            mainQuery = ""
-            mainSelection = record.id
-        case .background:
-            mainFilter = .files
+        case .manager, .background:
+            if origin == .manager { showManager() }
+            mainFilter = favorite ? .favorites : .collection
             mainOptions = .init()
             mainQuery = ""
             mainSelection = record.id
         }
-        return true
     }
 
-    @discardableResult
-    func addDroppedFiles(_ urls: [URL], isLocal: Bool, origin: OperationOrigin = .background) -> Bool {
-        guard !isLocal else { return false }
-        return addFiles(urls.filter(\.isFileURL), origin: origin)
+    static let libraryDropTypes: [NSPasteboard.PasteboardType] = [.fileURL, .png, .tiff, .init(UTType.jpeg.identifier)]
+
+    func acceptLibraryDrop(_ pasteboard: NSPasteboard, isLocal: Bool, favorite: Bool = false, origin: OperationOrigin) -> Bool {
+        guard !isLocal, pasteboard.availableType(from: Self.libraryDropTypes) != nil else { return false }
+        let surface: LibraryNotice.Surface = origin == .quickPanel ? .quick : .library
+        do {
+            switch try ClipboardMonitor.read(from: pasteboard) {
+            case .files(let urls):
+                return addFiles(urls, favorite: favorite, origin: origin)
+            case .image(let data):
+                guard origin == .quickPanel ? finishQuickEditing() : finishLibraryDraft() else { return false }
+                let image = try store.collect(.image(data), favorite: favorite)
+                store.notify(uiText("已收纳图片", "Image added to Shelf"), level: .success, surface: surface)
+                revealCollected(image, favorite: favorite, origin: origin)
+                return true
+            default: return false
+            }
+        } catch {
+            store.notify(error.localizedDescription, surface: surface)
+            return false
+        }
     }
 
     func pasteFiles(origin: OperationOrigin = .background) {

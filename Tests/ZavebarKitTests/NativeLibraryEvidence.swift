@@ -61,9 +61,11 @@ struct NativeLibraryEvidence {
         c.mainQuery = ""
         c.changeWorkspaceTheme(.native)
         window.setContentSize(NSSize(width: 900, height: 520))
+        model.setFilter(.notes)
         c.mainSelection = records[5].id
         try await capture("note", in: root)
         c.setSidebarVisible(false)
+        model.setFilter(.clipboard)
         c.mainSelection = records[4].id
         try await capture("missing", in: root)
         c.mainSelectedIDs = Set(records.prefix(3).map(\.id))
@@ -123,6 +125,7 @@ struct NativeLibraryEvidence {
             defer { env.cleanUp() }
             try env.seedList(count, mixed: mixed)
             let c = env.controller
+            c.mainFilter = .all
             func sample(_ label: String, _ value: Double) {
                 print("M2BENCH", name, mode, count, label, value)
             }
@@ -190,7 +193,7 @@ struct NativeLibraryEvidence {
                 sample("scroll_cpu_ms", Double(clock() - cpu) * 1000 / Double(CLOCKS_PER_SEC))
             }
             let t = CACurrentMediaTime()
-            model.setFilter(.text)
+            model.setKind(.text)
             try await waitForRows((count - (mixed ? 7 : 1)) / 2 + (mixed ? 2 : 0))
             sample("filter_ms", (CACurrentMediaTime() - t) * 1000)
             window.orderOut(nil)

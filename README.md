@@ -15,7 +15,7 @@
   <a href="PRIVACY.md">Privacy</a>
 </p>
 
-![Zavebar’s library with type filters on the left, clipboard history in the middle and a selected screenshot record in the detail pane on the right](docs/images/library.png)
+![Zavebar’s library with section navigation on the left, clipboard history in the middle and a selected screenshot record in the detail pane on the right](docs/images/library.png)
 
 Zavebar is a native Mac menu bar app for clipboard history, desktop pins, notes, screen capture and translation. Your library stays on your Mac, with no account required. Online translation sends text to the selected provider. The interface is available in English and Simplified Chinese; it follows your system language by default, and you can change it in **Settings → General → Language**. The [illustrated guide](docs/guide.md) is currently in Simplified Chinese.
 
@@ -25,7 +25,7 @@ Copied something else and lost a link? Press **⌃⌥Space**, search for part of
 
 | Task | How it works |
 | --- | --- |
-| [Find clipboard history](docs/guide.md#剪贴板与文件) | Search text, images and files in the Quick Panel. Pin multiple items to the top in either panel. Pins sync across matching views. Click the Pinned header to expand more than three pins. Both panels count hidden pins in their totals. Use Library to batch pin, organize favorites and filter by source. Add files or create notes from the Library header or Quick Panel footer. |
+| [Find clipboard history](docs/guide.md#剪贴板与文件) | The Quick Panel opens to Clipboard. Switch to Notes, Shelf or Favorites and filter by type. Select “All records” in the search field to search across sections. Deselect it to return to the previous section with the same query. Manually added files and screenshots saved directly to Favorites appear in Shelf. Pin multiple items to the top in either panel. Both lists group pinned items at the top. A star marks favorites outside the Favorites view. Click the Quick Panel’s Pinned header to expand more than three pins. Both panels count hidden pins in their totals. Use Library to batch pin, organize favorites and filter by source. Add files or create notes from the Library header or Quick Panel footer. |
 | [Paste in sequence](docs/guide.md#连续复制与顺序粘贴) | Open **Copy Queue** from the menu bar, copy text or links, then select **Start Pasting**. With Input Monitoring enabled, press **⌘C** again to collect the same text twice. Each **⌘V** advances one item. Pause either stage, clear the queue while collecting, or collapse it to a bar while pasting. The pause icon switches to play to resume. Hover over truncated text to read it in full. Closing a nonempty queue asks for confirmation before clearing it. |
 | [Find a screenshot by its text](docs/guide.md#图片文字搜索) | New images are indexed on device by default. Index older images on demand. Search for an error message and copy the matching line. |
 | [Keep a reference nearby](docs/guide.md#桌面贴图) | Pin text, images or files above other windows. Stack pins along a screen edge and hold **⌥7** to see them together. |

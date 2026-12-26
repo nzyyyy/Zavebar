@@ -39,22 +39,41 @@ struct NativeQuickPanelTests {
         c.performShortcut(.quickPanel)
         let host = try #require(c.quickHost as? NativeQuickPanelController)
         host.panel.setFrameOrigin(NSPoint(x: -20000, y: -20000))
-        host.setFilter(.files)
+        host.setKind(.files)
         host.search("范围")
         try await Task.sleep(for: .milliseconds(150))
         let field = try #require(host.searchField)
-        #expect(field.placeholderAttributedString?.string == uiText("搜索文件名或路径", "Search file names or paths"))
-        #expect(field.accessibilityLabel() == uiText("搜索文件名或路径", "Search file names or paths"))
+        #expect(field.placeholderAttributedString?.string == LibrarySection.clipboard.searchPrompt)
+        #expect(field.accessibilityLabel() == LibrarySection.clipboard.searchPrompt)
         #expect(host.rows.isEmpty)
         host.setFilter(.all)
         try await Task.sleep(for: .milliseconds(150))
         #expect(field.placeholderAttributedString?.string == uiText("搜索全部记录", "Search all records"))
         #expect(c.quickQuery == "范围")
         #expect(host.rows.map(\.id) == [record.id])
-        host.setFilter(.images)
+        host.setKind(.image)
         host.search("")
-        #expect(c.quickFilter == .images && c.quickQuery.isEmpty)
+        #expect(c.selection.quickKind == .image && c.quickQuery.isEmpty)
         #expect(c.mainFilter == .notes)
+    }
+
+    @Test func turningOffSearchAllReturnsToTheOriginalSectionAndKeepsTheQuery() throws {
+        let env = try TestEnvironment()
+        defer { env.cleanUp() }
+        let c = env.controller
+        let host = NativeQuickPanelController(controller: c, panel: QuickPanel.makeWindow())
+        defer { host.close() }
+        host.search("周五")
+        for section in LibrarySection.quickFilters {
+            host.setFilter(section)
+            host.setKind(section.kinds.first)
+            host.setSearchAll(true)
+            #expect(c.quickFilter == .all && c.selection.quickKind == nil)
+            host.setKind(.image)
+            host.setFilter(.all) // Expand a filtered empty result without losing the original section.
+            host.setSearchAll(false)
+            #expect(c.quickFilter == section && c.quickQuery == "周五" && c.selection.quickKind == nil)
+        }
     }
 
     @Test func copyingDoesNotDismissAnotherWindowsSaveError() throws {
@@ -183,7 +202,7 @@ extension NativeQuickPanelTests {
         c.toggleQuickPanel()
         let host = try #require(c.quickHost as? NativeQuickPanelController)
         host.panel.setFrameOrigin(NSPoint(x: -20000, y: -20000))
-        for (filter, count) in zip(LibraryFilter.quickFilters, [6, 2, 1, 2, 1, 1]) {
+        for (filter, count) in zip(LibrarySection.quickFilters, [5, 1, 0, 1]) {
             c.quickFilter = filter
             host.refresh()
             #expect(host.rows.count == count)
@@ -428,6 +447,7 @@ extension NativeQuickPanelTests {
             let name = "native"
             let start = CACurrentMediaTime()
             c.performShortcut(.quickPanel)
+            c.quickFilter = .all
             let host = try #require(c.quickHost)
             let panel = host.panel
             panel.setFrameOrigin(NSPoint(x: -20000, y: -20000))
@@ -452,6 +472,7 @@ extension NativeQuickPanelTests {
                     try #require(c.closeQuickPanel(returnFocus: false))
                     let t = CACurrentMediaTime()
                     c.performShortcut(.quickPanel)
+                    c.quickFilter = .all
                     try await waitForRows(count)
                     print("LIST", name, mode, count, "warm_ms", (CACurrentMediaTime() - t) * 1000)
                     try await Task.sleep(for: .milliseconds(50))

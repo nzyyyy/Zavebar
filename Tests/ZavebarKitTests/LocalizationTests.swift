@@ -22,7 +22,7 @@ import Testing
     AppLanguage.current.preference = .english
     #expect(RecordKind.text.label == "Text")
     #expect(RecordKind.files.label == "File")
-    #expect(LibraryFilter.files.label == "Files")
+    #expect(RecordKind.files.filterLabel == "Files")
     #expect(WorkspaceTheme.Mode.native.title == "Follow System")
     #expect(HotKeyAction.pinClipboard.title == "Pin Clipboard to Desktop")
     #expect(pendingRemoval.title == "Remove from favorites and permanently delete?")
@@ -30,7 +30,7 @@ import Testing
 
     AppLanguage.current.preference = .simplifiedChinese
     #expect(RecordKind.text.label == "文本")
-    #expect(LibraryFilter.files.label == "文件")
+    #expect(RecordKind.files.filterLabel == "文件")
     #expect(pendingRemoval.title == "取消收藏并永久删除？")
     #expect(pendingRemoval.confirmTitle == "取消收藏并永久删除")
 }
@@ -53,8 +53,8 @@ import Testing
     }
     library.search("unchanged")
     let systemPrompt = library.searchPrompt
-    for (language, title, prompt) in [(AppLanguage.english, "Settings", "Search all records"),
-                                      (.simplifiedChinese, "设置", "搜索全部记录"),
+    for (language, title, prompt) in [(AppLanguage.english, "Settings", "Search clipboard"),
+                                      (.simplifiedChinese, "设置", "搜索剪贴板"),
                                       (.system, uiText("设置", "Settings"), systemPrompt)] {
         controller.setInterfaceLanguage(language)
         #expect(settings.window.title == title)

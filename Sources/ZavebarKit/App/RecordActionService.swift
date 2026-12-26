@@ -22,8 +22,8 @@ final class RecordActionService {
         try clipboard.copyTextWithoutHistory(text)
     }
 
-    func addFiles(_ urls: [URL], surface: LibraryNotice.Surface = .library) -> LibraryRecord? {
-        store.addFiles(urls, surface: surface)
+    func addFiles(_ urls: [URL], favorite: Bool = false, surface: LibraryNotice.Surface = .library) -> LibraryRecord? {
+        store.addFiles(urls, favorite: favorite, surface: surface)
     }
 
     func relocate(_ record: LibraryRecord, referenceID: UUID, to url: URL) {

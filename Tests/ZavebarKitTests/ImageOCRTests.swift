@@ -92,8 +92,8 @@ struct ImageOCRTests {
         #expect(store.imageOCR.pending == 1)
         try await wait(store)
         #expect(image.touchedAt == date && image.ocrText == Self.sample.text && image.body.isEmpty)
-        #expect(image.matches("失败😀", filter: .images))
-        #expect(!image.matches("失败", filter: .text))
+        #expect(image.matches("失败😀", filter: .all, options: .init(kind: .image)))
+        #expect(!image.matches("失败", filter: .all, options: .init(kind: .text)))
         #expect(!image.matches("失败", filter: .all, options: LibraryOptions(source: .manual)))
         controller.mainQuery = "REFUSED"
         controller.quickQuery = controller.mainQuery

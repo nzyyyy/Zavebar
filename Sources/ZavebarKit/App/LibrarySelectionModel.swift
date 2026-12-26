@@ -4,7 +4,7 @@ import Observation
 /// 主内容库与快捷面板的筛选、查询、选择和多选状态。
 @MainActor @Observable
 final class LibrarySelectionModel {
-    var mainFilter: LibraryFilter? = .all
+    var mainFilter: LibrarySection? = .clipboard
     private var rangeAnchor: UUID?
     private var explicitlyCleared = false
 
@@ -25,7 +25,8 @@ final class LibrarySelectionModel {
             mainSelectedIDs = newValue.map { [$0] } ?? []
         }
     }
-    var quickFilter: LibraryFilter = .all
+    var quickFilter: LibrarySection = .clipboard
+    var quickKind: RecordKind?
     var quickQuery = ""
     var quickSelection: UUID?
     var quickDetailID: UUID?

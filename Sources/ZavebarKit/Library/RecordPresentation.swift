@@ -2,6 +2,13 @@ import Foundation
 import UniformTypeIdentifiers
 
 extension LibraryStore {
+    func thumbnailURL(for record: LibraryRecord) -> URL? {
+        if record.kind == .image { return imageURL(for: record) }
+        guard record.kind == .files, let reference = record.references.first(where: \.isImage),
+              let url = try? reference.resolved().url, url.isLocalItem(.typeRegular) else { return nil }
+        return url
+    }
+
     func listSummary(for record: LibraryRecord) -> String {
         guard record.kind == .files else { return record.subtitle }
         let references = record.references

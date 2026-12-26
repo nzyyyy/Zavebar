@@ -37,6 +37,7 @@ struct NativeLibraryTests {
         let window = host.window
         window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
         try await Task.sleep(for: .milliseconds(120))
+        host.setFilter(.all)
         let field = try #require(host.searchField)
         let frame = field.convert(field.bounds, to: nil)
         #expect(window.firstResponder === window)
@@ -111,20 +112,22 @@ struct NativeLibraryTests {
         window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
         #expect(window.isVisible)
         try await Task.sleep(for: .milliseconds(120))
-        #expect(host.rows.count == 6)
+        #expect(host.rows.count == 5)
         #expect(host.count(for: .all) == 6)
-        #expect(host.count(for: .text) == 2)
-        #expect(host.count(for: .images) == 1)
-        #expect(host.count(for: .files) == 2)
+        #expect(host.count(for: .clipboard) == 5)
+        #expect(host.count(for: .collection) == 0)
+        #expect(host.setKind(.text))
+        #expect(host.rows.count == 2)
         #expect(host.count(for: .notes) == 1)
         #expect(host.count(for: .favorites) == 1)
         #expect(host.count(for: .trash) == 1)
 
         #expect(host.setFilter(.favorites))
         #expect(host.rows.map(\.id) == [rows[0].id])
-        #expect(host.setFilter(.images))
+        #expect(host.setFilter(.clipboard))
+        #expect(host.setKind(.image))
         #expect(host.rows.map(\.id) == [rows[2].id])
-        #expect(host.setFilter(.files))
+        #expect(host.setKind(.files))
         #expect(Set(host.rows.map(\.id)) == [rows[3].id, rows[4].id])
         #expect(host.setFilter(.notes))
         #expect(host.rows.map(\.id) == [rows[5].id])
@@ -140,9 +143,9 @@ struct NativeLibraryTests {
         #expect(host.applyScope(.init()))
         #expect(host.rows.count == 6)
         host.search("周五")
-        #expect(host.setFilter(.files, source: .manual, favoritesOnly: true))
+        #expect(host.applyScope(.init(source: .manual, favoritesOnly: true, kind: .files)))
         #expect(host.rows.isEmpty)
-        #expect(host.setFilter(.all, source: .all, favoritesOnly: false))
+        #expect(host.setFilter(.all))
         #expect(!host.hasScope && controller.mainQuery == "周五")
         #expect(host.searchPrompt == uiText("搜索全部记录", "Search all records"))
         #expect(host.rows.map(\.id) == [rows[0].id])
@@ -264,7 +267,7 @@ struct NativeLibraryTests {
         let host = try #require(env.controller.windows.libraryHost as? NativeLibraryController)
         let window = host.window
         window.setFrameOrigin(NSPoint(x: -20000, y: -20000))
-        host.setFilter(.files)
+        host.setKind(.files)
         func key(_ code: UInt16, _ letter: String = "") throws -> Bool {
             let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero,
                 modifierFlags: letter.isEmpty ? [] : .command, timestamp: 0, windowNumber: window.windowNumber,
@@ -420,6 +423,7 @@ struct NativeLibraryTests {
         controller.showManager()
         let host = try #require(controller.windows.libraryHost as? NativeLibraryController)
         host.window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+        host.setFilter(.notes)
         host.select(note.id)
         try await Task.sleep(for: .milliseconds(120))
 
@@ -545,6 +549,7 @@ extension NativeLibraryTests {
         c.showManager()
         let host = try #require(c.windows.libraryHost as? NativeLibraryController)
         host.window.setFrameOrigin(NSPoint(x: -20000, y: -20000))
+        host.setFilter(.notes)
         host.select(note.id)
         try await Task.sleep(for: .milliseconds(120))
         func invalidate(_ field: QuickInput.Field) {
@@ -555,7 +560,7 @@ extension NativeLibraryTests {
         invalidate(field)
         let count = env.store.records.count
         host.search("周五")
-        #expect(!host.setFilter(.images))
+        #expect(!host.setFilter(.clipboard))
         #expect(!host.applyScope(.init(source: .clipboard, favoritesOnly: true)))
         c.newNote(origin: .manager)
         c.requestDeletion(of: [note], origin: .manager)
@@ -625,6 +630,7 @@ extension NativeLibraryTests {
         c.showManager()
         let host = try #require(c.windows.libraryHost as? NativeLibraryController)
         host.window.setFrameOrigin(NSPoint(x: -20000, y: -20000))
+        host.setFilter(.notes)
         host.search("图文")
         c.quickQuery = "周五"
         c.showQuickDetail(note)

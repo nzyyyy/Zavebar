@@ -300,7 +300,7 @@ struct WorkspacePanelStyle {
     var chrome: Color { canvas }
     var edge: CGFloat { 8 }
     var isQuickPanel = false
-    var metrics: (top: CGFloat, height: CGFloat, gap: CGFloat) { (166, isQuickPanel ? 48 : 68, 3) }
+    var metrics: (height: CGFloat, gap: CGFloat) { (isQuickPanel ? 48 : 68, 3) }
     var separator: Color { line }
     var titleFont: Font { theme.titleFont(isQuickPanel ? 13 : 14) }
     var captionFont: Font { .system(size: 12) }

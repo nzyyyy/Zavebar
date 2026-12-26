@@ -316,7 +316,7 @@ final class CaptureTools {
             case .ocr:
                 try recognize(canvas, host: host, isSelection: isSelection)
             case .favorite:
-                _ = try store.capture(.image(canvas.document.png()), favorite: true)
+                _ = try store.collect(.image(canvas.document.png()), favorite: true)
                 if !isSelection { showCaptureFeedback(uiText("已收藏", "Added to favorites"), in: host) }
                 if isSelection { endSelection(restoreFocus: true) }
             case .scroll, .record, .fullScreen:
@@ -350,7 +350,7 @@ final class CaptureTools {
             try clipboard.copyCapture(.text(text))
         }, favoriteText: { [weak self] text in
             guard let self else { throw LibraryError.invalidRequest }
-            _ = try store.capture(.text(text), favorite: true)
+            _ = try store.collect(.text(text), favorite: true)
         })
         ocrWindow = window
         window.applyWorkspaceTheme(store.settings.workspaceTheme)

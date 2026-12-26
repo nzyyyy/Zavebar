@@ -117,6 +117,7 @@ struct FoldIcon: View {
         case "plus.magnifyingglass": "M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0M16 16l5 5M6 10h9m-4.5-4.5v9"
         case "minus.magnifyingglass": "M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0M16 16l5 5M6 10h9"
         case "arrow.clockwise": "M19 16a8 8 0 1 1 0-8l2 2M21 4v6h-6"
+        case "tray": "M3 13l3-9h12l3 9v7H3zM3 13h5l2 3h4l2-3h5"
         case "clipboard": "M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6M9 16h4"
         case "mic": "M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 10v1a7 7 0 0 0 14 0v-1M12 18v4M8 22h8"
         case "lock": "M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3"

@@ -73,7 +73,7 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
     let temporaryContent: TemporaryContentStore
     let actions: RecordActionService
     @ObservationIgnored let selection = LibrarySelectionModel()
-    var mainFilter: LibraryFilter? {
+    var mainFilter: LibrarySection? {
         get { selection.mainFilter }
         set { selection.mainFilter = newValue }
     }
@@ -93,9 +93,12 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
         get { selection.mainQuery }
         set { selection.mainQuery = newValue }
     }
-    var quickFilter: LibraryFilter {
+    var quickFilter: LibrarySection {
         get { selection.quickFilter }
-        set { selection.quickFilter = newValue }
+        set {
+            selection.quickFilter = newValue
+            selection.quickKind = nil
+        }
     }
     var quickQuery: String {
         get { selection.quickQuery }
@@ -218,7 +221,8 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
         clipboard.start()
     }
 
-    var quickRecords: [LibraryRecord] { store.visibleRecords(query: quickQuery, filter: quickFilter) }
+    var quickOptions: LibraryOptions { LibraryOptions(kind: selection.quickKind) }
+    var quickRecords: [LibraryRecord] { store.visibleRecords(query: quickQuery, filter: quickFilter, options: quickOptions) }
     var mainRecords: [LibraryRecord] { store.visibleRecords(query: mainQuery, filter: mainFilter ?? .all, options: mainOptions) }
     var quickDetail: LibraryRecord? {
         guard let quickDetailID else { return nil }
@@ -365,7 +369,7 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
 
     func toggleQuickPanel() {
         if panel?.isVisible == true { closeQuickPanel(); return }
-        quickFilter = .all
+        quickFilter = .clipboard
         quickQuery = ""
         quickDetailID = nil
         showQuickPanel()
@@ -719,7 +723,7 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
     }
 
     func showQuickDetail(_ record: LibraryRecord) {
-        guard finishQuickEditing(), record.deletedAt == nil, record.kind == .note || record.kind == .files || record.isClipboard else { return }
+        guard finishQuickEditing(), record.deletedAt == nil else { return }
         panel?.makeFirstResponder(nil)
         guard store.flush() else { return }
         if record.kind == .note, settings.autoPinNotes { isPinned = true }
