@@ -23,8 +23,8 @@ struct RecordDetailView: View {
                         .help(uiText("永久删除", "Delete Permanently")).accessibilityLabel(uiText("永久删除", "Delete Permanently"))
                 } else {
                     if record.kind == .note {
-                        Button { noteEditor.insertImage() } label: { FoldIcon("photo.badge.plus") }
-                            .help(uiText("插入图片", "Insert Image")).accessibilityLabel(uiText("插入图片", "Insert Image"))
+                        NoteTools(editor: noteEditor)
+                            .buttonStyle(WorkspaceControlStyle(isMenu: true))
                     }
                     Button {
                         guard controller.finishLibraryDraft() else { return }
@@ -214,10 +214,37 @@ struct RichNoteEditor: NSViewRepresentable {
     @MainActor final class Coordinator: NSObject, NSTextViewDelegate {
         var isLoading = false
         var lastSignature: Signature?
+        func textView(_ textView: NSTextView, willDisplayToolTip tooltip: String, forCharacterAt index: Int) -> String? {
+            guard let editor = textView as? NoteTextView, index < editor.content.length,
+                  let tag = editor.content.attribute(.attachment, at: index, effectiveRange: nil) as? NoteFileAttachment else {
+                return tooltip
+            }
+            let url = try? editor.store.noteFileURL(for: editor.record, file: tag.file)
+            var details = [tag.file.name]
+            switch tag.file {
+            case .reference(let ref):
+                details.append(uiText("引用", "Reference") + " · " + (url?.path ?? ref.path))
+                if !ref.isDirectory, let size = try? url?.resourceValues(forKeys: [.fileSizeKey]).fileSize {
+                    details.append(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))
+                }
+            case .copy(_, _, let bytes):
+                details.append(uiText("副本", "Copy") + " · " + ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file))
+                if let url { details.append(url.path) }
+            }
+            if url == nil { details.append(uiText("文件不可用", "File unavailable")) }
+            return details.joined(separator: "\n")
+        }
+
+        func textViewDidChangeSelection(_ notification: Notification) {
+            guard !isLoading, let editor = notification.object as? NoteTextView else { return }
+            editor.updateSelectionTools()
+        }
+
         func textDidChange(_ notification: Notification) {
             guard !isLoading, let textView = notification.object as? NoteTextView,
                   !textView.isLayingOut, !textView.isResizingImage else { return }
             textView.invalidateIntrinsicContentSize()
+            if !textView.hasMarkedText() { textView.refreshTasks() }
             textView.commitDocument()
         }
         func load(_ textView: NoteTextView) {
@@ -321,33 +348,37 @@ final class NoteEditorController {
     weak var textView: NoteTextView?
     func attach(_ textView: NoteTextView) { self.textView = textView }
 
-    func insertImage() {
+    enum Insertion { case image, copy, reference, automatic }
+
+    func pick(_ mode: Insertion, replacing: NSRange? = nil) {
         guard let textView, let window = textView.window, textView.isEditable else { return }
         let recordID = textView.record.id
-        let selectedRange = textView.selectedRange
+        let selectedRange = replacing ?? textView.selectedRange
+        let signature = RichNoteEditor.Signature(textView.record)
         let picker = NSOpenPanel()
-        picker.canChooseDirectories = false
+        picker.canChooseDirectories = mode == .reference
         picker.canChooseFiles = true
-        picker.allowsMultipleSelection = false
-        picker.allowedContentTypes = [.image]
+        picker.allowsMultipleSelection = replacing == nil
+        if mode == .image { picker.allowedContentTypes = [.image] }
         picker.prompt = uiText("插入", "Insert")
         picker.beginSheetModal(for: window) { response in
             MainActor.assumeIsolated {
-                guard response == .OK, let url = picker.url, let textView = self.textView,
-                      textView.record.id == recordID else { return }
+                guard response == .OK, let textView = self.textView,
+                      textView.record.id == recordID, RichNoteEditor.Signature(textView.record) == signature else { return }
                 textView.selectedRange = selectedRange
                 window.makeFirstResponder(textView)
-                _ = self.insert(urls: [url], into: textView)
+                _ = self.insert(urls: picker.urls, into: textView, mode: mode)
             }
         }
     }
 
-    func insert(from pasteboard: NSPasteboard, at range: NSRange, into textView: NoteTextView) -> Bool {
+    func insert(from pasteboard: NSPasteboard, at range: NSRange, into textView: NoteTextView, fileMode: Insertion = .automatic) -> Bool {
+        guard textView.isEditable else { return false }
         if let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty {
             textView.selectedRange = range
-            return insert(urls: urls, into: textView)
+            return insert(urls: urls, into: textView, mode: fileMode)
         }
-        if let data = pasteboard.data(forType: .png) ?? pasteboard.data(forType: .tiff) {
+        if pasteboard.data(forType: .rtfd) == nil, let data = pasteboard.data(forType: .png) ?? pasteboard.data(forType: .tiff) {
             textView.selectedRange = range
             do { _ = try textView.insertImageData(data, originalName: uiText("粘贴的图片", "Pasted Image")) }
             catch { textView.store.notify(error.localizedDescription) }
@@ -368,22 +399,43 @@ final class NoteEditorController {
         return false
     }
 
-    private func insert(urls: [URL], into textView: NoteTextView) -> Bool {
-        for url in urls {
-            do {
-                _ = try textView.insertImageData(Data(contentsOf: url), originalName: url.lastPathComponent)
-            } catch {
-                textView.store.notify(error.localizedDescription)
-                return true
-            }
-        }
-        return true
+    static func fileMode(for url: URL, requested: Insertion) -> Insertion {
+        guard requested == .automatic else { return requested }
+        return UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true ? .image : .reference
     }
 
-    static func hasFileOrImage(_ pasteboard: NSPasteboard) -> Bool {
-        if let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty { return true }
-        return pasteboard.data(forType: .png) != nil || pasteboard.data(forType: .tiff) != nil
-            || pasteboard.data(forType: .rtfd) != nil || pasteboard.data(forType: .rtf) != nil
+    func insert(urls: [URL], into textView: NoteTextView, mode: Insertion) -> Bool {
+        guard textView.isEditable, !textView.hasMarkedText() else { return false }
+        let result = NSMutableAttributedString()
+        do {
+            for url in urls {
+                let operation = Self.fileMode(for: url, requested: mode)
+                var reference = operation == .reference || url.hasDirectoryPath || url.isLocalItem(.typeDirectory)
+                if !reference, try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0 > HistoryLimits.maximumItemBytes {
+                    let alert = NSAlert()
+                    alert.messageText = uiText("文件超过 20 MB，改为插入引用？", "File exceeds 20 MB. Insert a reference?")
+                    alert.informativeText = url.lastPathComponent
+                    alert.addButton(withTitle: uiText("插入引用", "Insert Reference"))
+                    alert.addButton(withTitle: uiText("取消", "Cancel"))
+                    guard alert.runModal() == .alertFirstButtonReturn else { return true }
+                    reference = true
+                }
+                if !reference && operation == .image {
+                    guard url.isLocalItem(.typeRegular) else { throw LibraryError.invalidFile }
+                    let data = try Data(contentsOf: url, options: .mappedIfSafe)
+                    result.append(try textView.makeImageAttributedString(data, originalName: url.lastPathComponent).1)
+                } else {
+                    let file = try textView.store.addNoteFile(to: textView.record, url: url, reference: reference)
+                    result.append(NoteFileAttachment(file, width: textView.availableWidth).attributedTag)
+                }
+            }
+            if result.length > 0 {
+                let range = textView.selectedRange
+                textView.replaceNoteContent(range, with: result)
+                textView.highlightInsertedFiles(in: NSRange(location: range.location, length: result.length))
+            }
+        } catch { textView.store.notify(error.localizedDescription) }
+        return true
     }
 }
 
@@ -409,7 +461,13 @@ final class NoteTextView: NSTextView {
     weak var editorController: NoteEditorController?
     weak var noteCoordinator: RichNoteEditor.Coordinator?
     var workspaceTheme: WorkspaceTheme = .native {
-        didSet { if workspaceTheme != oldValue { needsDisplay = true } }
+        didSet {
+            if workspaceTheme != oldValue {
+                selectionTools?.removeFromSuperview()
+                selectionTools = nil
+                needsDisplay = true
+            }
+        }
     }
     private(set) var documentLoadFailed = false
     private(set) var isLayingOut = false
@@ -417,11 +475,13 @@ final class NoteTextView: NSTextView {
     private(set) var selectedAttachmentID: UUID?
     private var resizeSession: ResizeSession?
     private var hoverTrackingArea: NSTrackingArea?
+    var selectionTools: NSView?
+    private var dropFeedback: NoteDropFeedback?
     private var lastLayoutWidth: CGFloat = 0
     var isResizingImage: Bool { resizeSession != nil }
     var content: NSTextStorage { textStorage! }
 
-    private var availableWidth: CGFloat {
+    fileprivate var availableWidth: CGFloat {
         max(1, (textContainer?.containerSize.width ?? 1) - 2 * (textContainer?.lineFragmentPadding ?? 0))
     }
 
@@ -471,7 +531,9 @@ final class NoteTextView: NSTextView {
     }
 
     func reloadFromRecord() {
+        endFileDrag()
         isLayingOut = true
+        selectionTools?.isHidden = true
         documentLoadFailed = false
         resizeSession = nil
         selectedAttachmentID = nil
@@ -492,11 +554,10 @@ final class NoteTextView: NSTextView {
             let document = NoteDocument(blocks: [.text(record.body)])
             content.setAttributedString(NoteDocument.attributedString(for: document, availableWidth: availableWidth) { _ in nil })
         }
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.lineSpacing = 6
-        typingAttributes = [.font: NSFont.systemFont(ofSize: 14), .paragraphStyle: paragraph]
+        typingAttributes = NoteStyle().attributes
         lastLayoutWidth = availableWidth
         updateAttachmentBounds()
+        refreshTasks()
         isLayingOut = false
     }
 
@@ -546,6 +607,11 @@ final class NoteTextView: NSTextView {
     private func updateAttachmentBounds() {
         let wasLayingOut = isLayingOut
         isLayingOut = true
+        content.enumerateAttribute(.attachment, in: NSRange(location: 0, length: content.length)) { value, range, _ in
+            guard let file = value as? NoteFileAttachment else { return }
+            file.render(width: availableWidth)
+            layoutManager?.invalidateLayout(forCharacterRange: range, actualCharacterRange: nil)
+        }
         for (attachment, range) in attachmentItems() {
             attachment.bounds = CGRect(origin: .zero, size: attachment.metadata.displaySize(availableWidth: availableWidth))
             content.addAttribute(.attachment, value: attachment, range: range)
@@ -568,7 +634,7 @@ final class NoteTextView: NSTextView {
         isLayingOut = wasLayingOut
     }
 
-    private func makeImageAttributedString(_ data: Data, originalName: String) throws -> (NoteImageMetadata, NSAttributedString) {
+    fileprivate func makeImageAttributedString(_ data: Data, originalName: String) throws -> (NoteImageMetadata, NSAttributedString) {
         var metadata = try store.addNoteAttachment(to: record, data: data, originalName: originalName)
         metadata.displayWidthRatio = NoteImageMetadata.initialRatio(pixelWidth: metadata.pixelWidth, availableWidth: availableWidth)
         let attachment = NoteImageAttachment(metadata: metadata, image: NSImage(data: data))
@@ -595,7 +661,11 @@ final class NoteTextView: NSTextView {
         var insertionError: Error?
         func appendText(upTo location: Int) {
             guard location > cursor else { return }
-            result.append(NSAttributedString(string: richText.attributedSubstring(from: NSRange(location: cursor, length: location - cursor)).string))
+            let range = NSRange(location: cursor, length: location - cursor)
+            richText.enumerateAttributes(in: range) { attributes, run, _ in
+                result.append(NSAttributedString(string: (richText.string as NSString).substring(with: run),
+                                                 attributes: NoteStyle(attributes).attributes))
+            }
         }
         richText.enumerateAttribute(.attachment, in: NSRange(location: 0, length: richText.length)) { value, attachmentRange, _ in
             guard let attachment = value as? NSTextAttachment else { return }
@@ -610,12 +680,7 @@ final class NoteTextView: NSTextView {
         }
         if let insertionError { throw insertionError }
         appendText(upTo: richText.length)
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.lineSpacing = 6
-        result.addAttributes([.font: NSFont.systemFont(ofSize: 14), .paragraphStyle: paragraph],
-                             range: NSRange(location: 0, length: result.length))
-        insertText(result, replacementRange: range)
-        selectedRange = NSRange(location: range.location + result.length, length: 0)
+        replaceNoteContent(range, with: result)
     }
 
     override func paste(_ sender: Any?) {
@@ -623,15 +688,96 @@ final class NoteTextView: NSTextView {
         super.paste(sender)
     }
 
-    override func draggingUpdated(_ draggingInfo: any NSDraggingInfo) -> NSDragOperation {
-        NoteEditorController.hasFileOrImage(draggingInfo.draggingPasteboard) ? .copy : super.draggingUpdated(draggingInfo)
+    func highlightInsertedFiles(in range: NSRange) {
+        guard NSMaxRange(range) <= content.length, let window, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        content.enumerateAttribute(.attachment, in: range) { value, run, _ in
+            guard let tag = value as? NoteFileAttachment, let rect = attachmentFrame(for: run) else { return }
+            let flash = CALayer()
+            flash.frame = NSRect(x: rect.minX, y: rect.midY - tag.bounds.height / 2, width: tag.bounds.width, height: tag.bounds.height)
+            flash.cornerRadius = 5
+            flash.backgroundColor = (workspaceTheme.palette?.accent ?? .controlAccentColor).withAlphaComponent(0.28).cgColor
+            flash.contentsScale = window.backingScaleFactor
+            wantsLayer = true
+            layer?.addSublayer(flash)
+            let fade = CABasicAnimation(keyPath: "opacity")
+            fade.fromValue = 1
+            fade.toValue = 0
+            fade.duration = 0.45
+            CATransaction.begin()
+            CATransaction.setCompletionBlock { flash.removeFromSuperlayer() }
+            flash.add(fade, forKey: "fade")
+            CATransaction.commit()
+        }
+    }
+
+    func updateFileDrag(_ board: NSPasteboard, at point: NSPoint) -> NSDragOperation {
+        guard isEditable, !hasMarkedText(), editorController != nil else {
+            endFileDrag()
+            return []
+        }
+        if dropFeedback == nil {
+            guard let urls = board.readObjects(forClasses: [NSURL.self],
+                options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty else { return [] }
+            let feedback = NoteDropFeedback(editor: self)
+            selectionTools?.isHidden = true
+            addSubview(feedback)
+            dropFeedback = feedback
+        }
+        let index = characterIndexForInsertion(at: point)
+        if let window {
+            let screen = firstRect(forCharacterRange: NSRange(location: index, length: 0), actualRange: nil)
+            let caret = convert(window.convertFromScreen(screen), from: nil)
+            dropFeedback?.update(at: index, caret: caret, area: visibleRect.intersection(bounds))
+        }
+        return .copy
+    }
+
+    private func endFileDrag() {
+        guard let dropFeedback else { return }
+        dropFeedback.removeFromSuperview()
+        self.dropFeedback = nil
+    }
+
+    private func updateFileDrag(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        updateFileDrag(sender.draggingPasteboard, at: convert(sender.draggingLocation, from: nil))
+    }
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        if sender.draggingPasteboard.availableType(from: [.fileURL]) != nil { return updateFileDrag(sender) }
+        return super.draggingEntered(sender)
+    }
+
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        let board = sender.draggingPasteboard
+        if board.availableType(from: [.fileURL]) != nil {
+            if let event = NSApp.currentEvent { _ = autoscroll(with: event) }
+            return updateFileDrag(sender)
+        }
+        if isEditable, board.availableType(from: [.png, .tiff, .rtfd, .rtf]) != nil { return .copy }
+        return super.draggingUpdated(sender)
+    }
+
+    override func draggingExited(_ sender: (any NSDraggingInfo)?) {
+        if dropFeedback != nil { endFileDrag() } else { super.draggingExited(sender) }
+    }
+
+    override func draggingEnded(_ sender: any NSDraggingInfo) {
+        endFileDrag()
+        super.draggingEnded(sender)
+    }
+
+    override func prepareForDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        if dropFeedback != nil { return isEditable && !hasMarkedText() }
+        return super.prepareForDragOperation(sender)
     }
 
     override func performDragOperation(_ draggingInfo: any NSDraggingInfo) -> Bool {
         let point = convert(draggingInfo.draggingLocation, from: nil)
-        let location = characterIndexForInsertion(at: point)
+        let location = dropFeedback?.insertionIndex ?? characterIndexForInsertion(at: point)
+        endFileDrag()
         if let editorController,
-           editorController.insert(from: draggingInfo.draggingPasteboard, at: NSRange(location: location, length: 0), into: self) { return true }
+           editorController.insert(from: draggingInfo.draggingPasteboard, at: NSRange(location: location, length: 0),
+                                   into: self, fileMode: NSEvent.modifierFlags.contains(.option) ? .copy : .automatic) { return true }
         return super.performDragOperation(draggingInfo)
     }
 
@@ -662,9 +808,24 @@ final class NoteTextView: NSTextView {
 
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
+        if let (index, attributes) = item(at: point) {
+            if let file = attributes[.attachment] as? NoteFileAttachment {
+                clearImageSelection()
+                window?.makeFirstResponder(self)
+                selectedRange = NSRange(location: index, length: 1)
+                if event.clickCount == 2 { previewFile(file.file) }
+                return
+            }
+            if toggleTask(at: index) { return }
+            if let url = attributes[.link] as? URL, NoteStyle.webURL(url.absoluteString) != nil {
+                NSWorkspace.shared.open(url)
+                return
+            }
+        }
         if beginImageResize(at: point) { return }
         if handleImageClick(at: point, clickCount: event.clickCount) { return }
         super.mouseDown(with: event)
+        updateSelectionTools()
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -683,7 +844,38 @@ final class NoteTextView: NSTextView {
         super.mouseUp(with: event)
     }
 
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let modifiers = event.modifierFlags.intersection([.command, .shift, .control, .option])
+        if window?.firstResponder === self, isEditable, !hasMarkedText() {
+            if modifiers == [.command, .shift, .option], event.charactersIgnoringModifiers?.lowercased() == "v" {
+                pasteAsPlainText(nil)
+                return true
+            }
+            guard modifiers == .command else { return super.performKeyEquivalent(with: event) }
+            switch event.charactersIgnoringModifiers {
+            case "b": toggle(\.bold)
+            case "i": toggle(\.italic)
+            case "u": toggle(\.underline)
+            case "k": editLink()
+            default: return super.performKeyEquivalent(with: event)
+            }
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+
     override func keyDown(with event: NSEvent) {
+        if event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
+           handleListKey(event.keyCode, shift: event.modifierFlags.contains(.shift)) { return }
+        if event.keyCode == 49, selectedRange.length == 1,
+           let file = content.attribute(.attachment, at: selectedRange.location, effectiveRange: nil) as? NoteFileAttachment {
+            previewFile(file.file)
+            return
+        }
+        if event.keyCode == 53, selectionTools?.isHidden == false {
+            selectionTools?.isHidden = true
+            return
+        }
         if event.keyCode == 53, resizeSession != nil {
             cancelImageResize()
             return
@@ -781,6 +973,65 @@ final class NoteTextView: NSTextView {
             return AttachmentHit(attachment: attachment, range: range, frame: frame)
         }
         return nil
+    }
+
+    private func item(at point: NSPoint) -> (Int, [NSAttributedString.Key: Any])? {
+        guard let layoutManager, let textContainer else { return nil }
+        let local = NSPoint(x: point.x - textContainerOrigin.x, y: point.y - textContainerOrigin.y)
+        let index = layoutManager.characterIndex(for: local, in: textContainer, fractionOfDistanceBetweenInsertionPoints: nil)
+        guard index < content.length, attachmentFrame(for: NSRange(location: index, length: 1))?.contains(point) == true else { return nil }
+        return (index, content.attributes(at: index, effectiveRange: nil))
+    }
+
+    private func previewFile(_ file: NoteFile) {
+        do {
+            let url = try store.noteFileURL(for: record, file: file)
+            appController.presentPreview([url], origin: origin)
+        } catch { store.notify(error.localizedDescription) }
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        guard let (index, attributes) = item(at: convert(event.locationInWindow, from: nil)),
+              let file = attributes[.attachment] as? NoteFileAttachment else { return super.menu(for: event) }
+        selectedRange = NSRange(location: index, length: 1)
+        let menu = NSMenu()
+        func add(_ title: String, _ action: Selector) {
+            menu.addItem(withTitle: title, action: action, keyEquivalent: "").target = self
+        }
+        add(uiText("快速查看", "Quick Look"), #selector(showSelectedFile))
+        add(uiText("打开", "Open"), #selector(openSelectedFile))
+        add(uiText("在 Finder 中显示", "Show in Finder"), #selector(revealSelectedFile))
+        if file.file.storedName == nil && isEditable {
+            add(uiText("重新定位…", "Relink…"), #selector(relinkSelectedFile))
+        }
+        return menu
+    }
+
+    private var selectedFile: NoteFile? {
+        guard selectedRange.length == 1 else { return nil }
+        return (content.attribute(.attachment, at: selectedRange.location, effectiveRange: nil) as? NoteFileAttachment)?.file
+    }
+
+    @objc private func showSelectedFile() {
+        if let selectedFile { previewFile(selectedFile) }
+    }
+
+    @objc private func revealSelectedFile() {
+        guard let selectedFile else { return }
+        do { NSWorkspace.shared.activateFileViewerSelecting([try store.noteFileURL(for: record, file: selectedFile)]) }
+        catch { store.notify(error.localizedDescription) }
+    }
+
+    @objc private func openSelectedFile() {
+        guard let selectedFile else { return }
+        do {
+            let url = try store.noteFileURL(for: record, file: selectedFile)
+            if !NSWorkspace.shared.open(url) { throw LibraryError.invalidFile }
+        } catch { store.notify(error.localizedDescription) }
+    }
+
+    @objc private func relinkSelectedFile() {
+        editorController?.pick(.reference, replacing: selectedRange)
     }
 
     private func attachmentFrame(for range: NSRange) -> NSRect? {

@@ -118,7 +118,7 @@ extension AppController {
         windows.presentNotePreview(record, image: image)
     }
 
-    private func presentPreview(_ urls: [URL], origin: OperationOrigin) {
+    func presentPreview(_ urls: [URL], origin: OperationOrigin) {
         windows.previewURLs = urls
         temporaryContent.previewURLs = urls
         NSApp.activate()

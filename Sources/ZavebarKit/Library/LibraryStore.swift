@@ -349,12 +349,17 @@ final class LibraryStore {
         let draft = try LibraryRecord(kind: .note, isClipboard: false, title: uiText("冲突副本 · ", "Conflict copy · ") + title,
                                       body: document.plainText)
         draft.noteDocumentData = try document.encoded()
-        draft.byteCount = draft.body.utf8.count + document.images.reduce(0) { $0 + $1.byteCount }
+        draft.byteCount = draft.body.utf8.count + document.attachmentBytes
         var saved = false
         defer { if !saved { removeNoteAttachmentDirectories(for: [draft.id]) } }
-        if !document.images.isEmpty {
+        if !document.images.isEmpty || !document.files.isEmpty {
             try FileManager.default.createDirectory(at: noteAttachmentDirectory(for: draft.id),
                 withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            for file in Set(document.files.compactMap(\.storedName)) {
+                guard NoteFile.validName(file) else { throw LibraryError.invalidFile }
+                try FileManager.default.copyItem(at: noteAttachmentDirectory(for: source.id).appendingPathComponent(file),
+                                                to: noteAttachmentDirectory(for: draft.id).appendingPathComponent(file))
+            }
             for image in document.images {
                 let target = try noteAttachmentURL(for: draft, image: image)
                 if !FileManager.default.fileExists(atPath: target.path) {
@@ -387,7 +392,7 @@ final class LibraryStore {
             let data = try document.encoded()
             record.noteDocumentData = data
             record.body = document.plainText
-            record.byteCount = record.body.utf8.count + document.images.reduce(0) { $0 + $1.byteCount }
+            record.byteCount = record.body.utf8.count + document.attachmentBytes
             record.touchedAt = .now
             revision &+= 1
             scheduleNoteSave(record.id, surface: surface)
@@ -408,6 +413,42 @@ final class LibraryStore {
             guard let self, !Task.isCancelled else { return }
             noteSaveTask = nil
             _ = saveImmediately()
+        }
+    }
+
+    func addNoteFile(to record: LibraryRecord, url: URL, reference: Bool) throws -> NoteFile {
+        guard record.kind == .note, record.deletedAt == nil, url.isFileURL else { throw LibraryError.invalidFile }
+        if reference || url.isLocalItem(.typeDirectory) { return .reference(try FileReference(url: url)) }
+        guard url.isLocalItem(.typeRegular) else { throw LibraryError.invalidFile }
+        guard let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+              size <= HistoryLimits.maximumItemBytes else { throw LibraryError.tooLarge }
+        let suffix = url.pathExtension
+        let name = UUID().uuidString + ".zf." + (NoteFile.validExtension(suffix) ? suffix : "bin")
+        let directory = noteAttachmentDirectory(for: record.id)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        let target = directory.appendingPathComponent(name)
+        // Copy the file itself so macOS retains its quarantine attributes.
+        try FileManager.default.copyItem(at: url, to: target)
+        do {
+            guard target.isLocalItem(.typeRegular), try target.resourceValues(forKeys: [.fileSizeKey]).fileSize == size else {
+                throw LibraryError.invalidFile
+            }
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: target.path)
+            return .copy(name: url.lastPathComponent, storedName: name, bytes: size)
+        } catch {
+            try? FileManager.default.removeItem(at: target)
+            throw error
+        }
+    }
+
+    func noteFileURL(for record: LibraryRecord, file: NoteFile) throws -> URL {
+        guard record.kind == .note, file.isValid else { throw LibraryError.invalidFile }
+        switch file {
+        case .reference(let reference): return try reference.resolved().url
+        case .copy(_, let name, _):
+            let url = noteAttachmentDirectory(for: record.id).appendingPathComponent(name)
+            guard url.isLocalItem(.typeRegular) else { throw LibraryError.missingFile }
+            return url
         }
     }
 
@@ -688,7 +729,7 @@ final class LibraryStore {
     private func pruneNoteDirectory(_ folder: URL, keeping names: Set<String>) throws {
         guard folder.deletingLastPathComponent().isLocalItem(.typeDirectory), folder.isLocalItem(.typeDirectory) else { return }
         for file in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
-        where !names.contains(file.lastPathComponent) && file.isGeneratedImage {
+        where !names.contains(file.lastPathComponent) && (file.isGeneratedImage || (NoteFile.validName(file.lastPathComponent) && file.isLocalItem(.typeRegular))) {
             try FileManager.default.removeItem(at: file)
         }
         _ = rmdir(folder.path) // Only remove an empty directory. Unknown files belong to the user.
@@ -697,7 +738,7 @@ final class LibraryStore {
     private func removeNoteAttachmentDirectories(for noteIDs: [UUID]) {
         for id in noteIDs {
             do { try pruneNoteDirectory(noteAttachmentDirectory(for: id), keeping: []) }
-            catch { notify(uiText("便签图片清理未完成，将在下次启动重试。", "Note image cleanup incomplete. Will retry on next launch."), level: .warning) }
+            catch { notify(uiText("便签附件清理未完成，将在下次启动重试。", "Note attachment cleanup incomplete. Will retry on next launch."), level: .warning) }
         }
     }
 
@@ -711,11 +752,11 @@ final class LibraryStore {
                 var names = Set<String>()
                 if let data = notes[id]?.noteDocumentData {
                     guard let document = try? NoteDocument.decode(data) else { continue }
-                    names = Set(document.images.map(\.storedName))
+                    names = Set(document.images.map(\.storedName) + document.files.compactMap(\.storedName))
                 }
                 try pruneNoteDirectory(folder, keeping: names)
             }
-        } catch { notify(uiText("便签图片清理未完成：\(error.localizedDescription)", "Note image cleanup incomplete: \(error.localizedDescription)"), level: .warning) }
+        } catch { notify(uiText("便签附件清理未完成：\(error.localizedDescription)", "Note attachment cleanup incomplete: \(error.localizedDescription)"), level: .warning) }
     }
 
     private(set) var reviewingRetention = false

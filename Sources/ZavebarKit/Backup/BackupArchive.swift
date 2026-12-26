@@ -115,6 +115,8 @@ enum BackupArchive {
         if ["records.jsonl", "desktop-notes.json", manifestName].contains(name) { return true }
         let parts = name.components(separatedBy: "/")
         guard let last = parts.last, last.count <= 64 else { return false }
+        if parts.count == 3, parts[0] == "NoteAttachments", UUID(uuidString: parts[1]) != nil,
+           NoteFile.validName(last) { return true }
         let file = last.components(separatedBy: ".")
         guard file.count == 2, UUID(uuidString: file[0]) != nil else { return false }
         if parts.count == 2 { return parts[0] == "Images" && file[1] == "image" }

@@ -344,8 +344,7 @@ private struct DesktopNoteView: View {
                         Button { controller.desktopNotes.undock(panel) } label: { FoldIcon("window.undock") }
                             .help(uiText("解除边缘停靠", "Undock")).accessibilityLabel(uiText("解除边缘停靠", "Undock"))
                     }
-                    Button { editor.insertImage() } label: { FoldIcon("photo.badge.plus") }
-                        .disabled(collapsed).help(uiText("插入图片", "Insert Image")).accessibilityLabel(uiText("插入图片", "Insert Image"))
+                    NoteTools(editor: editor).disabled(collapsed)
                     Menu {
                         Picker(uiText("便签颜色", "Note Color"), selection: Binding(get: { tint }, set: { panel.setTint($0) })) {
                             ForEach(DesktopNoteState.Tint.allCases, id: \.self) { color in

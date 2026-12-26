@@ -68,12 +68,14 @@ struct NoteImageMetadata: Codable, Equatable, Identifiable {
 }
 
 struct NoteDocument: Codable, Equatable {
-    static let currentVersion = 1
+    static let currentVersion = 2
     var version: Int
     var blocks: [Block]
 
     enum Block: Codable, Equatable {
         case text(String)
+        case styled(String, NoteStyle)
+        case file(NoteFile)
         case image(NoteImageMetadata)
     }
 
@@ -83,7 +85,20 @@ struct NoteDocument: Codable, Equatable {
     }
 
     var plainText: String {
-        blocks.compactMap { if case .text(let text) = $0 { text } else { nil } }.joined()
+        blocks.compactMap {
+            switch $0 {
+            case .text(let text), .styled(let text, _): text
+            default: nil
+            }
+        }.joined()
+    }
+
+    var files: [NoteFile] {
+        blocks.compactMap { if case .file(let file) = $0 { file } else { nil } }
+    }
+
+    var attachmentBytes: Int {
+        images.reduce(0) { $0 + $1.byteCount } + files.reduce(0) { $0 + $1.size }
     }
 
     var images: [NoteImageMetadata] {
@@ -103,7 +118,7 @@ struct NoteDocument: Codable, Equatable {
     static func decode(_ data: Data) throws -> Self {
         do {
             let document = try JSONDecoder().decode(Self.self, from: data)
-            guard document.version == currentVersion else { throw LibraryError.invalidNoteDocument }
+            guard (1...currentVersion).contains(document.version), document.files.allSatisfy(\.isValid) else { throw LibraryError.invalidNoteDocument }
             return document
         } catch {
             throw LibraryError.invalidNoteDocument
@@ -114,6 +129,8 @@ struct NoteDocument: Codable, Equatable {
         guard blocks.count == other.blocks.count else { return false }
         return zip(blocks, other.blocks).allSatisfy { lhs, rhs in
             switch (lhs, rhs) {
+            case (.file(let lhs), .file(let rhs)): lhs == rhs
+            case (.styled(let a, let x), .styled(let b, let y)): a == b && x == y
             case (.text(let lhs), .text(let rhs)): lhs == rhs
             case (.image(let lhs), .image(let rhs)): lhs.hasSameStructure(as: rhs)
             default: false
@@ -132,6 +149,8 @@ struct NoteDocument: Codable, Equatable {
                 } else {
                     normalized.append(.text(text))
                 }
+            case .file, .styled:
+                normalized.append(block)
             case .image(var image):
                 image.displayWidthRatio = NoteImageMetadata.normalizedRatio(image.displayWidthRatio)
                 normalized.append(.image(image))
@@ -152,42 +171,39 @@ struct NoteDocument: Codable, Equatable {
         for block in document.blocks {
             switch block {
             case .text(let text):
-                result.append(NSAttributedString(string: text))
+                result.append(NSAttributedString(string: text, attributes: NoteStyle().attributes))
+            case .styled(let text, let style):
+                result.append(NSAttributedString(string: text, attributes: style.attributes))
+            case .file(let file):
+                result.append(NoteFileAttachment(file, width: availableWidth).attributedTag)
             case .image(let metadata):
                 let attachment = NoteImageAttachment(metadata: metadata, image: imageProvider(metadata))
                 attachment.bounds = CGRect(origin: .zero, size: metadata.displaySize(availableWidth: availableWidth))
                 result.append(NSAttributedString(attachment: attachment))
             }
         }
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.lineSpacing = 6
-        result.addAttributes([.font: NSFont.systemFont(ofSize: 14), .paragraphStyle: paragraph],
-                             range: NSRange(location: 0, length: result.length))
         return result
     }
 
     @MainActor
     init(attributedString: NSAttributedString) throws {
         var blocks: [Block] = []
-        var cursor = 0
+        let string = attributedString.string as NSString
         var invalidAttachment = false
-        func appendText(upTo location: Int) {
-            guard location > cursor else { return }
-            let text = attributedString.attributedSubstring(from: NSRange(location: cursor, length: location - cursor)).string
-            if !text.isEmpty { blocks.append(.text(text)) }
-        }
-        attributedString.enumerateAttribute(.attachment, in: NSRange(location: 0, length: attributedString.length)) { value, range, _ in
-            guard let value else { return }
-            appendText(upTo: range.location)
-            guard let attachment = value as? NoteImageAttachment else {
-                invalidAttachment = true
-                return
+        attributedString.enumerateAttributes(in: NSRange(location: 0, length: string.length)) { attributes, range, _ in
+            if let attachment = attributes[.attachment] {
+                for _ in 0..<range.length {
+                    if let image = attachment as? NoteImageAttachment { blocks.append(.image(image.metadata)) }
+                    else if let file = attachment as? NoteFileAttachment { blocks.append(.file(file.file)) }
+                    else { invalidAttachment = true }
+                }
+            } else {
+                let text = string.substring(with: range)
+                let style = NoteStyle(attributes)
+                blocks.append(style == NoteStyle() ? .text(text) : .styled(text, style))
             }
-            blocks.append(.image(attachment.metadata))
-            cursor = range.location + range.length
         }
         guard !invalidAttachment else { throw LibraryError.invalidImage }
-        appendText(upTo: attributedString.length)
         self.init(blocks: blocks)
     }
 }

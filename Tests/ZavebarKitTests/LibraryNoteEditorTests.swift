@@ -11,6 +11,196 @@ import UniformTypeIdentifiers
 struct LibraryNoteEditorTests {
     let now = Date(timeIntervalSince1970: 2_000_000_000)
 
+    @Test func legacyNoteAndStyledRunsSurviveEditing() throws {
+        let data = Data(#"{"version":1,"blocks":[{"text":{"_0":"旧便签"}}]}"#.utf8)
+        let legacy = try NoteDocument.decode(data)
+        let editor = NoteTextView(frame: NSRect(x: 0, y: 0, width: 320, height: 200))
+        editor.content.setAttributedString(NoteDocument.attributedString(for: legacy, availableWidth: 320) { _ in nil })
+        editor.selectedRange = NSRange(location: 0, length: 3)
+        editor.heading(22)
+        editor.toggle(\.italic)
+        editor.toggle(\.underline)
+        editor.toggle(\.strike)
+        editor.format {
+            $0.ink = .blue
+            $0.highlight = .yellow
+            $0.link = "https://example.org"
+        }
+        let document = try NoteDocument.decode(NoteDocument(attributedString: editor.content).encoded())
+        #expect(document.plainText == "旧便签")
+        guard case .styled(_, let style) = document.blocks.first else { Issue.record("Missing style"); return }
+        #expect(style.size == 22 && style.bold && style.italic && style.underline && style.strike)
+        #expect(style.ink == .blue && style.highlight == .yellow && style.link == "https://example.org")
+        let rendered = NoteDocument.attributedString(for: document, availableWidth: 200) { _ in nil }
+        #expect(try NoteDocument(attributedString: rendered) == document)
+        #expect(NoteStyle.webURL("file:///tmp/test") == nil)
+    }
+
+    @Test func checklistSupportsMultipleLinesIndentationContinuationAndExit() throws {
+        let editor = NoteTextView(frame: NSRect(x: 0, y: 0, width: 320, height: 200))
+        editor.string = "设计🍎\n开发"
+        editor.selectAll(nil)
+        editor.list(.task)
+        #expect(editor.string == "☐ 设计🍎\n☐ 开发")
+        #expect(editor.toggleTask(at: 0))
+        editor.refreshTasks()
+        #expect(editor.string.hasPrefix("☑ "))
+        editor.selectedRange = NSRange(location: editor.content.length, length: 0)
+        #expect(editor.handleListKey(48, shift: false))
+        #expect(editor.string.hasSuffix("\t☐ 开发"))
+        #expect(editor.handleListKey(36, shift: false))
+        #expect(editor.string.hasSuffix("\n\t☐ "))
+        #expect(editor.handleListKey(36, shift: false))
+        #expect(editor.string.hasSuffix("\n"))
+    }
+
+    @Test func noteFileCopyAndReferenceRemainDistinctAcrossConflicts() throws {
+        let library = try TestLibrary(); defer { library.clean() }
+        let store = try library.store()
+        let note = try #require(store.newNote())
+        let url = try library.file()
+        let editor = NoteTextView(frame: NSRect(x: 0, y: 0, width: 320, height: 200))
+        editor.importsGraphics = true
+        editor.store = store
+        editor.record = note
+        let controller = NoteEditorController()
+        #expect(controller.insert(urls: [url], into: editor, mode: .copy))
+        #expect(controller.insert(urls: [url], into: editor, mode: .automatic))
+        let document = try NoteDocument(attributedString: editor.content)
+        try #require(document.files.count == 2)
+        #expect(store.updateNote(note, document: document))
+        editor.reloadFromRecord()
+        #expect(try NoteDocument(attributedString: editor.content) == document)
+        try store.saveQuickConflict(note, title: "test", document: document)
+        let conflict = try #require(store.records.first { $0.id != note.id })
+        try Data("changed".utf8).write(to: url)
+        #expect(try Data(contentsOf: store.noteFileURL(for: conflict, file: document.files[0])) == Data("original".utf8))
+        #expect(try Data(contentsOf: store.noteFileURL(for: note, file: document.files[1])) == Data("changed".utf8))
+        #expect(!NoteFile.validName("../secret.zf.txt"))
+        #expect(!BackupArchive.validPath("NoteAttachments/\(note.id)/\(UUID()).zf../secret"))
+    }
+
+    @Test func inlineFileFitsBodyLineAndShowsDetailsOnHover() throws {
+        let library = try TestLibrary(); defer { library.clean() }
+        let file = try library.file("notes.pdf")
+        let frame = NSRect(x: 0, y: 0, width: 400, height: 200)
+        let window = NSWindow(contentRect: frame, styleMask: [.titled], backing: .buffered, defer: false)
+        let editor = NoteTextView(frame: frame)
+        editor.isVerticallyResizable = false
+        editor.store = try library.store()
+        editor.record = try #require(editor.store.newNote())
+        editor.importsGraphics = true
+        window.contentView = editor
+        let controller = NoteEditorController()
+        editor.editorController = controller
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        try #require(board.writeObjects([file as NSURL]))
+        editor.string = "项目资料\n前文后文\n下一段内容"
+        editor.font = .systemFont(ofSize: 14)
+        let location = 7
+        let layout = try #require(editor.layoutManager)
+        let container = try #require(editor.textContainer)
+        layout.ensureLayout(for: container)
+        let original = layout.usedRect(for: container)
+        let point = NSPoint(x: 33, y: 23)
+        #expect(editor.updateFileDrag(board, at: point) == .copy)
+        #expect(layout.usedRect(for: container) == original)
+        editor.draggingExited(nil)
+        editor.selectedRange = NSRange(location: location, length: 0)
+        #expect(controller.insert(urls: [file], into: editor, mode: .automatic))
+        layout.ensureLayout(for: container)
+        let tag = try #require(editor.content.attribute(.attachment, at: location, effectiveRange: nil) as? NoteFileAttachment)
+        #expect(tag.bounds.height == 18 && tag.bounds.width < 140)
+        #expect(layout.usedRect(for: container).height <= original.height + 1)
+        let hint = RichNoteEditor.Coordinator().textView(editor, willDisplayToolTip: "", forCharacterAt: location)
+        #expect(hint?.contains(file.lastPathComponent) == true)
+        #expect(hint?.contains(file.resolvingSymlinksInPath().path) == true)
+        tag.render(width: 80)
+        #expect(tag.bounds.width <= 80)
+        #expect(editor.string == "项目资料\n前文\u{fffc}后文\n下一段内容")
+    }
+
+    @Test func fileDragTracksTheInsertionPointAndExitLeavesTheNoteUnchanged() throws {
+        let library = try TestLibrary(); defer { library.clean() }
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let file = try library.file()
+        try #require(board.writeObjects([file as NSURL]))
+        let frame = NSRect(x: 0, y: 0, width: 190, height: 140)
+        let window = NSWindow(contentRect: frame, styleMask: [.titled], backing: .buffered, defer: false)
+        let editor = NoteTextView(frame: frame)
+        editor.isVerticallyResizable = false
+        window.contentView = editor
+        let controller = NoteEditorController()
+        editor.editorController = controller
+        editor.string = "abcdef"
+        editor.selectedRange = NSRange(location: 1, length: 2)
+        let point = NSPoint(x: 6, y: 6)
+        #expect(editor.updateFileDrag(board, at: point) == .copy)
+        let feedback = try #require(editor.subviews.compactMap { $0 as? NoteDropFeedback }.first)
+        #expect(feedback.subviews.isEmpty)
+        #expect(feedback.insertionIndex == 0)
+        #expect(feedback.hitTest(point) == nil)
+        let start = feedback.marker
+        #expect(feedback.bounds.intersects(start))
+        #expect(editor.updateFileDrag(board, at: NSPoint(x: 80, y: 6)) == .copy)
+        #expect(feedback.subviews.isEmpty)
+        #expect(feedback.insertionIndex == 6)
+        #expect(feedback.marker.minX > start.minX)
+        #expect(feedback.marker.minY == start.minY)
+        #expect(editor.string == "abcdef")
+        editor.draggingExited(nil)
+        #expect(feedback.superview == nil)
+        #expect(editor.string == "abcdef" && editor.selectedRange == NSRange(location: 1, length: 2))
+        editor.isEditable = false
+        #expect(editor.updateFileDrag(board, at: point).isEmpty)
+    }
+
+    @Test func pastedFilesAndFoldersUseSeparateStorageAndRespectSizeLimits() throws {
+        let library = try TestLibrary(); defer { library.clean() }
+        let store = try library.store()
+        let note = try #require(store.newNote())
+        let file = try library.file("report.pdf", text: "sample")
+        let folder = library.root.appendingPathComponent("folder", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        try #require(board.writeObjects([file as NSURL, folder as NSURL]))
+        let editor = NoteTextView(frame: NSRect(x: 0, y: 0, width: 200, height: 200))
+        editor.store = store
+        editor.record = note
+        editor.importsGraphics = true
+        let coordinator = RichNoteEditor.Coordinator()
+        editor.delegate = coordinator
+        editor.noteCoordinator = coordinator
+        coordinator.load(editor)
+        let controller = NoteEditorController()
+        #expect(controller.insert(from: board, at: editor.selectedRange, into: editor))
+        let document = try NoteDocument.decode(#require(note.noteDocumentData))
+        try #require(document.files.count == 2)
+        #expect(document.files[0].storedName == nil)
+        #expect(document.files[1].storedName == nil)
+        let archived = try BackupRecord(note).attachmentPaths()
+        #expect(archived.isEmpty)
+        let original = try store.noteFileURL(for: note, file: document.files[0])
+        #expect(original.path == file.resolvingSymlinksInPath().path)
+        #expect(controller.insert(from: board, at: editor.selectedRange, into: editor, fileMode: .copy))
+        let updated = try NoteDocument.decode(#require(note.noteDocumentData))
+        #expect(updated.files.last?.storedName == nil)
+        #expect(updated.files.compactMap(\.storedName).first?.hasSuffix(".zf.pdf") == true)
+        #expect(try BackupRecord(note).attachmentPaths().count == 1)
+        #expect(try store.noteFileURL(for: note, file: document.files[1]).lastPathComponent == "folder")
+        let large = try library.file("large.dat")
+        let handle = try FileHandle(forWritingTo: large)
+        try handle.truncate(atOffset: UInt64(HistoryLimits.maximumItemBytes + 1))
+        try handle.close()
+        #expect(throws: LibraryError.self) {
+            try store.addNoteFile(to: note, url: large, reference: false)
+        }
+        #expect(try store.addNoteFile(to: note, url: large, reference: true).storedName == nil)
+    }
+
     @Test func noteDocumentKeepsInlineImagesTextAndSizeAcrossReopening() throws {
         let library = try TestLibrary(); defer { library.clean() }
         let directory = library.root.appendingPathComponent("Library")

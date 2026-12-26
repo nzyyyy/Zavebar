@@ -15,7 +15,12 @@ struct BackupTests {
         _ = try store.capture(.files([file]))
         let note = try #require(store.newNote())
         let attachment = try store.addNoteAttachment(to: note, data: samplePNG(), originalName: "photo.png")
-        #expect(store.updateNote(note, document: NoteDocument(blocks: [.text("note"), .image(attachment)])))
+        let document = try store.addNoteFile(to: note, url: file, reference: false)
+        let reference = try store.addNoteFile(to: note, url: file, reference: true)
+        var style = NoteStyle()
+        style.bold = true
+        let contents = NoteDocument(blocks: [.styled("note", style), .image(attachment), .file(document), .file(reference)])
+        #expect(store.updateNote(note, document: contents))
         let snapshot = try LibraryBackup(store: store, layout: [.init(id: note.id, frame: .init(x: 0, y: 0, width: 300, height: 300))],
                                          folder: library.root.appendingPathComponent("snapshot"))
         let url = try library.file("backup.zavebackup")
@@ -35,6 +40,8 @@ struct BackupTests {
         #expect(restored.records.contains { $0.id == text.id && $0.body == text.body && $0.isFavorite })
         #expect(restored.records.contains { $0.id == image.id && $0.ocrText == "OCR" })
         let copy = try #require(restored.records.first { $0.id == note.id })
+        #expect(try NoteDocument.decode(#require(copy.noteDocumentData)) == contents)
+        #expect(try Data(contentsOf: restored.noteFileURL(for: copy, file: document)) == Data(contentsOf: file))
         #expect(try restored.noteAttachmentData(for: copy, image: attachment) == samplePNG())
         #expect(restored.records.contains { $0.references.first?.path == file.path })
     }

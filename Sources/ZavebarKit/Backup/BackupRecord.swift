@@ -75,8 +75,12 @@ struct BackupRecord: Codable, Sendable {
         if let imageName { paths.insert("Images/" + imageName) }
         if let noteDocumentData {
             let document = try NoteDocument.decode(noteDocumentData)
+            for name in document.files.compactMap(\.storedName) {
+                paths.insert("NoteAttachments/\(id.uuidString)/\(name)")
+            }
             for image in document.images {
-                guard image.storedName.hasPrefix(image.id.uuidString + "."), image.byteCount >= 0,
+                guard image.storedName.hasPrefix(image.id.uuidString + "."), !NoteFile.validName(image.storedName),
+                      image.byteCount >= 0,
                       image.byteCount <= HistoryLimits.maximumItemBytes, image.pixelWidth > 0, image.pixelHeight > 0,
                       image.pixelWidth <= 16384, image.pixelHeight <= 16384 else { throw BackupError.invalid }
                 paths.insert("NoteAttachments/\(id.uuidString)/\(image.storedName)")

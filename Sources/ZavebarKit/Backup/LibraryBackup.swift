@@ -43,7 +43,7 @@ struct LibraryBackup: Sendable {
         }
         try file.close()
         for name in paths where name.hasPrefix("Images/") || name.hasPrefix("NoteAttachments/") {
-            try LibraryStore.validateImage(Data(contentsOf: folder.appendingPathComponent(name), options: .mappedIfSafe))
+            try validateBackupAttachment(folder.appendingPathComponent(name))
         }
         let summary = BackupManifest(recordCount: records.count, noteCount: records.filter { $0.kindRaw == "note" }.count)
         let zip = folder.appendingPathComponent("backup.zip")
@@ -100,7 +100,7 @@ struct LibraryBackup: Sendable {
             if record.kind == .note { notes += 1 }
             for name in try dto.attachmentPaths() where expected.insert(name).inserted {
                 guard manifest.files[name] != nil else { throw BackupError.invalid }
-                try LibraryStore.validateImage(Data(contentsOf: folder.appendingPathComponent(name), options: .mappedIfSafe))
+                try validateBackupAttachment(folder.appendingPathComponent(name))
             }
             context.insert(record)
             if ids.count.isMultiple(of: 500) { try context.save() }
@@ -112,5 +112,15 @@ struct LibraryBackup: Sendable {
         guard Set(records.map(\.id)) == ids else { throw BackupError.invalid }
         try FileManager.default.removeItem(at: json)
         return (manifest, RetentionPolicy.removals(in: records, limits: limits, now: .now).count)
+    }
+}
+
+private func validateBackupAttachment(_ url: URL) throws {
+    if NoteFile.validName(url.lastPathComponent) {
+        guard try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? Int.max <= HistoryLimits.maximumItemBytes else {
+            throw BackupError.invalid
+        }
+    } else {
+        try LibraryStore.validateImage(Data(contentsOf: url, options: .mappedIfSafe))
     }
 }

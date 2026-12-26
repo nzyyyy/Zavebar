@@ -30,6 +30,7 @@ struct FoldIcon: View {
         case "shape.shade.fill":
             paint = #"fill="black" fill-rule="evenodd" stroke="black""#
         case "checkmark", "checkmark.circle", "square", "arrow.right", "shape.shade",
+             "underline", "strikethrough", "link",
              "queue.reverse", "queue.skip", "queue.next",
              "chevron.left", "chevron.right", "chevron.up", "chevron.down",
              "arrow.up", "arrow.down", "arrow.uturn.backward", "arrow.uturn.forward", "arrow.clockwise",
@@ -142,6 +143,9 @@ struct FoldIcon: View {
         case "arrow.right": "M3 12h18m-7-7 7 7-7 7"
         case "ellipsis": "M4 11h1v1H4zM11 11h1v1h-1zM18 11h1v1h-1z"
         case "bold": "M6 4h8a4 4 0 0 1 0 8H6zM6 12h9a4 4 0 0 1 0 8H6z"
+        case "underline": "M5 3v8a7 7 0 0 0 14 0V3M4 21h16"
+        case "strikethrough": "M18 6c-2-4-12-4-12 1 0 2 2 3 4 4M4 12h16M14 13c3 1 4 2 4 4 0 5-11 5-13 0"
+        case "link": "M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"
         case "italic": "M11 4h9M4 20h9M15 4L9 20"
         case "arrow.uturn.forward": "M3 18v-4q0-6 6-6h12m-6-5 6 5-6 5"
         case "hourglass": "M5 3h14L5 21h14z"
