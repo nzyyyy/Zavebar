@@ -1,7 +1,14 @@
 import AppKit
 import SwiftUI
 
-private final class LibraryWindow: NSWindow {
+final class LibraryWindow: NSWindow {
+    weak var draggingGrip: VaultGrip.Handle?
+
+    override func resignKey() {
+        draggingGrip?.cancel()
+        super.resignKey()
+    }
+
     override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
         let accepted = super.makeFirstResponder(responder)
         if let host = delegate as? NativeLibraryController {
@@ -11,7 +18,23 @@ private final class LibraryWindow: NSWindow {
     }
 
     override func sendEvent(_ event: NSEvent) {
-        (delegate as? NativeLibraryController)?.dismissSearchIfNeeded(event)
+        if event.type == .keyDown, event.keyCode == 53, let draggingGrip {
+            draggingGrip.cancel()
+            return
+        }
+        if let host = delegate as? NativeLibraryController {
+            host.dismissSearchIfNeeded(event)
+            if host.showingVault, [.leftMouseDown, .rightMouseDown, .keyDown, .scrollWheel].contains(event.type) {
+                host.vault.activity()
+                if event.type == .keyDown, host.vault.file != nil, host.vault.draft == nil,
+                   host.vault.restoring == nil, [125, 126].contains(event.keyCode),
+                   event.modifierFlags.intersection([.command, .option, .shift, .control]).isEmpty,
+                   (firstResponder as? NSTextView)?.hasMarkedText() != true {
+                    host.vault.navigate(by: event.keyCode == 125 ? 1 : -1)
+                    return
+                }
+            }
+        }
         super.sendEvent(event)
     }
 }
@@ -23,6 +46,8 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
     let recordMenu = RecordMenu()
     let favoriteDrop = FavoriteDropTarget()
     let window: NSWindow
+    let vault: VaultSession
+    private(set) var showingVault = false
 
     private(set) var pinCount = 0
     private(set) var rows: [LibraryRecord] = []
@@ -49,8 +74,9 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
         [.clipboard, .notes, .collection], [.favorites, .all], [.trash]
     ]
 
-    init(controller: AppController) {
+    init(controller: AppController, vaultAccess: VaultAccess = .init()) {
         self.controller = controller
+        vault = VaultSession(controller: controller, access: vaultAccess)
         window = LibraryWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1110, height: 594),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
@@ -94,7 +120,7 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
 
     // MARK: - LibraryWindowHost
 
-    var isEditingText: Bool { false } // AppController checks the native first responder.
+    var isEditingText: Bool { showingVault } // Suppress ordinary library shortcuts in the vault.
     var currentQuery: String { controller.mainQuery }
 
     func show(onPresented: ((Bool) -> Void)? = nil) {
@@ -107,6 +133,7 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
     }
 
     func close() {
+        vault.lock()
         observation = nil
         window.delegate = nil
         window.contentView = nil
@@ -126,7 +153,12 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
     }
 
     func windowWillClose(_ notification: Notification) {
+        vault.lock()
         controller.windows.windowWillClose(window)
+    }
+
+    func windowDidMiniaturize(_ notification: Notification) {
+        vault.lock()
     }
 
     func windowDidBecomeKey(_ notification: Notification) {
@@ -134,10 +166,19 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
     }
 
     func windowDidResignKey(_ notification: Notification) {
+        if showingVault { vault.revealed = nil; return }
         _ = finishEditing()
     }
 
     func finishEditing() -> Bool {
+        if showingVault, vault.draft != nil {
+            let alert = NSAlert()
+            alert.messageText = uiText("放弃未保存的保险箱修改？", "Discard unsaved vault changes?")
+            alert.addButton(withTitle: uiText("继续编辑", "Keep editing"))
+            alert.addButton(withTitle: uiText("放弃修改", "Discard"))
+            guard alert.runModal() == .alertSecondButtonReturn else { return false }
+            vault.edit(nil)
+        }
         guard commitDraft(in: window) else { return false }
         return controller.store.flush()
     }
@@ -238,6 +279,11 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
 
     // MARK: - Search, filters and selection
 
+    func showVault() {
+        guard !showingVault, finishEditing() else { return }
+        showingVault = true
+    }
+
     func performSearch(_ query: String) { search(query) }
 
     func search(_ query: String) {
@@ -250,6 +296,11 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
 
     @discardableResult
     func setFilter(_ filter: LibrarySection) -> Bool {
+        if showingVault {
+            guard finishEditing() else { return false }
+            vault.lock()
+            showingVault = false
+        }
         guard controller.finishLibraryDraft(), controller.store.flush() else { return false }
         controller.mainOptions = .init()
         controller.mainFilter = filter
@@ -446,6 +497,7 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
     }
 
     func handleKey(_ event: NSEvent) -> Bool {
+        if showingVault { return false }
         let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
         if modifiers == .command, event.charactersIgnoringModifiers?.lowercased() == "a" {
             if !event.isARepeat { selectAll() }
@@ -506,6 +558,7 @@ struct NativeLibraryView: View {
         VStack(spacing: 0) {
             GeometryReader { proxy in
                 let visible = controller.settings.sidebarVisible
+                let split = !model.showingVault || (model.vault.file != nil && model.vault.restoring == nil)
                 let remaining = proxy.size.width - (visible ? 191 : 14)
                 let initial = preferredListWidth ?? remaining * (visible ? 0.32 : 0.36)
                 let base = Self.listWidth(initial, available: remaining)
@@ -513,9 +566,15 @@ struct NativeLibraryView: View {
                 HStack(spacing: 0) {
                     if visible { rail.frame(width: 184) }
                     HStack(spacing: 0) {
-                        listPane(collapsed: !visible)
-                            .frame(width: width)
-                        detailPane.frame(maxWidth: .infinity, maxHeight: .infinity)
+                        if model.showingVault {
+                            VaultView(session: model.vault, style: style, width: width, sidebar: visible) {
+                                controller.setSidebarVisible(!visible)
+                            }
+                        } else {
+                            listPane(collapsed: !visible)
+                                .frame(width: width)
+                            detailPane.frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
                     }
                     .overlay(alignment: .leading) {
                         // Keep the drag target clear of the list scroller.
@@ -535,12 +594,13 @@ struct NativeLibraryView: View {
                                 preferredListWidth = Self.listWidth(base + (direction == .increment ? 20 : -20), available: remaining)
                             }
                             .offset(x: width - 2)
+                            .opacity(split ? 1 : 0).allowsHitTesting(split).accessibilityHidden(!split)
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 15))
                     .padding([.vertical, .trailing], 7).padding(.leading, visible ? 0 : 7)
                 }
             }
-            statusBar
+            if !model.showingVault { statusBar }
         }
         .font(.system(size: 13)).foregroundStyle(style.ink)
         .foldShell(theme, glass: controller.settings.liquidGlassEnabled && !reduceTransparency)
@@ -616,7 +676,7 @@ struct NativeLibraryView: View {
                     ForEach(Array(NativeLibraryController.railGroups.enumerated()), id: \.offset) { index, group in
                         if index > 0 { WorkspaceDivider().padding(.vertical, 12) }
                         ForEach(group) { filter in
-                            let selected = filter == model.currentFilter
+                            let selected = !model.showingVault && filter == model.currentFilter
                             Button { model.setFilter(filter) } label: {
                                 HStack(spacing: 0) {
                                     FoldIcon(filter.symbol).foregroundStyle(selected ? theme.highlight : style.ink)
@@ -636,6 +696,21 @@ struct NativeLibraryView: View {
                             .background {
                                 if filter == .favorites { FavoriteDropAnchor(target: model.favoriteDrop) }
                             }
+                        }
+                        if index == 0 {
+                            Button { model.showVault() } label: {
+                                HStack(spacing: 11) {
+                                    FoldIcon("lock").foregroundStyle(model.showingVault ? theme.highlight : style.ink)
+                                    Text(uiText("保险箱", "Vault")).font(.system(size: 14, weight: .medium))
+                                    Spacer()
+                                }
+                                .foregroundStyle(model.showingVault ? theme.onBrand : style.ink)
+                                .padding(.horizontal, 12).frame(height: 42)
+                                .background(model.showingVault ? theme.brand : .clear, in: FoldShape())
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(model.showingVault ? .isSelected : [])
                         }
                     }
                 }
@@ -1108,7 +1183,7 @@ struct LibraryRowTarget: NSViewRepresentable {
 
 final class LibraryHostingView: PanelHostingView<NativeLibraryView> {
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
-        sender.draggingSource == nil && sender.draggingSourceOperationMask.contains(.copy)
+        !rootView.model.showingVault && sender.draggingSource == nil && sender.draggingSourceOperationMask.contains(.copy)
             && sender.draggingPasteboard.availableType(from: AppController.libraryDropTypes) != nil ? .copy : []
     }
 

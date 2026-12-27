@@ -57,6 +57,8 @@ struct TranslationSelection: Sendable {
               let item = copyMenuItem(pid: pid), isEnabled(item) != false else { return nil }
 
         let pasteboard = NSPasteboard.general
+        // A temporary copy/restore would republish a vault secret under a new change count.
+        guard !ClipboardMonitor.containsVaultCopy(pasteboard) else { return nil }
         let saved = backup(pasteboard)
         var copiedChangeCount: Int?
         clipboard.suspendCapture()

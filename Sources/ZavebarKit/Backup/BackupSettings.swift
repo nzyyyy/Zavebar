@@ -31,8 +31,8 @@ extension NativeSettingsController {
         formatter.dateFormat = "yyyy-MM-dd-HHmmss"
         panel.nameFieldStringValue = "Zavebar-" + formatter.string(from: .now) + ".zavebackup"
         panel.allowedContentTypes = [backupType]
-        panel.message = uiText("包含历史、便签和图片，不含引用的外部文件。密码留空将以明文保存。忘记密码无法找回。",
-                               "Includes history, notes and images, excluding external files. Leave blank for an unencrypted backup. Lost passwords cannot be recovered.")
+        panel.message = uiText("包含历史、便签和图片，不含保险箱和外部文件。密码留空将以明文保存。忘记密码无法找回。",
+                               "Includes history, notes and images. Excludes the vault and external files. Leave blank for an unencrypted backup. Lost passwords cannot be recovered.")
         let key = NSSecureTextField(), confirm = NSSecureTextField()
         key.setAccessibilityLabel(uiText("备份密码", "Backup password"))
         confirm.setAccessibilityLabel(uiText("确认密码", "Confirm password"))

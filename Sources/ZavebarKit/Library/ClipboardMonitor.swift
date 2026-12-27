@@ -212,6 +212,7 @@ final class ClipboardMonitor {
     }
 
     func stop() {
+        clearVaultCopy()
         timer?.invalidate()
         timer = nil
         if let deactivationObserver { NSWorkspace.shared.notificationCenter.removeObserver(deactivationObserver) }
@@ -230,6 +231,7 @@ final class ClipboardMonitor {
     }
 
     private func shouldSkipHistory() -> Bool {
+        if Self.containsVaultCopy(pasteboard) { return true }
         let settings = store.settings
         let checkApps = settings.excludeClipboardApps && settings.excludedClipboardApps.contains {
             !settings.disabledClipboardExclusions.contains($0)
@@ -315,6 +317,7 @@ final class ClipboardMonitor {
 
     static func read(from pasteboard: NSPasteboard) throws -> ClipboardPayload? {
         let offered = pasteboard.types ?? []
+        guard !offered.contains(vaultMarker) else { return nil }
         let types = Set(offered)
         if types.contains(.fileURL) {
             guard let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty else { return nil }
@@ -339,7 +342,44 @@ final class ClipboardMonitor {
     func readTranslationText() throws -> String? {
         if accessPolicy() == .denied { throw CocoaError(.fileReadNoPermission) }
         defer { updateAccessState() }
+        guard !Self.containsVaultCopy(pasteboard) else { return nil }
         return pasteboard.string(forType: .string)
+    }
+
+    private static let vaultMarker = NSPasteboard.PasteboardType("com.nzyyyy.Zavebar.vault-copy")
+    @ObservationIgnored private var vaultChange: Int?
+    @ObservationIgnored private var vaultExpiry: Task<Void, Never>?
+
+    static func containsVaultCopy(_ board: NSPasteboard) -> Bool {
+        board.types?.contains(vaultMarker) == true
+    }
+
+    func copyVaultValue(_ value: String) throws {
+        let item = NSPasteboardItem()
+        guard item.setString(value, forType: .string),
+              item.setData(Data(), forType: Self.vaultMarker),
+              item.setData(Data(), forType: .init(ClipboardMarker.concealed.rawValue)),
+              item.setData(Data(), forType: .init(ClipboardMarker.transient.rawValue)) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        pasteboard.prepareForNewContents(with: .currentHostOnly)
+        guard pasteboard.writeObjects([item]) else { throw CocoaError(.fileWriteUnknown) }
+        vaultChange = pasteboard.changeCount
+        skipCurrentItem()
+        vaultExpiry?.cancel()
+        vaultExpiry = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(30))
+            if !Task.isCancelled { self?.clearVaultCopy() }
+        }
+    }
+
+    func clearVaultCopy() {
+        vaultExpiry?.cancel()
+        vaultExpiry = nil
+        defer { vaultChange = nil }
+        guard let vaultChange, pasteboard.changeCount == vaultChange,
+              Self.containsVaultCopy(pasteboard), pasteboard.changeCount == vaultChange else { return }
+        pasteboard.clearContents()
     }
 
     // Another writer may republish our text with different pasteboard metadata.
