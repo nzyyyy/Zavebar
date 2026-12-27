@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.3](https://github.com/nzyyyy/Zavebar/releases/tag/v0.1.3)
+
+- Store credentials in an encrypted Vault unlocked with Touch ID or your Mac login password. Group and reorder fields. Vault copies skip history and Copy Queue. Export the vault and its backup key separately before moving to another Mac.
+- Browse Clipboard, Notes, Shelf and Favorites in both panels. Search across sections with All records and pin items to the top in both views.
+- Format notes, check off tasks and attach files as copies or references. Back up file originals separately when using references.
+- Press L after selecting a region to capture a scrolling screenshot in either direction. Preview, copy or save the result as PNG.
+- Find Exit Capture beside Copy on the screenshot toolbar. Updated action icons and keyboard focus behavior in panels and popovers.
+
 ## [0.1.2](https://github.com/nzyyyy/Zavebar/releases/tag/v0.1.2)
 
 - Collect text and links in Copy Queue or add selected items from Library. With Input Monitoring enabled, each ⌘V advances the queue. Pause, go back or skip from the panel or floating bar.

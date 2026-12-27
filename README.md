@@ -15,9 +15,9 @@
   <a href="PRIVACY.md">Privacy</a>
 </p>
 
-![Zavebar’s library with section navigation on the left, clipboard history in the middle and a selected screenshot record in the detail pane on the right](docs/images/library.png)
+![Zavebar Library with Vault in the sidebar, pinned clipboard items in the middle and a preview of the selected image on the right](docs/images/library.png)
 
-Zavebar is a native Mac menu bar app for clipboard history, desktop pins, notes, screen capture and translation. Your library stays on your Mac, with no account required. Online translation sends text to the selected provider. The interface is available in English and Simplified Chinese; it follows your system language by default, and you can change it in **Settings → General → Language**. The [illustrated guide](docs/guide.md) is currently in Simplified Chinese.
+Zavebar is a native Mac menu bar app for clipboard history, desktop pins, notes, an encrypted vault, screen capture and translation. Your library stays on your Mac, with no account required. Online translation sends text to the selected provider. The interface is available in English and Simplified Chinese; it follows your system language by default, and you can change it in **Settings → General → Language**. The [illustrated guide](docs/guide.md) is currently in Simplified Chinese.
 
 Copied something else and lost a link? Press **⌃⌥Space**, search for part of it, then hover over the time on the right and click the Copy button. Working from a screenshot? Press **⌥1**, select a region, then press **⌘T** to keep it above your editor.
 
@@ -62,7 +62,7 @@ open dist/Zavebar.app
 This produces an ad hoc signed app for local use. To launch at login, quit Zavebar, move the app to Applications, reopen it there and turn on **Settings → General → Launch at Login**.
 
 > [!IMPORTANT]
-> Clipboard history can include passwords and verification codes. Settings → Privacy lets you skip marked items, toggle exclusions for individual apps and filter text locally with editable regular expressions. Text filtering is off by default. Enable it to manage four presets and add your own rules. Each rule or app has a switch on the left and actions on the right. These filters can miss secrets. There is no app lock. Copy harmless text before enabling history. Read [what is stored and how to remove it](PRIVACY.md).
+> Clipboard history can include passwords and verification codes. Settings → Privacy lets you skip marked items, toggle exclusions for individual apps and filter text locally with editable regular expressions. Text filtering is off by default. Enable it to manage four presets and add your own rules. Each rule or app has a switch on the left and actions on the right. These filters can miss secrets. The regular library has no app lock. Only [Vault](PRIVACY.md#vault) requires Touch ID or your Mac login password. Copy harmless text before enabling history. Read [what is stored and how to remove it](PRIVACY.md).
 
 ## Try it
 
