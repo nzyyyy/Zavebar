@@ -393,12 +393,6 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
         for view in mainRow.arrangedSubviews { view.removeFromSuperview() }
         toolButtons.removeAll()
         outputs.removeAll()
-        if !embedded {
-            mainRow.addArrangedSubview(CaptureToolbarButton(uiText("退出截图 (Esc)", "Exit Capture (Esc)"), symbol: "xmark", iconSize: 21) { [weak self] _ in
-                self?.onCancel?()
-            })
-            addDivider(to: mainRow)
-        }
         let groups = CaptureAnnotationPreferences.current.groups ?? Self.defaultGroups
         for group in groups {
             guard let tool = group.first else { continue }
@@ -421,6 +415,9 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
         mainRow.addArrangedSubview(commandButton(uiText("识别文字 (⇧C)", "Recognize Text (⇧C)"), symbol: "text.viewfinder", command: .ocr))
         mainRow.addArrangedSubview(commandButton(uiText("贴图 (⌘T)", "Pin (⌘T)"), symbol: "desktop.pin", command: .pin))
         mainRow.addArrangedSubview(commandButton(uiText("保存到本地 (⌘S)", "Save As (⌘S)"), symbol: "arrow.down.to.line", command: .save))
+        mainRow.addArrangedSubview(CaptureToolbarButton(uiText("退出截图 (Esc)", "Exit Capture (Esc)"), symbol: "xmark", iconSize: 21) { [weak self] _ in
+            self?.onCancel?()
+        })
         let copy = commandButton(uiText("复制 (⌘C)", "Copy (⌘C)"), symbol: "document.on.document", command: .copy)
         copy.isProminent = true
         mainRow.addArrangedSubview(copy)

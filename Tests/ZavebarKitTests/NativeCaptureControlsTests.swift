@@ -775,9 +775,10 @@ struct NativeCaptureControlsTests {
         let surface = try #require(row.superview)
         let copy = try #require(row.arrangedSubviews.last as? NSButton)
         let labels = row.arrangedSubviews.compactMap { $0.accessibilityLabel() }
-        #expect(labels.first == uiText("退出截图 (Esc)", "Exit Capture (Esc)"))
-        #expect(labels.suffix(6) == [uiText("撤销 (⌘Z)", "Undo (⌘Z)"), uiText("更多操作", "More Actions"), uiText("识别文字 (⇧C)", "Recognize Text (⇧C)"), uiText("贴图 (⌘T)", "Pin (⌘T)"),
-                                     uiText("保存到本地 (⌘S)", "Save As (⌘S)"), uiText("复制 (⌘C)", "Copy (⌘C)")])
+        #expect(labels.suffix(7) == [uiText("撤销 (⌘Z)", "Undo (⌘Z)"), uiText("更多操作", "More Actions"),
+                                     uiText("识别文字 (⇧C)", "Recognize Text (⇧C)"), uiText("贴图 (⌘T)", "Pin (⌘T)"),
+                                     uiText("保存到本地 (⌘S)", "Save As (⌘S)"), uiText("退出截图 (Esc)", "Exit Capture (Esc)"),
+                                     uiText("复制 (⌘C)", "Copy (⌘C)")])
         for theme in WorkspaceTheme.allCases {
             selection.workspaceTheme = theme
             #expect((surface.layer?.backgroundColor?.alpha ?? 0) > 0)

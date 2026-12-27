@@ -32,7 +32,7 @@ Copied something else and lost a link? Press **⌃⌥Space**, search for part of
 | [Keep a reference nearby](docs/guide.md#桌面贴图) | Pin text, images or files above other windows. Stack pins along a screen edge and hold **⌥7** to see them together. |
 | [Turn a snippet into a note](docs/guide.md#便签) | Format text, check off tasks and insert images, file copies or references. Dock notes at the screen edge. Dropping or pasting ordinary files adds compact inline references. Option-drag to copy files up to 20 MB. Folders always use references. |
 | [Watch a live window](docs/guide.md#窗口画中画) | Right-click the menu bar icon and choose **Window Picture in Picture…** to follow a window in picture-in-picture. Freeze a frame to keep it. |
-| [Annotate a screenshot](docs/guide.md#截图与标注) | Select a window, control or region, then add arrows, numbers, text or blur. Copy, save or pin the result. |
+| [Annotate a screenshot](docs/guide.md#截图与标注) | Select a window, control or region, then add arrows, numbers, text or blur. Copy, save or pin the result. To cancel, click **×** just to the left of Copy. |
 | [Take a scrolling screenshot](docs/guide.md#滚动截图) | Select a region, press **L** and scroll up or down. Choose **Copy** or **Save As…** directly from the preview. |
 | [Record a walkthrough](docs/guide.md#录屏与导出) | Press **G** after selecting a window or region to record it. Trim and export MP4, GIF or WebP. |
 | [Compare translations](docs/guide.md#翻译) | Press Enter to translate or Shift+Enter for a new line. Use the × in the input box to clear it. Apple Translation runs on device. Online engines send text to their providers. |
