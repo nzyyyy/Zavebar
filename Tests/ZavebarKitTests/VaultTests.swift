@@ -14,6 +14,28 @@ struct VaultTests {
         }
     }
 
+    @Test func placeholderHidesDuringPinyinAndReturnsOnCancellation() {
+        _ = NSApplication.shared
+        let editor = VaultTextInput.Editor(frame: NSRect(x: 0, y: 0, width: 180, height: 32))
+        editor.placeholder = "输入内容"
+        var value = ""
+        editor.changed = { value = $0 }
+        let selection = NSRange(location: NSNotFound, length: 0)
+        let caret = NSRange(location: 2, length: 0)
+        #expect(editor.showsPlaceholder)
+        editor.setMarkedText("ni", selectedRange: caret, replacementRange: selection)
+        #expect(editor.hasMarkedText())
+        #expect(!editor.showsPlaceholder)
+        #expect(value.isEmpty)
+
+        editor.insertText("", replacementRange: selection)
+        #expect(editor.showsPlaceholder)
+        editor.setMarkedText("ni", selectedRange: caret, replacementRange: selection)
+        editor.insertText("你", replacementRange: selection)
+        #expect(!editor.showsPlaceholder)
+        #expect(value == "你")
+    }
+
     @Test func templatesAreOptionalAndNeverOverwriteSecrets() throws {
         #expect(VaultTemplate.allCases.count == 7)
         var entry = VaultEntry(title: "Server", fields: VaultTemplate.server.fields)

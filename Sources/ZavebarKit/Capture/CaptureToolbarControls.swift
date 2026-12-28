@@ -36,8 +36,11 @@ final class CaptureToolbarSurface: NSView {
         glass?.isHidden = !useGlass
         layer?.cornerRadius = radius
         layer?.borderWidth = 1
-        layer?.borderColor = theme.nsLine.cgColor
-        layer?.backgroundColor = theme.nsCanvas.withAlphaComponent(useGlass ? 0.68 : 1).cgColor
+        // CALayer stores fixed colors, even when the toolbar follows the system.
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer?.borderColor = theme.nsLine.cgColor
+            layer?.backgroundColor = theme.nsCanvas.withAlphaComponent(useGlass ? 0.86 : 1).cgColor
+        }
     }
 
     override func viewDidChangeEffectiveAppearance() {

@@ -2,6 +2,7 @@
 
 ## [0.1.3](https://github.com/nzyyyy/Zavebar/releases/tag/v0.1.3)
 
+- Build 5 fixes overlapping Vault placeholders during Pinyin input and aligns password fields. The All records checkbox now follows the panel theme, and screenshot dimensions and annotation controls stay legible in light and dark appearances.
 - Store credentials in an encrypted Vault unlocked with Touch ID or your Mac login password. Group and reorder fields. Vault copies skip history and Copy Queue. Export the vault and its backup key separately before moving to another Mac.
 - Browse Clipboard, Notes, Shelf and Favorites in both panels. Search across sections with All records and pin items to the top in both views.
 - Format notes, check off tasks and attach files as copies or references. Back up file originals separately when using references.

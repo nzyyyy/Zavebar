@@ -17,7 +17,10 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
             bar.applyTheme(workspaceTheme)
             settings.applyTheme(workspaceTheme)
             sizeBadge.applyTheme(workspaceTheme)
-            pixelLabel.textColor = workspaceTheme.palette?.ink ?? .labelColor
+            pixelLabel.textColor = workspaceTheme.nsInk
+            sizeLabel.textColor = workspaceTheme.nsInk
+            unit.textColor = workspaceTheme.nsMuted
+            sizeSlider.trackFillColor = workspaceTheme.nsAccent
             updateButtonThemes(in: self)
             if oldValue != workspaceTheme {
                 closeOptions()
@@ -44,16 +47,20 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
     var preferredWidth: CGFloat { max(300, mainRow.fittingSize.width + 14) }
 
     var liquidGlassEnabled = true {
-        didSet { bar.liquidGlassEnabled = liquidGlassEnabled }
+        didSet {
+            bar.liquidGlassEnabled = liquidGlassEnabled
+            settings.liquidGlassEnabled = liquidGlassEnabled
+        }
     }
     private let bar = CaptureToolbarSurface(radius: 15, glass: true)
-    private let settings = CaptureToolbarSurface(radius: 9)
-    private let sizeBadge = CaptureToolbarSurface(radius: 6)
+    private let settings = CaptureToolbarSurface(radius: 9, glass: true)
+    private let sizeBadge = CaptureToolbarSurface(radius: 9)
     private let mainRow = NSStackView()
     private var outputs: [(CaptureToolbarButton, String)] = []
     private let settingsRow = NSStackView()
     private let pixelLabel = NSTextField(labelWithString: "")
     private let sizeLabel = NSTextField(labelWithString: uiText("粗细", "Width"))
+    private let unit = NSTextField(labelWithString: "pt")
     private let sizeField = NSTextField(string: "5")
     private let sizeGroup = NSStackView()
     private let sizeSlider = CaptureSettingsSlider(value: 5, minValue: 1, maxValue: 120, target: nil, action: nil)
@@ -122,7 +129,13 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
         pixelLabel.font = .monospacedDigitSystemFont(ofSize: 11, weight: .medium)
         pixelLabel.setAccessibilityLabel(uiText("选区像素尺寸", "Selection size in pixels"))
         sizeBadge.isHidden = embedded
-        if !embedded { addSubview(outputButton) }
+        if !embedded {
+            sizeBadge.addSubview(outputButton)
+            NSLayoutConstraint.activate([
+                outputButton.trailingAnchor.constraint(equalTo: sizeBadge.trailingAnchor, constant: -4),
+                outputButton.centerYAnchor.constraint(equalTo: sizeBadge.centerYAnchor),
+            ])
+        }
         buildMainRow()
         buildSettings()
         refreshTool()
@@ -333,19 +346,18 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
         let label = pixelLabel.fittingSize
         let left = available.minX + 6
         let top = available.minY + 6
-        sizeBadge.frame = CGRect(x: min(max(left, selection.minX), max(left, available.maxX - label.width - 22)),
-                                 y: max(top, min(selection.minY - label.height - 14, available.maxY - label.height - 14)),
-                                 width: label.width + 16, height: label.height + 8)
+        let button = outputButton.intrinsicContentSize
+        let width = label.width + 8 + 6 + button.width + 4
+        let height = max(label.height + 8, button.height + 2)
+        sizeBadge.frame = CGRect(x: max(left, min(selection.minX, available.maxX - width - 6)),
+                                 y: max(top, min(selection.minY, available.maxY) - height - 6),
+                                 width: width, height: height)
         let controls = settings.isHidden ? bar.frame : bar.frame.union(settings.frame)
         if sizeBadge.frame.intersects(controls) {
             sizeBadge.frame.origin.y = max(top, controls.minY - sizeBadge.frame.height - 6)
             if sizeBadge.frame.intersects(controls) { sizeBadge.frame.origin.y = controls.maxY + 6 }
         }
-        pixelLabel.frame = sizeBadge.bounds.insetBy(dx: 8, dy: 4)
-        if sizeBadge.frame.maxX + 31 > available.maxX {
-            sizeBadge.frame.origin.x = max(left, available.maxX - 37 - sizeBadge.frame.width)
-        }
-        outputButton.frame = CGRect(x: sizeBadge.frame.maxX + 6, y: sizeBadge.frame.midY - 13, width: 25, height: 26)
+        pixelLabel.frame = CGRect(x: 8, y: (height - label.height) / 2, width: label.width, height: label.height)
     }
 
     private func fitSettings(in width: CGFloat) {
@@ -441,12 +453,9 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
         sizeField.target = self
         sizeField.action = #selector(changeSize)
         sizeField.cell?.sendsActionOnEndEditing = true
-        let unit = NSTextField(labelWithString: "pt")
         unit.font = .monospacedSystemFont(ofSize: 10, weight: .medium)
-        unit.textColor = .secondaryLabelColor
         sizeSlider.controlSize = .small
         sizeSlider.isContinuous = true
-        sizeSlider.trackFillColor = CaptureStylePreview.accent
         sizeSlider.widthAnchor.constraint(equalToConstant: 76).isActive = true
         sizeSlider.target = self
         sizeSlider.action = #selector(slideSize)

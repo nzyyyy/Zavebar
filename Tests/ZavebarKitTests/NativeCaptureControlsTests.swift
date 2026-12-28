@@ -758,6 +758,25 @@ struct NativeCaptureControlsTests {
         try await waitUntil { main.hoverOpacity == 0 }
     }
 
+    @Test func screenshotSurfacesResolveColorsInTheirOwnAppearance() throws {
+        let toolbar = CaptureToolbar(frame: CGRect(x: 0, y: 0, width: 800, height: 460))
+        let surfaces = toolbar.subviews.compactMap { $0 as? CaptureToolbarSurface }
+        #expect(surfaces.count == 3)
+        for dark in [false, true] {
+            let expected: WorkspaceTheme = dark ? .dark : .light
+            let other = try #require(NSAppearance(named: dark ? .aqua : .darkAqua))
+            toolbar.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            other.performAsCurrentDrawingAppearance {
+                toolbar.liquidGlassEnabled = false
+                for surface in surfaces { surface.applyTheme(.native) }
+            }
+            for surface in surfaces {
+                #expect(surface.layer?.backgroundColor == expected.nsCanvas.cgColor)
+                #expect(surface.layer?.borderColor == expected.nsLine.cgColor)
+            }
+        }
+    }
+
     @Test func screenshotToolbarKeepsNativeBackgroundAcrossThemes() throws {
         let frame = CGRect(x: 0, y: 0, width: 800, height: 460)
         let pixels = try #require(MarkupDocument.bitmap(width: 800, height: 460)?.makeImage())
@@ -769,6 +788,15 @@ struct NativeCaptureControlsTests {
         host.orderFrontRegardless()
         selection.select(CGRect(x: 45, y: 40, width: 640, height: 260))
         let toolbar = try #require(selection.subviews.compactMap { $0 as? CaptureToolbar }.first)
+        toolbar.layoutSubtreeIfNeeded()
+        let effect = try #require(descendants(toolbar).compactMap { $0 as? CaptureToolbarButton }.first {
+            $0.accessibilityLabel() == uiText("截图阴影与边框", "Screenshot shadow and border")
+        })
+        let badge = try #require(effect.superview as? CaptureToolbarSurface)
+        #expect(badge.subviews.contains { ($0 as? NSTextField)?.stringValue == "640 × 260 px" })
+        #expect(badge.bounds.contains(effect.frame))
+        let center = CGPoint(x: effect.bounds.midX, y: effect.bounds.midY)
+        #expect(toolbar.hitTest(effect.convert(center, to: selection)) === effect)
         let row = try #require(toolbar.subviews.flatMap { $0.subviews }.compactMap { $0 as? NSStackView }.first {
             $0.arrangedSubviews.last?.accessibilityLabel() == uiText("复制 (⌘C)", "Copy (⌘C)")
         })

@@ -16,6 +16,38 @@ struct FavoriteDropAnchor: NSViewRepresentable {
     func updateNSView(_ nsView: NSView, context: Context) { target.view = nsView }
 }
 
+private struct SearchScopeCheckbox: ToggleStyle {
+    let theme: WorkspaceTheme
+    @State private var hovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        let box = RoundedRectangle(cornerRadius: 4, style: .continuous)
+        let fill = configuration.isOn ? (hovered ? theme.brand : theme.accent)
+            : (hovered ? theme.selection : theme.canvas)
+        Button { configuration.isOn.toggle() } label: {
+            HStack(spacing: 5) {
+                box.fill(fill)
+                    .overlay {
+                        if configuration.isOn {
+                            FoldIcon("checkmark", size: 14).foregroundStyle(theme.onBrand)
+                        } else {
+                            box.strokeBorder(hovered ? theme.accent : theme.muted, lineWidth: 1.25)
+                        }
+                    }
+                    .frame(width: 15, height: 15)
+                configuration.label.foregroundStyle(configuration.isOn || hovered ? theme.accent : theme.ink)
+            }
+            .frame(height: 28)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .accessibilityRepresentation {
+            Toggle(isOn: configuration.$isOn) { configuration.label }.toggleStyle(.checkbox)
+        }
+    }
+}
+
 struct CategoryHover: ViewModifier {
     let ink: Color
     @State private var hovered = false
@@ -60,7 +92,7 @@ extension WorkspacePanelStyle {
                 if let allRecords {
                     Rectangle().fill(line).frame(width: 1, height: 16).padding(.horizontal, 4)
                     Toggle(uiText("全库", "All records"), isOn: allRecords)
-                        .toggleStyle(.checkbox).tint(accent)
+                        .toggleStyle(SearchScopeCheckbox(theme: theme))
                         .font(.system(size: 12, weight: .medium)).fixedSize()
                         .accessibilityLabel(LibrarySection.all.searchPrompt)
                         .help(LibrarySection.all.searchPrompt)

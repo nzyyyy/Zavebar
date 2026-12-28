@@ -192,11 +192,13 @@ struct VaultEditor: View {
             Divider().frame(height: 22).padding(.top, 5)
             if masked && field.kind != .multiline {
                 SecureField(uiText("输入内容", "Value"), text: binding.value)
+                    .padding(.leading, VaultTextInput.leadingInset)
                     .frame(maxWidth: .infinity).frame(height: 32)
             } else if masked {
                 Button(field.value.isEmpty ? uiText("显示并输入", "Reveal to edit") : "••••••••••••") {
                     session.toggleReveal(field.id)
-                }.buttonStyle(.plain).frame(maxWidth: .infinity, alignment: .leading).frame(height: 32)
+                }.buttonStyle(.plain).padding(.leading, VaultTextInput.leadingInset)
+                    .frame(maxWidth: .infinity, alignment: .leading).frame(height: 32)
             } else {
                 VaultTextInput(value: binding.value, label: uiText("输入内容", "Value"), multiline: field.kind == .multiline, session: session)
                     .frame(maxWidth: .infinity).frame(height: field.kind == .multiline ? 102 : 32)
@@ -325,7 +327,9 @@ private extension View {
 }
 
 /// Keep keys byte-for-byte intact. Never send a selection to the standard copy, drag or Services paths.
-private struct VaultTextInput: View {
+struct VaultTextInput: NSViewRepresentable {
+    static let leadingInset: CGFloat = 5
+
     @Binding var value: String
     let label: String
     let multiline: Bool
@@ -333,25 +337,6 @@ private struct VaultTextInput: View {
     var isTitle = false
     var finishRename: (() -> Void)?
 
-    var body: some View {
-        VaultTextEditor(value: $value, label: label, multiline: multiline, session: session, isTitle: isTitle,
-                        finishRename: finishRename)
-            .overlay(alignment: .topLeading) {
-                if value.isEmpty {
-                    Text(label).font(.system(size: isTitle ? 18 : 13)).foregroundStyle(.secondary)
-                        .padding(.leading, 5).padding(.top, 8).allowsHitTesting(false)
-                }
-            }
-    }
-}
-
-private struct VaultTextEditor: NSViewRepresentable {
-    @Binding var value: String
-    let label: String
-    let multiline: Bool
-    let session: VaultSession
-    let isTitle: Bool
-    let finishRename: (() -> Void)?
     @Environment(\.workspaceTheme) private var theme
 
     final class Editor: NSTextView {
@@ -359,6 +344,20 @@ private struct VaultTextEditor: NSViewRepresentable {
         var copyValue: ((String) -> Bool)?
         var finishRename: (() -> Void)?
         var multiline = false
+        var placeholder = "" {
+            didSet { if oldValue != placeholder { needsDisplay = true } }
+        }
+        var showsPlaceholder: Bool { string.isEmpty && !hasMarkedText() }
+
+        override func draw(_ dirtyRect: NSRect) {
+            super.draw(dirtyRect)
+            guard showsPlaceholder, let font else { return }
+            var origin = textContainerOrigin
+            origin.x += textContainer?.lineFragmentPadding ?? 0
+            (placeholder as NSString).draw(at: origin, withAttributes: [
+                .font: font, .foregroundColor: NSColor.secondaryLabelColor,
+            ])
+        }
 
         override func resignFirstResponder() -> Bool {
             guard super.resignFirstResponder() else { return false }
@@ -368,6 +367,7 @@ private struct VaultTextEditor: NSViewRepresentable {
 
         override func didChangeText() {
             super.didChangeText()
+            needsDisplay = true
             if !hasMarkedText() { changed?(string) }
         }
 
@@ -404,6 +404,7 @@ private struct VaultTextEditor: NSViewRepresentable {
         text.drawsBackground = false
         text.font = .systemFont(ofSize: isTitle ? 18 : 13, weight: isTitle ? .semibold : .regular)
         text.textContainerInset = NSSize(width: 0, height: 8)
+        text.textContainer?.lineFragmentPadding = Self.leadingInset
         text.isVerticallyResizable = true
         text.isHorizontallyResizable = false
         text.autoresizingMask = [.width]
@@ -426,6 +427,7 @@ private struct VaultTextEditor: NSViewRepresentable {
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         guard let text = scroll.documentView as? Editor else { return }
         text.setAccessibilityLabel(label)
+        text.placeholder = label
         text.textColor = theme.palette?.ink ?? .labelColor
         text.insertionPointColor = theme.palette?.accent ?? .controlAccentColor
         text.multiline = multiline
