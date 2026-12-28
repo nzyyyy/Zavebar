@@ -4,6 +4,9 @@ struct VaultEditor: View {
     let session: VaultSession
     @Binding var draft: VaultEntry
     let style: WorkspacePanelStyle
+    @State private var creatingGroup = false
+    @State private var initialMember: UUID?
+    @FocusState private var passwordFocus: UUID?
     @State private var removing: VaultField?
     @State private var collapsed: Set<UUID?> = []
     @State private var renaming: UUID?
@@ -24,22 +27,34 @@ struct VaultEditor: View {
                     ForEach(VaultTemplate.allCases, id: \.self) { template in
                         Button(template.label) {
                             session.revealed = nil
-                            collapsed.remove(nil)
                             draft.apply(template)
                         }
                     }
                 }
-                Button {
-                    let heading = VaultField("", .heading)
-                    draft.fields.append(heading)
-                    renaming = heading.id
-                    scrollTo = heading.id
-                } label: {
-                    HStack(spacing: 5) {
-                        FoldIcon("folder.badge.plus", size: 17)
-                        Text(uiText("添加分组", "Add group"))
+                Menu {
+                    fieldTypes(in: nil)
+                    Divider()
+                    Button { startGroup() } label: {
+                        menuLabel(uiText("新建分组…", "New group…"), icon: "folder.badge.plus")
                     }
-                }.buttonStyle(WorkspaceControlStyle()).fixedSize()
+                } label: {
+                    HStack(spacing: 4) {
+                        FoldIcon("plus", size: 17)
+                        FoldIcon("chevron.down", size: 13)
+                    }
+                }
+                .workspaceMenu(uiText("添加字段或分组", "Add field or group"))
+                .help(uiText("添加字段或分组", "Add field or group"))
+                .popover(isPresented: $creatingGroup, arrowEdge: .bottom) {
+                    VaultGroupForm(fields: draft.fields.filter {
+                        $0.kind != .heading && ($0.groupID == nil || $0.id == initialMember)
+                    }, initialMember: initialMember, session: session, style: style) { name, selection in
+                        creatingGroup = false
+                        let id = draft.createGroup(named: name, including: selection)
+                        landed = id
+                        scrollTo = id
+                    }
+                }
             }.padding(.horizontal, 20).padding(.vertical, 14)
             editor
             WorkspaceDivider()
@@ -61,7 +76,7 @@ struct VaultEditor: View {
 
     private var editor: some View {
         let groups = draft.groups
-        let simple = groups.count == 1
+        let showDrop = drag != nil && !movingGroup && groups[0].fields.isEmpty
         let target = dropTarget(groups)
         return ScrollViewReader { reader in
             ScrollView {
@@ -70,24 +85,31 @@ struct VaultEditor: View {
                                    multiline: false, session: session, isTitle: true)
                         .frame(height: 38).padding(.horizontal, 6)
                         .background(style.control, in: FoldShape()).padding(.bottom, 4)
+                        .overlay {
+                            // Cover the title while dragging so the rows stay under the pointer.
+                            if showDrop {
+                                Text(uiText("拖到此处移出分组", "Drop here to move out of group"))
+                                    .foregroundStyle(style.accent).frame(maxWidth: .infinity, maxHeight: .infinity)
+                                    .background(style.canvas)
+                                    .overlay { FoldShape().strokeBorder(style.accent, style: StrokeStyle(dash: [5, 4])) }
+                                    .vaultFrame(.group(nil)).allowsHitTesting(false)
+                            }
+                        }
                     ForEach(Array(groups.enumerated()), id: \.element.id) { index, group in
-                        if simple || group.heading != nil || !group.fields.isEmpty {
+                        let grouped = group.heading != nil
+                        if grouped || !group.fields.isEmpty {
                             let active = target != nil && target?.groupID == group.id && !movingGroup
                             VStack(spacing: 8) {
-                                if !simple { header(group, index: index, count: groups.count) }
-                                if simple || !collapsed.contains(group.id) {
+                                if let id = group.id { header(group, index: index, count: groups.count).id(id) }
+                                if !grouped || !collapsed.contains(group.id) {
                                     ForEach(Array(group.fields.enumerated()), id: \.element.id) { position, field in
                                         row(field, index: position, group: group, groups: groups)
                                             .vaultFrame(.field(field.id)).id(field.id)
                                     }
-                                    if simple || group.fields.isEmpty {
-                                        actionMenu(uiText("添加字段", "Add field")) { fieldTypes(in: group.id) }
-                                            .frame(maxWidth: .infinity, alignment: simple ? .leading : .center)
-                                    }
                                 }
                             }
-                            .padding(simple ? 0 : 8)
-                            .vaultGroupBorder(style, visible: !simple, active: active)
+                            .padding(grouped ? 8 : 0)
+                            .vaultGroupBorder(style, visible: grouped, active: active)
                             .vaultFrame(.group(group.id))
                             .modifier(MoveFeedback(moving: group.id != nil && drag?.id == group.id,
                                                    arrived: group.id != nil && landed == group.id, accent: style.accent))
@@ -122,7 +144,7 @@ struct VaultEditor: View {
                     if renaming == id { renaming = nil }
                 })
                     .frame(maxWidth: .infinity).frame(height: 32)
-                    .background(style.control, in: FoldShape()).id(id)
+                    .background(style.control, in: FoldShape())
             } else {
                 Text(group.name.isEmpty ? uiText("分组名称", "Group name") : group.name)
                     .font(.headline).foregroundStyle(group.name.isEmpty ? style.muted : style.ink)
@@ -133,7 +155,7 @@ struct VaultEditor: View {
                 Text(uiText("\(group.fields.count) 个字段", "\(group.fields.count) fields")).font(.caption).foregroundStyle(style.muted)
             }
             Menu { fieldTypes(in: group.id) } label: { FoldIcon("plus", size: 17) }
-                .vaultMenu(uiText("添加字段", "Add field"))
+                .workspaceMenu(uiText("添加字段", "Add field"))
             if let id = group.id {
                 Menu {
                     Button(uiText("重命名", "Rename")) { renaming = id }
@@ -141,12 +163,11 @@ struct VaultEditor: View {
                     movement(id, groupID: nil, index: index, first: 1, count: count)
                     Divider()
                     Button(uiText("解除分组", "Ungroup")) {
-                        collapsed.remove(nil)
                         collapsed.remove(id)
                         draft.ungroup(id)
                     }
                 } label: { FoldIcon("ellipsis", size: 16) }
-                .vaultMenu(uiText("分组选项", "Group options"))
+                .workspaceMenu(uiText("分组选项", "Group options"))
             }
         }
     }
@@ -157,21 +178,37 @@ struct VaultEditor: View {
                 Text(title)
                 FoldIcon("chevron.down", size: 13)
             }
-        }.vaultMenu(title)
+        }.workspaceMenu(title)
+    }
+
+    private func startGroup(with field: UUID? = nil) {
+        session.revealed = nil
+        initialMember = field
+        creatingGroup = true
+    }
+
+    private func menuLabel(_ name: String, icon: String) -> some View {
+        Label { Text(name) } icon: { Image(nsImage: FoldIcon.image(icon)) }
     }
 
     @ViewBuilder private func fieldTypes(in groupID: UUID?) -> some View {
-        Button(uiText("文本", "Text")) { add(.init(""), to: groupID) }
-        Button(uiText("密码", "Password")) { add(.init(uiText("密码", "Password"), hidden: true), to: groupID) }
-        Button(uiText("网址", "URL")) { add(.init(uiText("网址", "URL"), .url), to: groupID) }
-        Button(uiText("多行文本", "Multiline")) { add(.init("", .multiline), to: groupID) }
-        Button(uiText("备注", "Notes")) { add(.init(uiText("备注", "Notes"), .multiline), to: groupID) }
+        fieldButton(uiText("文本", "Text"), icon: "textformat", field: .init(""), in: groupID)
+        fieldButton(uiText("密码", "Password"), icon: "lock", field: .init(uiText("密码", "Password"), hidden: true), in: groupID)
+        fieldButton(uiText("网址", "URL"), icon: "link", field: .init(uiText("网址", "URL"), .url), in: groupID)
+        fieldButton(uiText("多行文本", "Multiline"), icon: "line.3.horizontal", field: .init("", .multiline), in: groupID)
+        fieldButton(uiText("备注", "Notes"), icon: "note.text", field: .init(uiText("备注", "Notes"), .multiline), in: groupID)
+    }
+
+    private func fieldButton(_ title: String, icon: String, field: @autoclosure @escaping () -> VaultField,
+                             in groupID: UUID?) -> some View {
+        Button { add(field(), to: groupID) } label: { menuLabel(title, icon: icon) }
     }
 
     private func add(_ field: VaultField, to groupID: UUID?) {
         collapsed.remove(groupID)
         draft.add(field, to: groupID)
         scrollTo = field.id
+        if field.hidden { passwordFocus = field.id }
     }
 
     private func binding(for id: UUID) -> Binding<VaultField> {
@@ -184,14 +221,17 @@ struct VaultEditor: View {
 
     private func row(_ field: VaultField, index: Int, group: VaultGroup, groups: [VaultGroup]) -> some View {
         let binding = binding(for: field.id)
+        let added = scrollTo == field.id && landed != field.id
         let masked = field.hidden && session.revealed != field.id
         return HStack(alignment: .top, spacing: 4) {
             grip(field)
-            VaultTextInput(value: binding.name, label: uiText("字段名", "Label"), multiline: false, session: session)
+            VaultTextInput(value: binding.name, label: uiText("字段名", "Label"), multiline: false, session: session,
+                           focusOnCreation: added && field.name.isEmpty)
                 .frame(minWidth: 58, idealWidth: 88, maxWidth: 92).frame(height: 32)
             Divider().frame(height: 22).padding(.top, 5)
             if masked && field.kind != .multiline {
                 SecureField(uiText("输入内容", "Value"), text: binding.value)
+                    .focused($passwordFocus, equals: field.id)
                     .padding(.leading, VaultTextInput.leadingInset)
                     .frame(maxWidth: .infinity).frame(height: 32)
             } else if masked {
@@ -200,7 +240,8 @@ struct VaultEditor: View {
                 }.buttonStyle(.plain).padding(.leading, VaultTextInput.leadingInset)
                     .frame(maxWidth: .infinity, alignment: .leading).frame(height: 32)
             } else {
-                VaultTextInput(value: binding.value, label: uiText("输入内容", "Value"), multiline: field.kind == .multiline, session: session)
+                VaultTextInput(value: binding.value, label: uiText("输入内容", "Value"), multiline: field.kind == .multiline, session: session,
+                               focusOnCreation: added && !field.name.isEmpty)
                     .frame(maxWidth: .infinity).frame(height: field.kind == .multiline ? 102 : 32)
             }
             if field.hidden {
@@ -224,12 +265,22 @@ struct VaultEditor: View {
                 }.disabled(!field.canSummarize)
                 Divider()
                 movement(field.id, groupID: group.id, index: index, first: 0, count: group.fields.count)
-                if groups.count > 1 {
-                    Menu(uiText("移至分组", "Move to group")) {
-                        ForEach(groups.filter { $0.id != group.id }) { destination in
-                            Button(destination.name.isEmpty ? uiText("新分组", "New group") : destination.name) {
-                                move(field.id, to: destination.id, slot: destination.fields.count)
-                            }
+                Menu(uiText("移至分组", "Move to group")) {
+                    Button(uiText("新建分组…", "New group…")) { startGroup(with: field.id) }
+                    if groups.count > 1 { Divider() }
+                    ForEach(groups.dropFirst()) { destination in
+                        Button {
+                            move(field.id, to: destination.id, slot: destination.fields.count)
+                        } label: {
+                            let name = destination.name.isEmpty ? uiText("新分组", "New group") : destination.name
+                            if destination.id == group.id { menuLabel(name, icon: "checkmark") }
+                            else { Text(name) }
+                        }.disabled(destination.id == group.id)
+                    }
+                    if group.id != nil {
+                        Divider()
+                        Button(uiText("移出分组", "Move out of group")) {
+                            move(field.id, to: nil, slot: groups[0].fields.count)
                         }
                     }
                 }
@@ -239,7 +290,7 @@ struct VaultEditor: View {
                     else { removing = field }
                 }
             } label: { FoldIcon("ellipsis", size: 16) }
-            .vaultMenu(uiText("字段选项", "Field options"))
+            .workspaceMenu(uiText("字段选项", "Field options"))
         }
         .padding(6).background(style.control, in: FoldShape())
         .modifier(MoveFeedback(moving: drag?.id == field.id, arrived: landed == field.id, accent: style.accent))
@@ -255,6 +306,7 @@ struct VaultEditor: View {
             if draft.fields.first(where: { $0.id == id })?.kind != .heading { collapsed.remove(groupID) }
             draft.move(id, to: groupID, slot: slot)
             landed = id
+            if drag == nil { scrollTo = id }
         }
     }
 
@@ -283,6 +335,7 @@ struct VaultEditor: View {
 
     @ViewBuilder private func dragOverlay(_ target: VaultDrop?, groups: [VaultGroup]) -> some View {
         if let drag, let field = draft.fields.first(where: { $0.id == drag.id }) {
+            let overTitle = target != nil && target?.groupID == nil && groups[0].fields.isEmpty
             HStack(spacing: 8) {
                 FoldIcon("grip.vertical", size: 16).foregroundStyle(style.accent)
                 Text(field.name.isEmpty ? field.kind.label : field.name).lineLimit(1).font(.headline)
@@ -297,7 +350,7 @@ struct VaultEditor: View {
             .overlay { FoldShape().strokeBorder(style.accent, lineWidth: 1.5) }
             .shadow(color: .black.opacity(0.16), radius: 8, y: 4)
             .offset(x: max(4, min(viewport.width - 170, drag.point.x + 12)),
-                    y: max(2, min(viewport.height - 42, drag.point.y - 48)))
+                    y: max(2, min(viewport.height - 42, drag.point.y + (overTitle ? 24 : -48))))
             .accessibilityHidden(true)
             if let line = target?.line {
                 Capsule().fill(style.accent).frame(width: line.width, height: line.height)
@@ -319,13 +372,6 @@ private struct MoveFeedback: ViewModifier {
     }
 }
 
-private extension View {
-    func vaultMenu(_ label: String) -> some View {
-        menuStyle(.button).buttonStyle(WorkspaceControlStyle(isMenu: true)).menuIndicator(.hidden).fixedSize()
-            .accessibilityLabel(label)
-    }
-}
-
 /// Keep keys byte-for-byte intact. Never send a selection to the standard copy, drag or Services paths.
 struct VaultTextInput: NSViewRepresentable {
     static let leadingInset: CGFloat = 5
@@ -335,6 +381,8 @@ struct VaultTextInput: NSViewRepresentable {
     let multiline: Bool
     let session: VaultSession
     var isTitle = false
+    var focusOnCreation = false
+    var submit: (() -> Void)?
     var finishRename: (() -> Void)?
 
     @Environment(\.workspaceTheme) private var theme
@@ -343,6 +391,7 @@ struct VaultTextInput: NSViewRepresentable {
         var changed: ((String) -> Void)?
         var copyValue: ((String) -> Bool)?
         var finishRename: (() -> Void)?
+        var submit: (() -> Void)?
         var multiline = false
         var placeholder = "" {
             didSet { if oldValue != placeholder { needsDisplay = true } }
@@ -372,6 +421,7 @@ struct VaultTextInput: NSViewRepresentable {
         }
 
         override func insertNewline(_ sender: Any?) {
+            if let submit { submit(); return }
             if multiline { super.insertNewline(sender) } else { window?.selectNextKeyView(self) }
         }
 
@@ -415,7 +465,7 @@ struct VaultTextInput: NSViewRepresentable {
         text.writingToolsBehavior = .none
         text.allowsUndo = false
         scroll.documentView = text
-        if finishRename != nil {
+        if finishRename != nil || focusOnCreation {
             DispatchQueue.main.async { [weak text] in
                 guard let text, let window = text.window, window.makeFirstResponder(text) else { return }
                 text.selectAll(nil)
@@ -433,6 +483,7 @@ struct VaultTextInput: NSViewRepresentable {
         text.multiline = multiline
         text.changed = { value = $0 }
         text.copyValue = { session.copy($0) }
+        text.submit = submit
         text.finishRename = finishRename
         if !text.hasMarkedText(), text.string != value { text.string = value }
     }
@@ -441,6 +492,7 @@ struct VaultTextInput: NSViewRepresentable {
         guard let text = scroll.documentView as? Editor else { return }
         text.changed = nil
         text.copyValue = nil
+        text.submit = nil
         text.finishRename = nil
         text.string = ""
     }

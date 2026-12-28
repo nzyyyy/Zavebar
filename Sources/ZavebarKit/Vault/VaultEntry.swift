@@ -105,6 +105,18 @@ struct VaultEntry: Identifiable, Codable, Equatable, Sendable {
         replaceGroups(layout)
     }
 
+    mutating func createGroup(named name: String, including ids: Set<UUID>) -> UUID {
+        let heading = VaultField(name, .heading)
+        let members = fields.filter { $0.kind != .heading && ids.contains($0.id) }
+        fields.removeAll { $0.kind != .heading && ids.contains($0.id) }
+        fields.append(heading)
+        for var field in members {
+            field.groupID = heading.id
+            fields.append(field)
+        }
+        return heading.id
+    }
+
     mutating func ungroup(_ id: UUID) {
         var layout = groups
         guard let index = layout.firstIndex(where: { $0.id == id }) else { return }

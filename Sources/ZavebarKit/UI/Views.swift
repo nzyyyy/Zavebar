@@ -24,7 +24,6 @@ struct RecordDetailView: View {
                 } else {
                     if record.kind == .note {
                         NoteTools(editor: noteEditor)
-                            .buttonStyle(WorkspaceControlStyle(isMenu: true))
                     }
                     Button {
                         guard controller.finishLibraryDraft() else { return }

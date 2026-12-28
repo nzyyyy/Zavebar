@@ -1,5 +1,6 @@
 import AppKit
 import CryptoKit
+import SwiftUI
 import Synchronization
 import Testing
 @testable import ZavebarKit
@@ -113,6 +114,125 @@ struct VaultTests {
         entry.fields = [first, second, a]
         entry.fields[0].groupID = second.id
         #expect(throws: VaultError.invalid) { try entry.normalized() }
+    }
+
+    @Test func workspaceMenusKeepOnlyTheTriggerHighlightedUntilDismissal() async throws {
+        let menus = HStack {
+            Menu("Template") { Button("Login") {} }.workspaceMenu("Template")
+            Menu("+") { Button("Text") {} }.workspaceMenu("Add")
+            Menu("…") { Button("Edit") {} }.workspaceMenu("Options")
+        }
+        let window = NSWindow(contentViewController: NSHostingController(rootView: menus))
+        window.setFrameOrigin(.init(x: -20000, y: -20000))
+        window.makeKeyAndOrderFront(nil)
+        defer { window.orderOut(nil) }
+        try await Task.sleep(for: .milliseconds(120))
+        func targets(_ view: NSView) -> [WorkspaceMenuHover.Target] {
+            if let target = view as? WorkspaceMenuHover.Target { return [target] }
+            return view.subviews.flatMap { targets($0) }
+        }
+        let buttons = targets(try #require(window.contentView))
+        try #require(buttons.count == 3)
+        func event(_ type: NSEvent.EventType, over view: NSView) throws -> NSEvent {
+            let point = view.convert(CGPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
+            return try #require(NSEvent.enterExitEvent(with: type, location: point, modifierFlags: [],
+                timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 1, trackingNumber: 1, userData: nil))
+        }
+        let notifications = NotificationCenter.default
+        for (index, button) in buttons.enumerated() {
+            #expect(button.hitTest(.zero) == nil)
+            let other = buttons[(index + 1) % buttons.count]
+            button.mouseEntered(with: try event(.mouseEntered, over: button))
+            #expect(button.hovered)
+            let menu = NSMenu()
+            notifications.post(name: NSMenu.didBeginTrackingNotification, object: menu)
+            #expect(button.hovered)
+            if index != 0 { button.mouseExited(with: try event(.mouseExited, over: other)) }
+            other.mouseEntered(with: try event(.mouseEntered, over: other))
+            let submenu = NSMenu()
+            notifications.post(name: NSMenu.didBeginTrackingNotification, object: submenu)
+            notifications.post(name: NSMenu.didEndTrackingNotification, object: submenu)
+            #expect(buttons.filter(\.hovered) == [button])
+            notifications.post(name: NSMenu.didEndTrackingNotification, object: menu)
+            #expect(buttons.allSatisfy { !$0.hovered })
+            other.mouseEntered(with: try event(.mouseEntered, over: button))
+            #expect(buttons.allSatisfy { !$0.hovered })
+        }
+    }
+
+    @Test func groupFormFocusesNameAndSubmitsOnlySelectedFieldsOnReturn() async throws {
+        let env = try TestEnvironment()
+        defer { env.cleanUp() }
+        let session = VaultSession(controller: env.controller, access: Keys().access())
+        let fields = [VaultField("Account"), VaultField("Password", hidden: true)]
+        for scheme in [ColorScheme.light, .dark] {
+            let style = WorkspacePanelStyle(theme: scheme == .light ? .light : .dark,
+                                            scheme: scheme, reduceTransparency: false)
+            var result: (String, Set<UUID>)?
+            let form = VaultGroupForm(fields: fields, initialMember: fields[1].id, session: session, style: style) {
+                result = ($0, $1)
+            }
+            let window = NSWindow(contentViewController: NSHostingController(rootView: form.preferredColorScheme(scheme)))
+            window.setFrameOrigin(.init(x: -20000, y: -20000))
+            window.makeKeyAndOrderFront(nil)
+            defer { window.orderOut(nil) }
+            try await Task.sleep(for: .milliseconds(150))
+            let input = try #require(window.firstResponder as? VaultTextInput.Editor)
+            input.insertNewline(nil)
+            #expect(result == nil)
+            input.insertText("  Login  ", replacementRange: NSRange(location: 0, length: 0))
+            input.insertNewline(nil)
+            #expect(result?.0 == "Login")
+            #expect(result?.1 == [fields[1].id])
+        }
+    }
+
+    @Test func creatingGroupsPreservesOrderSecretsAndIndependentFields() throws {
+        var login = VaultField("Account", summary: true)
+        login.value = "demo"
+        var secret = VaultField("Password", hidden: true)
+        secret.value = "fixture"
+        var website = VaultField("Website", .url)
+        website.value = "example.com"
+        var entry = VaultEntry(title: "Demo", fields: [login, website, secret])
+        let id = entry.createGroup(named: "Login", including: [secret.id, login.id])
+        login.groupID = id
+        secret.groupID = id
+        #expect(entry.groups[0].fields == [website])
+        #expect(entry.groups[1].fields == [login, secret])
+        #expect(entry.visibleGroups.map(\.id) == [nil, id])
+        let other = entry.createGroup(named: "Other", including: [website.id, secret.id])
+        #expect(entry.visibleGroups.map(\.id) == [id, other])
+        #expect(entry.groups[2].fields.map(\.id) == [website.id, secret.id])
+        #expect(try entry.normalized() == entry)
+        let note = VaultField("Notes", .multiline)
+        entry.add(note, to: nil)
+        #expect(entry.fields.first == note)
+        #expect(entry.visibleGroups.map(\.id) == [nil, id, other])
+        let empty = entry.createGroup(named: "Empty", including: [])
+        #expect(entry.groups.last?.id == empty && entry.groups.last?.fields.isEmpty == true)
+        entry.move(login.id, to: nil, slot: 1)
+        #expect(entry.groups[0].fields.map(\.id) == [note.id, login.id])
+        #expect(entry.groups[1].fields.isEmpty)
+    }
+
+    @Test func temporaryDropAreaRestoresIndependentFieldsWithoutChangingGroupSlots() throws {
+        let heading = VaultField("Login", .heading)
+        let field = VaultField("User")
+        var entry = VaultEntry(fields: [heading])
+        entry.add(field, to: heading.id)
+        let frames: [VaultRegion: CGRect] = [
+            .group(nil): CGRect(x: 20, y: 0, width: 300, height: 42),
+            .group(heading.id): CGRect(x: 20, y: 54, width: 300, height: 100),
+            .field(field.id): CGRect(x: 28, y: 98, width: 284, height: 44)
+        ]
+        let drop = try #require(VaultDrop.target(at: CGPoint(x: 90, y: 20), movingGroup: false,
+                                                groups: entry.groups, collapsed: [], frames: frames))
+        #expect(drop.groupID == nil && drop.slot == 0)
+        #expect(VaultDrop.target(at: CGPoint(x: 90, y: 20), movingGroup: true,
+                                 groups: entry.groups, collapsed: [], frames: frames) == nil)
+        entry.move(field.id, to: drop.groupID, slot: drop.slot)
+        #expect(entry.groups[0].fields == [field])
     }
 
     @Test func dropSlotsFollowRowMidpointsAndCollapsedGroupBoundaries() throws {

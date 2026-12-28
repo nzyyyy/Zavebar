@@ -73,8 +73,7 @@ struct VaultView: View {
                     Divider()
                     Button(uiText("从备份合并…", "Merge backup…")) { session.chooseBackup() }
                 } label: { FoldIcon("ellipsis") }
-                .menuStyle(.button).buttonStyle(WorkspaceControlStyle(isMenu: true)).menuIndicator(.hidden).fixedSize()
-                .accessibilityLabel(uiText("保险箱选项", "Vault options")).disabled(session.draft != nil)
+                .workspaceMenu(uiText("保险箱选项", "Vault options")).disabled(session.draft != nil)
                 style.tool("lock", label: uiText("锁定", "Lock")) { session.lock() }
                 style.tool("plus", label: uiText("新建条目", "New item")) { create() }
                     .disabled(session.draft != nil).keyboardShortcut("n")
@@ -207,11 +206,10 @@ struct VaultView: View {
                         Divider()
                         Button(uiText("删除条目…", "Delete item…"), role: .destructive) { confirmDelete = true }
                     } label: { FoldIcon("ellipsis") }
-                    .menuStyle(.button).buttonStyle(WorkspaceControlStyle(isMenu: true)).menuIndicator(.hidden).fixedSize()
-                    .accessibilityLabel(uiText("条目选项", "Item options"))
+                    .workspaceMenu(uiText("条目选项", "Item options"))
                 }.padding(.bottom, 14)
-                let grouped = item.fields.contains { $0.kind == .heading }
                 ForEach(item.visibleGroups) { group in
+                    let grouped = group.heading != nil
                     VStack(spacing: 8) {
                         if grouped {
                             HStack(spacing: 4) {

@@ -252,7 +252,6 @@ extension View {
 struct WorkspaceControlStyle: ButtonStyle {
     var primary = false
     var recoverableDeletion = false
-    var isMenu = false
     @Environment(\.workspaceTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -270,15 +269,6 @@ struct WorkspaceControlStyle: ButtonStyle {
             .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: configuration.isPressed)
             .opacity(isEnabled ? 1 : 0.45)
             .onHover { hovered = $0 }
-            .background {
-                // Menu tracking can consume the pointer exit when a click outside dismisses it.
-                if isMenu {
-                    Color.clear.allowsHitTesting(false)
-                        .onReceive(NotificationCenter.default.publisher(for: NSMenu.didEndTrackingNotification)) { _ in
-                            hovered = false
-                        }
-                }
-            }
     }
 }
 

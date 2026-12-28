@@ -344,7 +344,7 @@ private struct DesktopNoteView: View {
                         Button { controller.desktopNotes.undock(panel) } label: { FoldIcon("window.undock") }
                             .help(uiText("解除边缘停靠", "Undock")).accessibilityLabel(uiText("解除边缘停靠", "Undock"))
                     }
-                    NoteTools(editor: editor).disabled(collapsed)
+                    NoteTools(editor: editor, compact: true).disabled(collapsed)
                     Menu {
                         Picker(uiText("便签颜色", "Note Color"), selection: Binding(get: { tint }, set: { panel.setTint($0) })) {
                             ForEach(DesktopNoteState.Tint.allCases, id: \.self) { color in

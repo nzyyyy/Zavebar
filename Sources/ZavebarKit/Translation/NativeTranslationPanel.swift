@@ -748,7 +748,7 @@ private struct TranslationControlButtonStyle: ButtonStyle {
     private var shape: FoldShape { FoldShape() }
 
     func makeBody(configuration: Configuration) -> some View {
-        let background: Color = hovered || configuration.isPressed ? theme.selection : theme.canvas
+        let background: Color = kind == .mini && (hovered || configuration.isPressed) ? theme.selection : theme.canvas
         return configuration.label
             .font(.system(size: 12,
                           weight: .medium,
@@ -759,6 +759,7 @@ private struct TranslationControlButtonStyle: ButtonStyle {
             .frame(minWidth: kind == .select ? 94 : nil,
                    minHeight: kind == .select ? 32 : 28,
                    alignment: kind == .select ? .leading : .center)
+            .background { if kind == .select { WorkspaceMenuHover() } }
             .background(background, in: shape)
             .overlay {
                 shape.strokeBorder(theme.line, lineWidth: 1)

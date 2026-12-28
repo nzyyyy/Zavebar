@@ -1,8 +1,19 @@
 import AppKit
 import SwiftUI
 
+private extension View {
+    @ViewBuilder func noteMenu(_ label: String, compact: Bool) -> some View {
+        if compact {
+            menuStyle(.button).menuIndicator(.hidden).fixedSize().help(label).accessibilityLabel(label)
+        } else {
+            workspaceMenu(label).help(label)
+        }
+    }
+}
+
 struct NoteTools: View {
     let editor: NoteEditorController
+    var compact = false
 
     var body: some View {
         Menu {
@@ -29,8 +40,7 @@ struct NoteTools: View {
             Button(uiText("编辑链接…", "Edit Link…")) { editor.textView?.editLink() }
             Button(uiText("清除格式", "Clear Formatting")) { editor.textView?.format { $0 = NoteStyle() } }
         } label: { FoldIcon("textformat", size: 17) }
-        .menuStyle(.button).menuIndicator(.hidden).fixedSize()
-        .help(uiText("文字格式", "Format")).accessibilityLabel(uiText("文字格式", "Format"))
+        .noteMenu(uiText("文字格式", "Format"), compact: compact)
 
         Menu {
             Button(uiText("图片…", "Image…")) { editor.pick(.image) }
@@ -40,8 +50,7 @@ struct NoteTools: View {
             Button(uiText("链接…", "Link…")) { editor.textView?.editLink() }
             Button(uiText("待办事项", "Checklist")) { editor.textView?.list(.task) }
         } label: { FoldIcon("plus") }
-        .menuStyle(.button).menuIndicator(.hidden).fixedSize()
-        .help(uiText("插入", "Insert")).accessibilityLabel(uiText("插入", "Insert"))
+        .noteMenu(uiText("插入", "Insert"), compact: compact)
     }
 
     private func colors(_ background: Bool) -> some View {
