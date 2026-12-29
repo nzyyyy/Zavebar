@@ -231,6 +231,7 @@ extension WorkspacePanelStyle {
         case .text: (0xdfe9fc, 0x365f9a)
         case .image: (0xdfd6fc, 0x6945ad)
         case .files: (0xf8d9d2, 0xa74036)
+        case .todo: (0xeee9fc, 0x6945ad)
         case .note: (0xf9e7bb, 0x916128)
         }
         return FoldIcon(kind.symbol, size: 21)

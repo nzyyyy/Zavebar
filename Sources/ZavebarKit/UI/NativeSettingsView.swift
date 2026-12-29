@@ -306,6 +306,7 @@ struct NativeSettingsView: View {
             }
             .help(uiText("自动模式下，打开内容库、设置、独立便签编辑器或最小化画中画时显示。", "Auto shows the icon when the library, settings or a separate note editor is open, or picture in picture is minimized."))
             formRow(uiText("快捷面板", "Quick Panel"), last: false) { shortcutControl(.quickPanel) }
+            formRow(HotKeyAction.newTodo.title, last: false) { shortcutControl(.newTodo) }
             formRow(uiText("打开便签时固定快捷面板", "Keep Quick Panel open with notes"), last: false) {
                 toggleControl(title: uiText("打开便签时固定快捷面板", "Keep Quick Panel open with notes"), value: controller.settings.autoPinNotes) { model.setAutoPinNotes($0) }
             }

@@ -53,6 +53,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
                 self?.hideStatusDropPanel()
             }
             controller.desktopNotes.restore()
+            controller.todoWindows.restore()
             controller.captureTools.restoreOpenPins()
             controller.updateDesktopFloatingBall()
             item.button?.window?.delegate = self
@@ -245,6 +246,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         }
 
         add(uiText("打开内容库", "Open Library"), #selector(showManager), key: "0")
+        add(HotKeyAction.newTodo.title, #selector(newTodo))
         add(uiText("新建桌面便签", "New Desktop Note"), #selector(newDesktopNote))
         menu.addItem(.separator())
         add(uiText("连续复制", "Copy Queue"), #selector(showCopyQueue))
@@ -296,6 +298,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         }
         add(uiText("打开内容库", "Open Library"), #selector(showManager), key: "0")
         add(uiText("新建便签", "New Note"), #selector(newNote), key: "n")
+        add(HotKeyAction.newTodo.title, #selector(newTodo))
         add(uiText("新建桌面便签", "New Desktop Note"), #selector(newDesktopNote))
         add(uiText("添加文件…", "Add Files…"), #selector(addFiles), key: "o")
         app.addItem(.separator())
@@ -412,6 +415,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         // Dispatch wakes the main loop even if the user sends no further input.
         DispatchQueue.main.async { [weak self] in self?.controller?.showSettings() }
     }
+    @objc private func newTodo() { controller?.todoWindows.add() }
     @objc private func newDesktopNote() {
         if let controller, let note = controller.store.newNote() { controller.showDesktopNote(note) }
     }

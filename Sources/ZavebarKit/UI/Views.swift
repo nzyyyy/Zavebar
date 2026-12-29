@@ -31,7 +31,7 @@ struct RecordDetailView: View {
                     } label: {
                         FoldIcon(record.isFavorite ? "star.fill" : "star")
                     }.help(record.isFavorite ? uiText("取消收藏", "Unfavorite") : uiText("收藏", "Favorite")).accessibilityLabel(record.isFavorite ? uiText("取消收藏", "Unfavorite") : uiText("收藏", "Favorite"))
-                    if record.kind != .note && record.kind != .files {
+                    if record.kind != .todo && record.kind != .note && record.kind != .files {
                         Button { controller.preview(record, origin: origin) } label: { FoldIcon("eye") }
                             .help(uiText("快速查看", "Quick Look")).accessibilityLabel(uiText("快速查看", "Quick Look"))
                     }
@@ -43,7 +43,11 @@ struct RecordDetailView: View {
                         Button { controller.saveImage(record, origin: origin) } label: { FoldIcon("square.and.arrow.down") }
                             .help(uiText("图片另存为", "Save Image As")).accessibilityLabel(uiText("图片另存为", "Save Image As"))
                     }
-                    if origin == .quickPanel, let host = controller.quickHost as? NativeQuickPanelController {
+                    if record.kind == .todo {
+                        Button { controller.setFlag(.pinned, ids: [record.id], value: record.pinnedAt == nil, origin: origin) } label: {
+                            FoldIcon(record.pinnedAt == nil ? "pin" : "pin.fill")
+                        }.accessibilityLabel(uiText("置顶", "Pin"))
+                    } else if origin == .quickPanel, let host = controller.quickHost as? NativeQuickPanelController {
                         if record.kind == .note {
                             Button { host.perform(.desktop, id: record.id) } label: { FoldIcon("macwindow") }
                                 .help(uiText("放到桌面", "Show on Desktop")).accessibilityLabel(uiText("放到桌面", "Show on Desktop"))
@@ -83,7 +87,7 @@ struct RecordDetailView: View {
                     }.buttonStyle(WorkspaceControlStyle(recoverableDeletion: record.isProtected)).help(record.deletionTitle).accessibilityLabel(record.deletionTitle)
                 }
                 if record.kind != .image {
-                    Text(record.touchedAt, format: .dateTime.year().month().day().hour().minute()).lineLimit(1)
+                    Text(record.kind == .todo ? record.createdAt : record.touchedAt, format: .dateTime.year().month().day().hour().minute()).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 if record.kind == .image, record.deletedAt == nil {
@@ -95,7 +99,9 @@ struct RecordDetailView: View {
                     }
                 }
                 if record.kind == .note || record.kind == .text { Text(uiText("\(record.body.count) 字", "Characters: \(record.body.count)")) }
-                if record.deletedAt == nil && record.kind != .note {
+                if record.deletedAt == nil && record.kind == .todo {
+                    TodoCompletion(store: controller.store, record: record, primary: true)
+                } else if record.deletedAt == nil && record.kind != .note {
                     let copied = controller.copiedRecordID == record.id && controller.copyOrigin == origin
                     Button { _ = controller.copy(record, origin: origin) } label: {
                         HStack {
@@ -111,6 +117,9 @@ struct RecordDetailView: View {
 
     @ViewBuilder private var detailContent: some View {
         switch record.kind {
+        case .todo:
+            TodoDetail(controller: controller, record: record, origin: origin)
+                .disabled(record.deletedAt != nil)
         case .note:
             PanelScrollView(margin: 24) {
                 VStack(alignment: .leading, spacing: 16) {

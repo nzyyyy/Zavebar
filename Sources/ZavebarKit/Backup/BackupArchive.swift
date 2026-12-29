@@ -8,8 +8,14 @@ enum BackupError: Error {
     case invalid, password, space, busy
 }
 
+struct BackupTodoGroup: Codable, Equatable, Sendable {
+    let id: UUID
+    let name: String
+}
+
 struct BackupManifest: Codable, Equatable, Sendable {
     var formatVersion = 1
+    var todoGroups: [BackupTodoGroup]?
     var appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
     var createdAt = Date()
     let recordCount: Int
@@ -170,7 +176,7 @@ enum BackupArchive {
                 hashes[name] = Data(hash.finalize()).base64EncodedString()
             }
         }
-        guard let manifest, manifest.formatVersion == 1, manifest.files == hashes, manifest.totalBytes == total,
+        guard let manifest, (1...3).contains(manifest.formatVersion), manifest.files == hashes, manifest.totalBytes == total,
               hashes["records.jsonl"] != nil, hashes["desktop-notes.json"] != nil else { throw BackupError.invalid }
         return manifest
     }

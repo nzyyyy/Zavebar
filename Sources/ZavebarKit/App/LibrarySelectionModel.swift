@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Observation
 
 /// 主内容库与快捷面板的筛选、查询、选择和多选状态。
@@ -30,6 +30,40 @@ final class LibrarySelectionModel {
     var quickQuery = ""
     var quickSelection: UUID?
     var quickDetailID: UUID?
+    var quickTodoIDs: [UUID] = []
+    var mainTodoIDs: [UUID] = []
+
+    enum TodoCommand { case expand, collapse, child, below, root }
+    var todoCommand: (id: UUID, quick: Bool, action: TodoCommand)?
+
+    func handleTodoKey(_ event: NSEvent, quick: Bool) -> Bool {
+        let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        if flags.isEmpty, navigateTodos(event.keyCode, quick: quick) { return true }
+        guard let id = quick ? quickSelection : mainSelection,
+              (quick ? quickTodoIDs : mainTodoIDs).contains(id) else { return false }
+        let action: TodoCommand
+        switch event.keyCode {
+        case 123 where flags.isEmpty: action = .collapse
+        case 124 where flags.isEmpty: action = .expand
+        case 36, 76:
+            guard flags == .command || flags == [.command, .shift] else { return false }
+            action = flags.contains(.shift) ? .child : .below
+        default: return false
+        }
+        todoCommand = (UUID(), quick, action)
+        return true
+    }
+
+    func navigateTodos(_ key: UInt16, quick: Bool) -> Bool {
+        let ids = quick ? quickTodoIDs : mainTodoIDs
+        guard !ids.isEmpty, key == 125 || key == 126 else { return false }
+        let selected = quick ? quickSelection : mainSelection
+        let index = ids.firstIndex { $0 == selected }
+        let next = key == 125 ? min((index ?? -1) + 1, ids.count - 1) : max((index ?? ids.count) - 1, 0)
+        if quick { quickSelection = ids[next] }
+        else { mainSelection = ids[next] }
+        return true
+    }
 
     func setSelectedIDs(_ ids: Set<UUID>, visible: [LibraryRecord]) {
         rangeAnchor = nil

@@ -436,6 +436,7 @@ final class ClipboardMonitor {
             } else {
                 switch record.kind {
                 case .text: objects = [record.body as NSString]
+                case .todo: objects = [[record.title, record.body].filter { !$0.isEmpty }.joined(separator: "\n") as NSString]
                 case .note: return false
                 case .files:
                     objects = try store.readableFiles(for: record).map { $0 as NSURL }

@@ -100,7 +100,7 @@ final class NativeQuickPanelController: QuickPanelHost, NoteDetailHost, QuickSea
         let scopeChanged = previousQuery != controller.quickQuery || previousFilter != controller.quickFilter
             || previousKind != controller.selection.quickKind
         var matches = controller.quickRecords
-        pinCount = matches.prefix { $0.pinnedAt != nil }.count
+        pinCount = controller.quickFilter == .todos ? 0 : matches.prefix { $0.pinnedAt != nil }.count
         if scopeChanged || !canFoldPins { pinsExpanded = false }
         matches.removeSubrange(visiblePinCount..<pinCount)
         rows = matches
@@ -309,45 +309,61 @@ struct NativeQuickPanel: View {
                 GeometryReader { region in
                     HStack(spacing: 4) {
                         style.categories(LibrarySection.quickFilters, favoriteDrop: model.favoriteDrop,
-                                         compact: !AppLanguage.usesChinese && region.size.width < 410,
+                                         compact: region.size.width < 410 || (!AppLanguage.usesChinese && region.size.width < 480),
                                          selection: Binding(get: { controller.quickFilter }, set: { model.setFilter($0) }))
                         Spacer(minLength: 0)
-                        style.kindFilters(controller.quickFilter.kinds, selected: controller.selection.quickKind, select: model.setKind)
+                        if region.size.width < 355 || (!AppLanguage.usesChinese && region.size.width < 410) || (controller.quickFilter.kinds.count > 3 && region.size.width < 425) {
+                            if !controller.quickFilter.kinds.isEmpty {
+                                Menu {
+                                    Button(uiText("全部", "All")) { model.setKind(nil) }
+                                    ForEach(controller.quickFilter.kinds, id: \.self) { kind in
+                                        Button(kind.filterLabel) { model.setKind(kind) }
+                                    }
+                                } label: { FoldIcon(controller.selection.quickKind?.symbol ?? "slider.horizontal.3") }
+                                .menuStyle(.borderlessButton).fixedSize().accessibilityLabel(uiText("类型", "Type"))
+                            }
+                        } else {
+                            style.kindFilters(controller.quickFilter.kinds, selected: controller.selection.quickKind, select: model.setKind)
+                        }
                     }
                 }.frame(height: 32)
             }
             .padding(.horizontal, PanelScrollStyling.columnInset)
             .padding(.top, 2) // Keep the search focus ring inside the clipped list.
             .padding(.bottom, 12)
-            ScrollViewReader { proxy in
-                PanelScrollView {
-                    LazyVStack(spacing: style.metrics.gap, pinnedViews: [.sectionHeaders]) {
-                        if model.rows.isEmpty {
-                            if controller.quickQuery.isEmpty {
-                                style.message(emptyMessage, symbol: controller.quickFilter.symbol).padding(.top, 28)
+            if controller.quickFilter == .todos {
+                TodoList(controller: controller)
+            } else {
+                ScrollViewReader { proxy in
+                    PanelScrollView {
+                        LazyVStack(spacing: style.metrics.gap, pinnedViews: [.sectionHeaders]) {
+                            if model.rows.isEmpty {
+                                if controller.quickQuery.isEmpty {
+                                    style.message(emptyMessage, symbol: controller.quickFilter.symbol).padding(.top, 28)
+                                } else {
+                                    style.emptySearch(scoped: controller.quickFilter != .all || controller.selection.quickKind != nil, searchAll: {
+                                        model.setFilter(.all)
+                                    }, clear: { model.search("") }).padding(.top, 28)
+                                }
+                            }
+                            if model.pinCount > 0 {
+                                Section {
+                                    quickRows(model.rows.prefix(model.visiblePinCount))
+                                } header: {
+                                    pinHeader
+                                }
+                                if model.rows.count > model.visiblePinCount {
+                                    WorkspaceDivider().frame(height: NativeQuickPanelController.pinDividerHeight)
+                                    quickRows(model.rows.dropFirst(model.visiblePinCount))
+                                }
                             } else {
-                                style.emptySearch(scoped: controller.quickFilter != .all || controller.selection.quickKind != nil, searchAll: {
-                                    model.setFilter(.all)
-                                }, clear: { model.search("") }).padding(.top, 28)
+                                quickRows(model.rows[...])
                             }
-                        }
-                        if model.pinCount > 0 {
-                            Section {
-                                quickRows(model.rows.prefix(model.visiblePinCount))
-                            } header: {
-                                pinHeader
-                            }
-                            if model.rows.count > model.visiblePinCount {
-                                WorkspaceDivider().frame(height: NativeQuickPanelController.pinDividerHeight)
-                                quickRows(model.rows.dropFirst(model.visiblePinCount))
-                            }
-                        } else {
-                            quickRows(model.rows[...])
                         }
                     }
-                }
-                .onChange(of: model.keyboardID) { _, id in
-                    if let id { model.reveal(id, proxy: proxy) }
+                    .onChange(of: model.keyboardID) { _, id in
+                        if let id { model.reveal(id, proxy: proxy) }
+                    }
                 }
             }
         }
@@ -394,6 +410,12 @@ struct NativeQuickPanel: View {
         HStack(spacing: 12) {
             if let notice = controller.store.toast(for: .quick) {
                 WorkspaceFeedback(controller: controller, notice: notice)
+            } else if controller.quickDetail == nil && controller.quickFilter == .todos {
+                let query = controller.quickQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+                let count = controller.store.orderedTodos.filter {
+                    query.isEmpty ? $0.todoParentID == nil && $0.completedAt == nil : $0.containsText(query)
+                }.count
+                Text(uiText("\(count) 条待办", englishCount(count, "task"))).font(.caption).foregroundStyle(style.muted)
             } else if controller.quickDetail == nil {
                 Group {
                     let count = Text(style.recordCount(model.totalCount, pinned: model.pinCount))

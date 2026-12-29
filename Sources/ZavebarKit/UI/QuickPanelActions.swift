@@ -32,6 +32,7 @@ extension NativeQuickPanelController {
             controller.setFlag(.pinned, ids: [id], value: record.pinnedAt == nil, origin: .quickPanel)
             refresh()
         case .star: if controller.finishLibraryDraft() { controller.setFavorite([record.id], !record.isFavorite, origin: .quickPanel) }
+        case .newTodo: controller.todoWindows.add(source: record)
         case .convert: controller.convertToNote(record, origin: .quickPanel)
         case .save: controller.saveImage(record, origin: .quickPanel)
         case .index:
@@ -65,13 +66,17 @@ extension NativeQuickPanelController {
 
 final class QuickHostingView: PanelHostingView<NativeQuickPanel> {
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
-        sender.draggingSource == nil && sender.draggingSourceOperationMask.contains(.copy)
+        if sender.draggingSource != nil { return super.draggingEntered(sender) }
+        return sender.draggingSourceOperationMask.contains(.copy)
             && sender.draggingPasteboard.availableType(from: AppController.libraryDropTypes) != nil ? .copy : []
     }
 
-    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { draggingEntered(sender) }
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        sender.draggingSource != nil ? super.draggingUpdated(sender) : draggingEntered(sender)
+    }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        if sender.draggingSource != nil { return super.performDragOperation(sender) }
         guard draggingEntered(sender) == .copy, rootView.model.finishEditing() else { return false }
         return rootView.model.controller.acceptLibraryDrop(sender.draggingPasteboard, isLocal: sender.draggingSource != nil,
             favorite: rootView.model.favoriteDrop.contains(sender), origin: .quickPanel)

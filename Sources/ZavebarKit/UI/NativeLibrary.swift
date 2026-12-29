@@ -71,7 +71,7 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
     private var observation: ViewObservation?
 
     static let railGroups: [[LibrarySection]] = [
-        [.clipboard, .notes, .collection], [.favorites, .all], [.trash]
+        [.clipboard, .notes, .todos, .collection], [.favorites, .all], [.trash]
     ]
 
     init(controller: AppController, vaultAccess: VaultAccess = .init()) {
@@ -234,7 +234,9 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
         let filter = currentFilter
         let changedScope = previousQuery != controller.mainQuery || previousFilter != filter || lastOptions != options
         guard changedScope || lastRevision != controller.store.revision else { return }
-        let next = controller.mainRecords
+        let onlyMovedTodo = !changedScope && controller.store.lastTodoMoveRevision == controller.store.revision
+            && lastRevision &+ 1 == controller.store.revision
+        let next = onlyMovedTodo && filter != .todos ? rows : controller.mainRecords
         if hasDraft, let id = controller.mainSelection, !next.contains(where: { $0.id == id }) {
             guard finishEditing() else { return }
         }
@@ -249,7 +251,15 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
             checkingTrash = false
         }
         controller.selection.reconcile(visible: rows)
-        counts = Self.filterCounts(store: controller.store, query: controller.mainQuery)
+        if onlyMovedTodo {
+            let query = controller.mainQuery
+            let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            counts[.todos] = controller.store.orderedTodos.filter {
+                $0.completedAt == nil && (query.isEmpty ? $0.todoParentID == nil : $0.containsText(needle))
+            }.count
+        } else {
+            counts = Self.filterCounts(store: controller.store, query: controller.mainQuery)
+        }
         if changedScope {
             keyboardTarget = nil
             previousQuery = controller.mainQuery
@@ -271,7 +281,9 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
                 continue
             }
             result[.all, default: 0] += 1
-            result[record.section, default: 0] += 1
+            if record.completedAt == nil, record.todoParentID == nil || !query.isEmpty {
+                result[record.section, default: 0] += 1
+            }
             if record.isFavorite { result[.favorites, default: 0] += 1 }
         }
         return result
@@ -484,6 +496,7 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
             catch { controller.store.report(error, record: record) }
         case .pinToTop: setPinned([id], record.pinnedAt == nil)
         case .star: toggleFavorite([id])
+        case .newTodo: controller.todoWindows.add(source: record)
         case .convert: controller.convertToNote(record, origin: .manager)
         case .save: controller.saveImage(record, origin: .manager)
         case .index:
@@ -499,6 +512,9 @@ final class NativeLibraryController: NSObject, LibraryWindowHost, NSWindowDelega
     func handleKey(_ event: NSEvent) -> Bool {
         if showingVault { return false }
         let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        if currentFilter == .todos {
+            return controller.selection.handleTodoKey(event, quick: false)
+        }
         if modifiers == .command, event.charactersIgnoringModifiers?.lowercased() == "a" {
             if !event.isARepeat { selectAll() }
             return true
@@ -647,8 +663,15 @@ struct NativeLibraryView: View {
                 if !controller.settings.sidebarVisible {
                     style.tool("gearshape", label: uiText("设置", "Settings")) { controller.showSettings() }
                 }
-                style.tool("doc.badge.plus", label: uiText("添加文件", "Add Files")) { controller.chooseFiles(origin: .manager) }
-                style.tool("note.badge.plus", label: uiText("新建便签", "New Note")) { controller.newNote(origin: .manager) }
+                if model.currentFilter == .todos {
+                    style.tool("desktop.pin", label: uiText("放到桌面", "Show on Desktop")) { controller.todoWindows.show(nil) }
+                    style.tool("plus", label: HotKeyAction.newTodo.title) {
+                        controller.selection.todoCommand = (UUID(), false, .root)
+                    }
+                } else {
+                    style.tool("doc.badge.plus", label: uiText("添加文件", "Add Files")) { controller.chooseFiles(origin: .manager) }
+                    style.tool("note.badge.plus", label: uiText("新建便签", "New Note")) { controller.newNote(origin: .manager) }
+                }
             }
         }
         .padding(.horizontal, PanelScrollStyling.columnInset)
@@ -783,37 +806,41 @@ struct NativeLibraryView: View {
                     .padding(.horizontal, PanelScrollStyling.columnInset).padding(.bottom, 8)
             }
             if filter != .trash && model.hasScope { scopeTags }
-            GeometryReader { viewport in
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        LazyVStack(spacing: style.metrics.gap) {
-                            if model.rows.isEmpty {
-                                if controller.mainQuery.isEmpty {
-                                    emptyView.padding(.top, 28)
-                                } else {
-                                    style.emptySearch(scoped: filter != .all || model.hasScope || model.options.kind != nil, searchAll: {
-                                        model.setFilter(.all)
-                                    }, clear: { model.search("") }).padding(.top, 28)
-                                }
-                            } else {
-                                if model.pinCount > 0 {
-                                    style.pinnedHeading(model.pinCount)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                        .frame(height: 24)
-                                    libraryRows(model.rows.prefix(model.pinCount))
-                                    if model.rows.count > model.pinCount {
-                                        WorkspaceDivider().frame(height: 7)
+            if filter == .todos {
+                TodoList(controller: controller, library: true)
+            } else {
+                GeometryReader { viewport in
+                    ScrollViewReader { proxy in
+                        ScrollView {
+                            LazyVStack(spacing: style.metrics.gap) {
+                                if model.rows.isEmpty {
+                                    if controller.mainQuery.isEmpty {
+                                        emptyView.padding(.top, 28)
+                                    } else {
+                                        style.emptySearch(scoped: filter != .all || model.hasScope || model.options.kind != nil, searchAll: {
+                                            model.setFilter(.all)
+                                        }, clear: { model.search("") }).padding(.top, 28)
                                     }
+                                } else {
+                                    if model.pinCount > 0 {
+                                        style.pinnedHeading(model.pinCount)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                            .frame(height: 24)
+                                        libraryRows(model.rows.prefix(model.pinCount))
+                                        if model.rows.count > model.pinCount {
+                                            WorkspaceDivider().frame(height: 7)
+                                        }
+                                    }
+                                    libraryRows(model.rows.dropFirst(model.pinCount))
                                 }
-                                libraryRows(model.rows.dropFirst(model.pinCount))
                             }
+                            .panelColumn(width: viewport.size.width).padding(.bottom, 7)
+                            .frame(maxWidth: .infinity, minHeight: viewport.size.height, alignment: .top)
+                            .background(LibraryBlankArea(model: model))
                         }
-                        .panelColumn(width: viewport.size.width).padding(.bottom, 7)
-                        .frame(maxWidth: .infinity, minHeight: viewport.size.height, alignment: .top)
-                        .background(LibraryBlankArea(model: model))
-                    }
-                    .onChange(of: model.keyboardTarget) { _, id in
-                        if let id { proxy.scrollTo(id) }
+                        .onChange(of: model.keyboardTarget) { _, id in
+                            if let id { proxy.scrollTo(id) }
+                        }
                     }
                 }
             }
@@ -1183,13 +1210,17 @@ struct LibraryRowTarget: NSViewRepresentable {
 
 final class LibraryHostingView: PanelHostingView<NativeLibraryView> {
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
-        !rootView.model.showingVault && sender.draggingSource == nil && sender.draggingSourceOperationMask.contains(.copy)
+        if sender.draggingSource != nil { return super.draggingEntered(sender) }
+        return !rootView.model.showingVault && sender.draggingSourceOperationMask.contains(.copy)
             && sender.draggingPasteboard.availableType(from: AppController.libraryDropTypes) != nil ? .copy : []
     }
 
-    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { draggingEntered(sender) }
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        sender.draggingSource != nil ? super.draggingUpdated(sender) : draggingEntered(sender)
+    }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        if sender.draggingSource != nil { return super.performDragOperation(sender) }
         guard draggingEntered(sender) == .copy, rootView.model.finishEditing() else { return false }
         return rootView.model.controller.acceptLibraryDrop(sender.draggingPasteboard, isLocal: sender.draggingSource != nil,
             favorite: rootView.model.favoriteDrop.contains(sender), origin: .manager)

@@ -22,6 +22,11 @@ struct BackupRecord: Codable, Sendable {
     var pinnedAt: Date?
     var isFavorite: Bool
     var deletedAt: Date?
+    var todoParentID: UUID?
+    var todoGroupID: UUID? // Legacy groups, read only during migration.
+    var todoOrder: Int?
+    var completedAt: Date?
+    var stepsData: Data?
 
     init(_ record: LibraryRecord) {
         id = record.id
@@ -44,6 +49,10 @@ struct BackupRecord: Codable, Sendable {
         pinnedAt = record.pinnedAt
         isFavorite = record.isFavorite
         deletedAt = record.deletedAt
+        todoParentID = record.todoParentID
+        todoOrder = record.todoOrder
+        completedAt = record.completedAt
+        stepsData = record.stepsData
     }
 
     func restored() throws -> LibraryRecord {
@@ -67,6 +76,23 @@ struct BackupRecord: Codable, Sendable {
         record.pinnedAt = pinnedAt
         record.isFavorite = isFavorite
         record.deletedAt = deletedAt
+        if kind == .todo {
+            guard !isClipboard, fingerprint == nil, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  (todoOrder ?? 0) >= 0 else { throw BackupError.invalid }
+            if let stepsData {
+                let steps = try JSONDecoder().decode([TodoStep].self, from: stepsData)
+                guard Set(steps.map(\.id)).count == steps.count,
+                      steps.allSatisfy({ !$0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
+                else { throw BackupError.invalid }
+            }
+            record.todoParentID = todoParentID
+            record.todoGroupID = todoGroupID
+            record.todoOrder = todoOrder
+            record.completedAt = completedAt
+            record.stepsData = stepsData
+        } else if todoParentID != nil || todoGroupID != nil || todoOrder != nil || completedAt != nil || stepsData != nil {
+            throw BackupError.invalid
+        }
         return record
     }
 

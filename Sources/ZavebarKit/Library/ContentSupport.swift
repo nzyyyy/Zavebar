@@ -293,7 +293,7 @@ final class TemporaryContentStore {
         case .image:
             data = try store.imageData(for: record)
             fileExtension = try ImageContent.metadata(for: data).fileExtension
-        case .files, .note:
+        case .files, .note, .todo:
             throw LibraryError.invalidFile
         }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

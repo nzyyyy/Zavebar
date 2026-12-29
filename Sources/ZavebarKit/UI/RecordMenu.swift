@@ -42,7 +42,7 @@ struct LibraryBatch: Equatable {
 @MainActor
 final class RecordMenu: NSObject {
     enum Command: String {
-        case restore, delete, copy, convert, star, enqueue, pinToTop
+        case restore, delete, copy, newTodo, convert, star, enqueue, pinToTop
         case preview = "open-preview", pin = "pin-record", save = "save-image", index = "index-image"
         case open = "open-file", reveal = "reveal-file", path = "copy-path"
         case edit = "open-native-note", desktop = "desktop-note"
@@ -89,12 +89,14 @@ final class RecordMenu: NSObject {
             add(uiText("永久删除…", "Delete Permanently…"), .delete)
             return menu
         }
-        if record.kind != .note {
+        if record.kind != .note && record.kind != .todo {
             add(uiText("复制", "Copy"), .copy)
             add(uiText("快速查看", "Quick Look"), .preview)
             add(uiText("贴到桌面", "Pin to Desktop"), .pin)
         }
+        if record.kind == .text || record.kind == .note { add(uiText("添加到待办…", "Add to Tasks…"), .newTodo) }
         switch record.kind {
+        case .todo: add(uiText("复制", "Copy"), .copy)
         case .text:
             add(uiText("加入粘贴队列", "Add to Paste Queue"), .enqueue)
             add(uiText("转为便签", "Convert to Note"), .convert)

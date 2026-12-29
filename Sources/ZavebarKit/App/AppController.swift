@@ -14,6 +14,8 @@ struct DeleteRequest: Identifiable {
     var protectedCount: Int { ids.count - permanentCount }
     var permanentCount: Int { permanentIDs.count }
     let includesFiles: Bool
+    var childIDs: Set<UUID> = []
+    var childCount: Int { childIDs.count }
     var changed = false
     var clearing: (flag: LibraryStore.Flag, ids: Set<UUID>)?
 
@@ -35,6 +37,7 @@ struct DeleteRequest: Identifiable {
             return uiText("按当前保留规则，将永久删除所选记录中的 \(selected) 条和其他历史中的 \(permanentCount - selected) 条，包括对应的本地附件。原始引用文件不受影响。此操作无法撤销。", "Your retention rules will permanently delete \(englishCount(selected, "selected record")) and \(englishCount(permanentCount - selected, "other history record")), including local attachments. Original files will be kept. This cannot be undone.")
         }
         var lines: [String] = changed ? [uiText("记录或保护状态已变化，请重新确认。", "Records or protection settings changed. Please confirm again.")] : []
+        if childCount > 0 { lines.append(uiText("包含 \(childCount) 条子待办。", "Includes \(englishCount(childCount, "subtask")).")) }
         if permanentCount > 0 { lines.append(uiText("\(permanentCount) 条普通历史将被永久删除，无法恢复。", "\(englishCount(permanentCount, "history record")) will be permanently deleted. This cannot be undone.")) }
         if protectedCount > 0 { lines.append(uiText("\(protectedCount) 条记录将移到最近删除，保留 \(HistoryLimits.trashDays) 天。", "\(englishCount(protectedCount, "record")) will stay in Recently Deleted for \(HistoryLimits.trashDays) days.")) }
         if includesFiles { lines.append(uiText("文件记录只删除 Zavebar 引用，不会删除原文件。", "Only Zavebar references will be removed. Original files will be kept.")) }
@@ -121,6 +124,8 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
     @ObservationIgnored private var copyHighlightTask: Task<Void, Never>?
     @ObservationIgnored private var panel: QuickPanel?
     @ObservationIgnored private(set) var quickHost: (any QuickPanelHost)?
+    @ObservationIgnored weak var todoReorder: TodoReorder?
+    @ObservationIgnored lazy var todoWindows = TodoWindows(controller: self)
     @ObservationIgnored lazy var desktopNotes = DesktopNoteManager(controller: self)
     @ObservationIgnored private var floatingBall: DesktopFloatingBall?
     @ObservationIgnored lazy var windows = WindowCoordinator(controller: self)
@@ -154,6 +159,7 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
         store.currentSurface = { [weak self] in
             guard let self, let window = NSApp?.keyWindow else { return .library }
             if window === panel { return .quick }
+            if window.delegate === todoWindows, let surface = todoWindows.surface(for: window) { return surface }
             if let desktop = window as? DesktopNotePanel { return .desktop(desktop.state.id) }
             if window === windows.noteEditorWindow, let id = windows.noteEditorID { return .editor(id) }
             return .library
@@ -265,6 +271,7 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
         NotificationCenter.default.removeObserver(self, name: NSTextView.didChangeSelectionNotification, object: nil)
         NSWorkspace.shared.notificationCenter.removeObserver(self,
             name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+        todoWindows.stop()
         desktopNotes.stop()
         store.imageOCR.cancelAll()
         savePanelFrame()
@@ -288,6 +295,10 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
     }
 
     func handleKey(_ event: NSEvent) -> NSEvent? {
+        if event.keyCode == 53, let todoReorder {
+            todoReorder.cancelled = true
+            return nil
+        }
         let responder = NSApp.keyWindow?.firstResponder
         if (responder as? NSTextView)?.hasMarkedText() == true { return event }
         if translation.isKey {
@@ -318,7 +329,20 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
         if NSApp.keyWindow === windows.mainWindow, windows.libraryHost?.isEditingText == true { return event }
         if NSApp.keyWindow === panel, quickHost?.isEditingText == true { return event }
         if NSApp.keyWindow === panel {
+            if (responder as? NSTextView)?.delegate is TodoEditor.Field { return event }
             let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+            if quickFilter == .todos, quickDetail == nil {
+                guard !isEditingText else { return event }
+                if selection.handleTodoKey(event, quick: true) { return nil }
+                guard modifiers.isEmpty else { return event }
+                if event.keyCode == 53 { closeQuickPanel(); return nil }
+                if [36, 76].contains(event.keyCode), let id = quickSelection, selection.quickTodoIDs.contains(id),
+                   let record = store.records.first(where: { $0.id == id && $0.kind == .todo && $0.deletedAt == nil }) {
+                    showQuickDetail(record)
+                    return nil
+                }
+                return event
+            }
             if modifiers == .command, event.charactersIgnoringModifiers?.lowercased() == "c",
                !isEditingText, quickDetail == nil, let quickHost {
                 if !event.isARepeat { quickHost.withHoveredRecord { $0.copyQuickRecord($1) } }
@@ -421,6 +445,7 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
         guard theme != settings.workspaceTheme else { return }
         settings.workspaceTheme = theme
         windows.applyTheme(theme)
+        todoWindows.apply(theme)
         for panel in desktopNotes.panels.values { theme.apply(to: panel) }
         panel?.applyWorkspaceTheme(theme)
         translation.applyWorkspaceTheme()
@@ -759,6 +784,7 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
     func performShortcut(_ action: HotKeyAction, sourceApplication: NSRunningApplication? = nil) {
         guard action == .screenshot || !captureTools.isSelecting else { return }
         switch action {
+        case .newTodo: todoWindows.add()
         case .quickPanel: toggleQuickPanel()
         case .screenshot: captureTools.begin()
         case .pinClipboard: captureTools.pinClipboard()

@@ -26,7 +26,15 @@ enum ClipboardPayload {
 
 @MainActor @Observable
 final class LibraryStore {
-    private(set) var records: [LibraryRecord] = []
+    private(set) var records: [LibraryRecord] = [] {
+        didSet {
+            cachedTodoRecords = nil
+            cachedTodoTree = nil
+        }
+    }
+    @ObservationIgnored private var cachedTodoRecords: [LibraryRecord]?
+    @ObservationIgnored private(set) var lastTodoMoveRevision: Int?
+    @ObservationIgnored private var cachedTodoTree: TodoTree?
     private var notices: [LibraryNotice] = []
     var notice: LibraryNotice? { notices.last }
     @ObservationIgnored var currentSurface: () -> LibraryNotice.Surface = { .library }
@@ -40,7 +48,12 @@ final class LibraryStore {
         notices.last { $0.surface == surface && $0.level == .success }
     }
     /// 任意记录内容变化都会递增，供原生列表观察者刷新。
-    private(set) var revision = 0 { didSet { lastSearch = nil } }
+    private(set) var revision = 0 {
+        didSet {
+            lastSearch = nil
+            cachedTodoTree = nil
+        }
+    }
     @ObservationIgnored var beforeNotesDeleted: ((Set<UUID>) -> Bool)?
     @ObservationIgnored var onPermanentDeletion: ((Set<UUID>) -> Void)?
     @ObservationIgnored var onNotesDeleted: ((Set<UUID>) -> Void)?
@@ -69,11 +82,12 @@ final class LibraryStore {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         try FileManager.default.createDirectory(at: directory.appendingPathComponent("Images"), withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let configuration = Self.configuration(in: directory)
-        container = try ModelContainer(for: LibraryRecord.self, configurations: inMemory
+        container = try ModelContainer(for: LibraryRecord.self, TodoGroup.self, configurations: inMemory
             ? ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none) : configuration)
         context = ModelContext(container)
         context.autosaveEnabled = false
         try reload()
+        if try TodoTree.migrate(in: context, records: records) { try reload() }
         reviewingRetention = directory.appendingPathComponent(".review-retention").isLocalItem(.typeRegular)
         if reviewingRetention { return }
         cleanup()
@@ -176,6 +190,10 @@ final class LibraryStore {
     }
 
     func visibleRecords(query: String, filter: LibrarySection, options: LibraryOptions = .init()) -> [LibraryRecord] {
+        if filter == .todos {
+            return todoTree.visible(scope: nil, query: query.trimmingCharacters(in: .whitespacesAndNewlines),
+                                    collapsed: [], options: options)
+        }
         // Read SwiftData properties once per result, not once per sort comparison.
         let matches = searchCandidates(query).filter { $0.matches("", filter: filter, options: options) }
         var keyed: [(record: LibraryRecord, pinned: Bool, date: Date, id: String)] = matches.map { record in
@@ -224,13 +242,15 @@ final class LibraryStore {
     }
 
     @discardableResult
-    private func change(_ action: () throws -> Void) -> Bool {
+    private func change(_ action: () throws -> Void, reloadRecords: Bool = true) -> Bool {
         guard flush() else { return false }
         do {
             try action()
             try context.save()
-            do { try reload() }
-            catch { notify(uiText("已保存，但列表刷新失败：\(error.localizedDescription)", "Saved, but couldn’t refresh the list: \(error.localizedDescription)"), level: .warning, action: .retrySave) }
+            if reloadRecords {
+                do { try reload() }
+                catch { notify(uiText("已保存，但列表刷新失败：\(error.localizedDescription)", "Saved, but couldn’t refresh the list: \(error.localizedDescription)"), level: .warning, action: .retrySave) }
+            }
             revision &+= 1
             return true
         } catch {
@@ -599,6 +619,7 @@ final class LibraryStore {
 
     @discardableResult
     func delete(_ ids: Set<UUID>, now: Date = .now) -> Bool {
+        let ids = todoTree.includingDescendants(ids)
         guard beforeNotesDeleted?(ids) != false else { return false }
         let targets = records.filter { $0.deletedAt == nil && ids.contains($0.id) }
         guard !targets.isEmpty else { return false }
@@ -661,7 +682,12 @@ final class LibraryStore {
 
     @discardableResult
     func restore(_ ids: Set<UUID>) -> Bool {
-        let trashed = trashedRecords(withIDs: ids)
+        let all = TodoTree(records)
+        var restoring = ids
+        for item in trashedRecords(withIDs: ids) where item.kind == .todo {
+            restoring.formUnion(all.descendants(item.id).filter { $0.deletedAt == item.deletedAt }.map(\.id))
+        }
+        let trashed = trashedRecords(withIDs: restoring)
         guard !trashed.isEmpty else { return false }
         let now = Date.now
         let kinds = Set(trashed.map(\.kind))
@@ -682,6 +708,9 @@ final class LibraryStore {
                         continue
                     }
                     active[key] = record
+                }
+                if let parent = record.todoParentID, !restoring.contains(parent), all.byID[parent]?.deletedAt != nil {
+                    record.todoParentID = nil
                 }
                 record.deletedAt = nil
                 record.touchedAt = now
@@ -706,7 +735,10 @@ final class LibraryStore {
         let ids = Set(records.map(\.id))
         let names = records.compactMap(\.imageName)
         let noteIDs = records.filter { $0.kind == .note }.map(\.id)
-        guard change({ for record in records { context.delete(record) } }) else { return false }
+        guard change({
+            for child in self.records where child.todoParentID.map(ids.contains) == true { child.todoParentID = nil }
+            for record in records { context.delete(record) }
+        }) else { return false }
         finishDeletion(ids, images: names)
         removeNoteAttachmentDirectories(for: noteIDs)
         return true
@@ -900,5 +932,123 @@ final class LibraryStore {
             guard change({ record.referencesData = data; record.fingerprint = nil }) else { return }
             notices.removeAll { $0.action == .relocate(recordID: record.id, referenceID: referenceID) }
         } catch { notify(error.localizedDescription) }
+    }
+}
+
+struct TodoStep: Codable, Equatable, Identifiable {
+    var id = UUID()
+    var title: String
+    var done = false
+}
+
+@Model
+final class TodoGroup {
+    @Attribute(.unique) var id: UUID
+    var name: String
+    var position: Int
+
+    init(id: UUID = UUID(), name: String, position: Int) {
+        self.id = id
+        self.name = name
+        self.position = position
+    }
+}
+
+extension LibraryStore {
+    // Membership changes only when the library array changes. Keep trashed tasks
+    // here too so moves can validate the depth of children restored later.
+    private var todoRecords: [LibraryRecord] {
+        if let cachedTodoRecords { return cachedTodoRecords }
+        let tasks = records.filter { $0.kind == .todo }
+        cachedTodoRecords = tasks
+        return tasks
+    }
+
+    var orderedTodos: [LibraryRecord] { todoTree.items }
+
+    var todoTree: TodoTree {
+        _ = revision // Keep SwiftUI observing updates even on cache hits.
+        if let cachedTodoTree { return cachedTodoTree }
+        let tree = TodoTree(activeTodos: todoRecords)
+        cachedTodoTree = tree
+        return tree
+    }
+
+    func newTodo(_ input: String, body: String = "", parent: UUID? = nil, before: UUID? = nil) -> LibraryRecord? {
+        let title = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        let tree = todoTree
+        guard !title.isEmpty, tree.depth(parent) < TodoTree.limit else { return nil }
+        do {
+            let record = try LibraryRecord(kind: .todo, isClipboard: false, title: title, body: body)
+            record.byteCount = title.utf8.count + body.utf8.count
+            return change {
+                context.insert(record)
+                try tree.place(record, under: parent, before: before)
+            } ? record : nil
+        } catch { report(error); return nil }
+    }
+
+    func editTodo(_ record: LibraryRecord, title: String? = nil, body: String? = nil) {
+        guard record.kind == .todo, record.deletedAt == nil else { return }
+        if let title {
+            guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            record.title = title
+        }
+        if let body { record.body = body }
+        record.byteCount = record.title.utf8.count + record.body.utf8.count
+        record.touchedAt = .now
+        revision &+= 1
+        scheduleNoteSave(record.id, surface: nil)
+    }
+
+    func promoteTodo(_ id: UUID, afterTreeContaining anchor: UUID? = nil) -> Bool {
+        let tree = todoTree
+        let before = anchor.flatMap { tree.byID[$0] }.flatMap { tree.next(tree.root(of: $0)) }
+        return moveTodo(id, to: nil, before: before)
+    }
+
+    @discardableResult
+    func moveTodo(_ id: UUID, to parent: UUID?, before: UUID? = nil) -> Bool {
+        let tree = todoTree
+        guard let item = tree.byID[id], id != before else { return false }
+        if item.todoParentID == parent {
+            if tree.next(item) == before { return true }
+        } else if let parent {
+            guard tree.byID[parent] != nil, TodoTree(todoRecords).canMove(id, to: parent) else { return false }
+        }
+        // Ordering and parent changes do not affect membership or touchedAt order.
+        guard change({ try tree.place(item, under: parent, before: before) }, reloadRecords: false) else { return false }
+        lastTodoMoveRevision = revision
+        return true
+    }
+
+    @discardableResult
+    func setTodoDone(_ record: LibraryRecord, _ done: Bool) -> Bool {
+        let tree = todoTree
+        guard tree.byID[record.id] != nil else { return false }
+        let date = Date.now
+        let targets = ([record] + (done ? tree.descendants(record.id) : tree.ancestors(record.id)))
+            .filter { ($0.completedAt == nil) == done }
+        guard !targets.isEmpty, change({
+            for target in targets {
+                target.completedAt = done ? date : nil
+                target.touchedAt = date
+            }
+        }) else { return false }
+        if done {
+            notify(uiText("已完成待办", "Task completed"), level: .success,
+                   action: .undoTodo(Set(targets.map(\.id)), date))
+        }
+        return true
+    }
+
+    func undoTodo(_ ids: Set<UUID>, date: Date) -> Bool {
+        let tree = todoTree
+        return change {
+            for id in ids where tree.byID[id]?.completedAt == date {
+                tree.byID[id]?.completedAt = nil
+                for parent in tree.ancestors(id) { parent.completedAt = nil }
+            }
+        }
     }
 }

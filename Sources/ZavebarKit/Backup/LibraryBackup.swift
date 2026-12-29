@@ -45,7 +45,10 @@ struct LibraryBackup: Sendable {
         for name in paths where name.hasPrefix("Images/") || name.hasPrefix("NoteAttachments/") {
             try validateBackupAttachment(folder.appendingPathComponent(name))
         }
-        let summary = BackupManifest(recordCount: records.count, noteCount: records.filter { $0.kindRaw == "note" }.count)
+        var summary = BackupManifest(recordCount: records.count, noteCount: records.filter { $0.kindRaw == "note" }.count)
+        if records.contains(where: { $0.kindRaw == RecordKind.todo.rawValue }) {
+            summary.formatVersion = 3
+        }
         let zip = folder.appendingPathComponent("backup.zip")
         let manifest = try BackupArchive.pack(folder, paths: paths, summary: summary, to: zip)
         let output: URL
@@ -86,9 +89,16 @@ struct LibraryBackup: Sendable {
         guard Set(layout.map(\.id)).count == layout.count,
               layout.allSatisfy({ abs($0.frame.origin.x) < 1_000_000 && abs($0.frame.origin.y) < 1_000_000 &&
                   $0.frame.size.width > 0 && $0.frame.size.height > 0 && $0.frame.size.width <= 16384 && $0.frame.size.height <= 16384 }) else { throw BackupError.invalid }
-        let container = try ModelContainer(for: LibraryRecord.self, configurations: LibraryStore.configuration(in: folder))
+        let container = try ModelContainer(for: LibraryRecord.self, TodoGroup.self, configurations: LibraryStore.configuration(in: folder))
         let context = ModelContext(container)
         context.autosaveEnabled = false
+        guard (manifest.formatVersion == 2) == (manifest.todoGroups != nil) else { throw BackupError.invalid }
+        var groupIDs = Set<UUID>()
+        for (index, group) in (manifest.todoGroups ?? []).enumerated() {
+            guard groupIDs.insert(group.id).inserted, !group.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            else { throw BackupError.invalid }
+            context.insert(TodoGroup(id: group.id, name: group.name, position: index))
+        }
         var ids = Set<UUID>(), expected: Set = ["records.jsonl", "desktop-notes.json"]
         var notes = 0
         var start = bytes.startIndex
@@ -97,6 +107,15 @@ struct LibraryBackup: Sendable {
             let dto = try decoder.decode(BackupRecord.self, from: bytes[start..<end])
             guard ids.insert(dto.id).inserted else { throw BackupError.invalid }
             let record = try dto.restored()
+            if record.kind == .todo {
+                switch manifest.formatVersion {
+                case 2:
+                    guard record.todoParentID == nil, record.todoGroupID.map(groupIDs.contains) ?? true else { throw BackupError.invalid }
+                case 3:
+                    guard record.todoGroupID == nil, record.stepsData == nil else { throw BackupError.invalid }
+                default: throw BackupError.invalid
+                }
+            }
             if record.kind == .note { notes += 1 }
             for name in try dto.attachmentPaths() where expected.insert(name).inserted {
                 guard manifest.files[name] != nil else { throw BackupError.invalid }
@@ -108,8 +127,9 @@ struct LibraryBackup: Sendable {
         }
         guard expected == Set(manifest.files.keys), ids.count == manifest.recordCount, notes == manifest.noteCount else { throw BackupError.invalid }
         try context.save()
-        let records = try ModelContext(container).fetch(FetchDescriptor<LibraryRecord>())
+        let records = try context.fetch(FetchDescriptor<LibraryRecord>())
         guard Set(records.map(\.id)) == ids else { throw BackupError.invalid }
+        try TodoTree.migrate(in: context, records: records)
         try FileManager.default.removeItem(at: json)
         return (manifest, RetentionPolicy.removals(in: records, limits: limits, now: .now).count)
     }

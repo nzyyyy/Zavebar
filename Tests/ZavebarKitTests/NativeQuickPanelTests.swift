@@ -202,7 +202,7 @@ extension NativeQuickPanelTests {
         c.toggleQuickPanel()
         let host = try #require(c.quickHost as? NativeQuickPanelController)
         host.panel.setFrameOrigin(NSPoint(x: -20000, y: -20000))
-        for (filter, count) in zip(LibrarySection.quickFilters, [5, 1, 0, 1]) {
+        for (filter, count) in zip(LibrarySection.quickFilters, [5, 1, 0, 0, 1]) {
             c.quickFilter = filter
             host.refresh()
             #expect(host.rows.count == count)

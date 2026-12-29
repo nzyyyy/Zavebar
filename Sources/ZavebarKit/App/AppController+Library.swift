@@ -158,7 +158,7 @@ extension AppController {
             case .text: content = .text(record.body)
             case .image: content = .image(try store.imageData(for: record))
             case .files: content = .files(try store.readableFiles(for: record))
-            case .note: throw AppActionError.invalidRequest
+            case .note, .todo: throw AppActionError.invalidRequest
             }
             try captureTools.pins.open(content)
         } catch let error as AppActionError { throw error }
@@ -206,14 +206,18 @@ extension AppController {
     }
 
     func requestDeletion(of records: [LibraryRecord], origin: OperationOrigin) {
-        let active = records.filter { $0.deletedAt == nil }
+        let selected = Set(records.filter { $0.deletedAt == nil }.map(\.id))
+        let expanded = store.todoTree.includingDescendants(selected)
+        let active = store.records.filter { expanded.contains($0.id) && $0.deletedAt == nil }
         guard !active.isEmpty else { return }
         let permanentIDs = Set(active.filter { !$0.isProtected }.map(\.id))
         if permanentIDs.isEmpty, active.count == 1 {
             deleteRecords([active[0].id], recoverable: true, origin: origin)
             return
         }
-        pendingDeletion = DeleteRequest(origin: origin, ids: Set(active.map(\.id)), permanentIDs: permanentIDs, includesFiles: active.contains { $0.kind == .files })
+        pendingDeletion = DeleteRequest(origin: origin, ids: expanded, permanentIDs: permanentIDs,
+                                        includesFiles: active.contains { $0.kind == .files },
+                                        childIDs: expanded.subtracting(selected))
     }
 
     func confirmPendingDeletion() {
@@ -223,15 +227,18 @@ extension AppController {
             store.setFlag(clearing.flag, ids: clearing.ids, value: false, confirmedRemovals: request.permanentIDs)
             return
         }
-        let active = store.records.filter { request.ids.contains($0.id) && $0.deletedAt == nil }
+        let selected = request.ids.subtracting(request.childIDs)
+        let expanded = store.todoTree.includingDescendants(selected)
+        let active = store.records.filter { expanded.contains($0.id) && $0.deletedAt == nil }
         let permanent = Set(active.filter { !$0.isProtected }.map(\.id))
-        guard active.count == request.ids.count, permanent == request.permanentIDs else {
+        guard Set(active.map(\.id)) == request.ids, permanent == request.permanentIDs else {
             guard !active.isEmpty else {
                 store.notify(uiText("所选记录已移除。", "The selected record was removed."), level: .warning, surface: request.origin == .quickPanel ? .quick : .library)
                 return
             }
             let updated = DeleteRequest(origin: request.origin, ids: Set(active.map(\.id)), permanentIDs: permanent,
-                                        includesFiles: active.contains { $0.kind == .files }, changed: true)
+                                        includesFiles: active.contains { $0.kind == .files },
+                                        childIDs: expanded.subtracting(selected), changed: true)
             // Wait until SwiftUI has dismissed the previous alert.
             DispatchQueue.main.async { [weak self] in
                 if self?.pendingDeletion == nil { self?.pendingDeletion = updated }
@@ -243,7 +250,7 @@ extension AppController {
 
     private func deleteRecords(_ ids: Set<UUID>, recoverable: Bool, origin: OperationOrigin) {
         let now = Date.now
-        let target: LibraryNotice.Surface = origin == .quickPanel ? .quick : .library
+        let target: LibraryNotice.Surface = origin == .background ? store.currentSurface() : origin == .quickPanel ? .quick : .library
         guard store.delete(ids, now: now) else { return }
         if recoverable {
             store.notify(uiText("已移到最近删除，保留 \(HistoryLimits.trashDays) 天", "Moved to Recently Deleted for \(HistoryLimits.trashDays) days"), level: .success,
@@ -264,13 +271,15 @@ extension AppController {
             case .editor: saved = windows.finishNoteEditorEditing()
             case let .desktop(id): saved = desktopNotes.panels[id]?.inputHost.finishEditing() ?? store.flush()
             case .library: saved = finishLibraryDraft() && store.flush()
-            case .settings: saved = store.flush()
+            case .settings, .todoDesktop: saved = store.flush()
             }
             if saved { store.clearNotice(notice) }
         case let .relocate(id, referenceID):
             guard let record = store.records.first(where: { $0.id == id && $0.deletedAt == nil }),
                   let reference = record.references.first(where: { $0.id == referenceID }) else { return }
             relocate(record, reference: reference, origin: notice.surface == .quick ? .quickPanel : .manager)
+        case let .undoTodo(ids, date):
+            if store.undoTodo(ids, date: date) { store.clearNotice(notice) }
         case let .undoDelete(ids, date):
             let valid = store.records.filter { ids.contains($0.id) && $0.deletedAt == date }
             guard valid.count == ids.count else {

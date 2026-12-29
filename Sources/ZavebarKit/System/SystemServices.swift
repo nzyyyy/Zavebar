@@ -6,13 +6,14 @@ import ServiceManagement
 enum HotKeyAction: UInt32, CaseIterable, Identifiable {
     case quickPanel = 1, screenshot, pinClipboard, restorePin
     case translateInput, translateClipboard, translateSelection
-    case peekPins
+    case peekPins, newTodo
 
     var id: UInt32 { rawValue }
     static let captureActions: [Self] = [.screenshot, .pinClipboard, .restorePin]
     static let translationActions: [Self] = [.translateInput, .translateClipboard, .translateSelection]
     var title: String {
         switch self {
+        case .newTodo: uiText("新建待办", "New Task")
         case .quickPanel: uiText("快捷面板", "Quick Panel")
         case .screenshot: uiText("开始截图", "Take Screenshot")
         case .pinClipboard: uiText("将剪贴板内容贴到桌面", "Pin Clipboard to Desktop")
@@ -26,6 +27,7 @@ enum HotKeyAction: UInt32, CaseIterable, Identifiable {
 
     var defaultShortcut: HotKeyCombination {
         switch self {
+        case .newTodo: HotKeyCombination(code: UInt32(kVK_ANSI_8), modifiers: UInt32(optionKey), label: "⌥8")
         case .quickPanel: HotKeyCombination(code: 49, modifiers: UInt32(controlKey | optionKey), label: "⌃⌥Space")
         case .screenshot: HotKeyCombination(code: UInt32(kVK_ANSI_1), modifiers: UInt32(optionKey), label: "⌥1")
         case .pinClipboard: HotKeyCombination(code: UInt32(kVK_ANSI_2), modifiers: UInt32(optionKey), label: "⌥2")

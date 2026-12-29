@@ -44,14 +44,14 @@ final class RecordActionService {
     }
 
     func canPreview(_ record: LibraryRecord) -> Bool {
-        record.deletedAt == nil && record.kind != .note
+        record.deletedAt == nil && record.kind != .note && record.kind != .todo
     }
 
     func previewItemURLs(for record: LibraryRecord) throws -> [URL] {
         switch record.kind {
         case .files: try store.resolvedFiles(for: record)
         case .text, .image: [try temporaryContent.url(for: record, store: store)]
-        case .note: []
+        case .note, .todo: []
         }
     }
 
@@ -74,7 +74,7 @@ final class RecordActionService {
             return [item]
         case .files:
             return try store.readableFiles(for: record).map { $0 as NSURL }
-        case .note:
+        case .note, .todo:
             return []
         }
     }

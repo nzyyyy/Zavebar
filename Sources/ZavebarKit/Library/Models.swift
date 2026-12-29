@@ -6,14 +6,14 @@ import SwiftData
 import UniformTypeIdentifiers
 
 enum RecordKind: String, Codable, CaseIterable {
-    case text, image, files, note
+    case text, image, files, note, todo
 
     var filterLabel: String {
         switch self {
         case .files: uiText("文件", "Files")
         case .image: uiText("图片", "Images")
         case .note: uiText("便签", "Notes")
-        case .text: label
+        case .text, .todo: label
         }
     }
 
@@ -22,6 +22,7 @@ enum RecordKind: String, Codable, CaseIterable {
         case .text: "doc.text"
         case .image: "photo"
         case .files: "folder"
+        case .todo: "checkmark.circle"
         case .note: "note.text"
         }
     }
@@ -30,8 +31,24 @@ enum RecordKind: String, Codable, CaseIterable {
         case .text: uiText("文本", "Text")
         case .image: uiText("图片", "Image")
         case .files: uiText("文件", "File")
+        case .todo: uiText("待办", "Task")
         case .note: uiText("便签", "Note")
         }
+    }
+}
+
+enum TodoStatus: String, CaseIterable, Encodable {
+    case open, completed, all
+    var title: String {
+        switch self {
+        case .open: uiText("未完成", "Open")
+        case .completed: uiText("已完成", "Completed")
+        case .all: uiText("全部", "All")
+        }
+    }
+
+    func matches(_ record: LibraryRecord) -> Bool {
+        self == .all || (self == .completed) == (record.completedAt != nil)
     }
 }
 
@@ -40,18 +57,19 @@ struct LibraryOptions: Equatable, Encodable {
     var source: Source = .all
     var favoritesOnly = false
     var kind: RecordKind?
+    var todoStatus = TodoStatus.open
 }
 
 enum LibrarySection: String, CaseIterable, Identifiable {
-    case clipboard, notes, collection, favorites, all, trash
+    case clipboard, notes, todos, collection, favorites, all, trash
     var id: String { rawValue }
-    static let quickFilters: [Self] = [.clipboard, .notes, .collection, .favorites]
+    static let quickFilters: [Self] = [.clipboard, .notes, .todos, .collection, .favorites]
 
     var kinds: [RecordKind] {
         switch self {
         case .clipboard, .collection: [.text, .image, .files]
         case .favorites, .all: RecordKind.allCases
-        case .notes, .trash: []
+        case .notes, .todos, .trash: []
         }
     }
 
@@ -62,6 +80,7 @@ enum LibrarySection: String, CaseIterable, Identifiable {
         case .clipboard: uiText("剪贴板", "Clipboard")
         case .collection: uiText("收纳", "Shelf")
         case .all: uiText("全部记录", "All Records")
+        case .todos: uiText("待办", "Tasks")
         case .notes: uiText("便签", "Notes")
         case .favorites: uiText("收藏", "Favorites")
         case .trash: uiText("最近删除", "Recently Deleted")
@@ -73,6 +92,7 @@ enum LibrarySection: String, CaseIterable, Identifiable {
         case .clipboard: "clipboard"
         case .collection: "tray"
         case .all: "square.stack.3d.up"
+        case .todos: "checkmark.circle"
         case .notes: "note.text"
         case .favorites: "star"
         case .trash: "trash"
@@ -85,6 +105,7 @@ enum LibrarySection: String, CaseIterable, Identifiable {
         case .collection: uiText("搜索收纳", "Search shelf")
         case .all: uiText("搜索全部记录", "Search all records")
         case .favorites: uiText("搜索收藏", "Search favorites")
+        case .todos: uiText("搜索待办", "Search tasks")
         case .notes: uiText("搜索便签", "Search notes")
         case .trash: uiText("搜索最近删除", "Search Recently Deleted")
         }
@@ -143,6 +164,12 @@ final class LibraryRecord {
     var title: String
     var body: String
     var noteDocumentData: Data?
+    var todoParentID: UUID?
+    var todoGroupID: UUID? // Legacy groups, read only during migration.
+    var todoOrder: Int?
+    var completedAt: Date?
+    var stepsData: Data?
+
     var referencesData: Data
     var imageName: String?
     var ocrText: String?
@@ -178,12 +205,12 @@ final class LibraryRecord {
 
     var kind: RecordKind { RecordKind(rawValue: kindRaw) ?? .text }
     var references: [FileReference] { (try? JSONDecoder().decode([FileReference].self, from: referencesData)) ?? [] }
-    var section: LibrarySection { kind == .note ? .notes : isClipboard ? .clipboard : .collection }
+    var section: LibrarySection { kind == .todo ? .todos : kind == .note ? .notes : isClipboard ? .clipboard : .collection }
     var isProtected: Bool { !isClipboard || isFavorite || pinnedAt != nil }
     var displayTitle: String {
         if !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return title }
         switch kind {
-        case .text, .note: return body.split(whereSeparator: \.isNewline).first.map(String.init) ?? uiText("新便签", "New Note")
+        case .text, .note, .todo: return body.split(whereSeparator: \.isNewline).first.map(String.init) ?? uiText("新便签", "New Note")
         case .image: return uiText("图片", "Image")
         case .files:
             let files = references
@@ -192,7 +219,7 @@ final class LibraryRecord {
     }
     var subtitle: String {
         switch kind {
-        case .text, .note:
+        case .text, .note, .todo:
             let content: String
             if title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 if let newline = body.firstIndex(of: "\n") {
@@ -214,6 +241,7 @@ final class LibraryRecord {
             guard deletedAt != nil else { return false }
         } else {
             guard deletedAt == nil else { return false }
+            if filter == .todos && !options.todoStatus.matches(self) { return false }
             if options.favoritesOnly && !isFavorite { return false }
             if options.source != .all && isClipboard != (options.source == .clipboard) { return false }
             if filter == .favorites {
@@ -238,7 +266,7 @@ final class LibraryRecord {
 
 struct LibraryNotice: Identifiable, Equatable {
     enum Surface: Hashable {
-        case library, quick, settings, editor(UUID), desktop(UUID)
+        case library, quick, settings, editor(UUID), desktop(UUID), todoDesktop(UUID?)
 
         @MainActor static func note(_ window: NSWindow?, id: UUID, origin: OperationOrigin) -> Self {
             if window is DesktopNotePanel { return .desktop(id) }
@@ -251,12 +279,13 @@ struct LibraryNotice: Identifiable, Equatable {
     enum Action: Equatable {
         case retrySave
         case undoDelete(Set<UUID>, Date)
+        case undoTodo(Set<UUID>, Date)
         case viewConflict(UUID)
 
         var title: String {
             switch self {
             case .retrySave: uiText("重试保存", "Retry Save")
-            case .undoDelete: uiText("撤销", "Undo")
+            case .undoDelete, .undoTodo: uiText("撤销", "Undo")
             case .viewConflict: uiText("查看副本", "View Copy")
             case .relocate: uiText("重新定位", "Locate")
             }
