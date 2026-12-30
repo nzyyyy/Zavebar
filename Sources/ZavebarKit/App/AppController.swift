@@ -393,9 +393,6 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
 
     func toggleQuickPanel() {
         if panel?.isVisible == true { closeQuickPanel(); return }
-        quickFilter = .clipboard
-        quickQuery = ""
-        quickDetailID = nil
         showQuickPanel()
     }
 

@@ -351,6 +351,30 @@ extension NativeQuickPanelTests {
         try await capture("note")
     }
 
+    @Test func reopeningAfterFocusLossReturnsToTheSameNote() throws {
+        let env = try TestEnvironment()
+        defer { env.cleanUp() }
+        let c = env.controller
+        c.settings.autoPinNotes = false
+        let note = try #require(env.store.newNote())
+        env.store.updateNote(note, title: "周五", body: "会议安排")
+        c.toggleQuickPanel()
+        let host = try #require(c.quickHost as? NativeQuickPanelController)
+        host.setFilter(.notes)
+        host.search("周五")
+        c.showQuickDetail(note)
+        c.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification, object: host.panel))
+        #expect(!host.isPresented)
+
+        c.performShortcut(.quickPanel)
+        #expect(host.isPresented)
+        #expect(c.quickDetail?.id == note.id)
+        c.closeQuickDetail()
+        #expect(c.quickFilter == .notes)
+        #expect(c.quickQuery == "周五")
+        #expect(c.quickRecords.map(\.id) == [note.id])
+    }
+
     @Test func noteAutoPinRespectsPreferenceAndManualPin() throws {
         let env = try TestEnvironment()
         defer { env.cleanUp() }
@@ -540,7 +564,7 @@ extension NativeQuickPanelTests {
         c.performShortcut(.quickPanel)
         #expect(c.quickHost?.panel === panel)
         #expect(panel.frame.size == NSSize(width: 660, height: 720))
-        #expect(c.quickQuery.isEmpty)
+        #expect(c.quickQuery == "周")
         c.isPinned = true
         c.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification, object: panel))
         #expect(panel.isVisible)

@@ -305,7 +305,7 @@ struct LibraryQuickPanelTests {
         let application = NSApplication.shared
         let library = try TestLibrary(); defer { library.clean() }
         let store = try library.store()
-        _ = try store.capture(.text("first"))
+        let first = try store.capture(.text("first"))
         _ = try store.capture(.text("second"))
         let pasteboard = NSPasteboard(name: .init("ZavebarTests-" + UUID().uuidString))
         defer { pasteboard.releaseGlobally() }
@@ -361,15 +361,17 @@ struct LibraryQuickPanelTests {
             #expect(!controller.settings.liquidGlassEnabled)
             #expect(panel.frame == target)
             #expect(controller.quickSelection == nil)
+            #expect(controller.quickFilter == .notes)
+            controller.quickFilter = .clipboard
             controller.selection.quickKind = .text
             controller.quickQuery = "first"
             controller.isPinned = false
             controller.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification, object: panel))
             #expect(!panel.isVisible)
             controller.toggleQuickPanel()
-            #expect(controller.quickQuery.isEmpty)
-            #expect(controller.quickFilter == .clipboard && controller.selection.quickKind == nil)
-            #expect(controller.quickRecords.count == store.visibleRecords(query: "", filter: .clipboard).count)
+            #expect(controller.quickQuery == "first")
+            #expect(controller.quickFilter == .clipboard && controller.selection.quickKind == .text)
+            #expect(controller.quickRecords.map(\.id) == [first.id])
             controller.closeQuickPanel(returnFocus: false)
         }
         let settings = AppSettings(defaults: library.settings.defaults)

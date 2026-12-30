@@ -151,7 +151,6 @@ final class NativeQuickPanelController: QuickPanelHost, NoteDetailHost, QuickSea
     }
 
     func show() {
-        pinsExpanded = false
         hovered = nil
         keyboardID = nil
         refresh()
