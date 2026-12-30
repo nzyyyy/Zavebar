@@ -664,7 +664,7 @@ struct NativeLibraryView: View {
                     style.tool("gearshape", label: uiText("设置", "Settings")) { controller.showSettings() }
                 }
                 if model.currentFilter == .todos {
-                    style.tool("desktop.pin", label: uiText("放到桌面", "Show on Desktop")) { controller.todoWindows.show(nil) }
+                    style.tool("desktop.pin", label: uiText("贴到桌面", "Pin to Desktop")) { controller.todoWindows.show(nil) }
                     style.tool("plus", label: HotKeyAction.newTodo.title) {
                         controller.selection.todoCommand = (UUID(), false, .root)
                     }

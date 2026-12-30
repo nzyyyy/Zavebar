@@ -30,22 +30,29 @@ struct DesktopNoteState: Codable, Equatable {
     var pinned = true
     var collapsed = false
     var tint = Tint.standard
+    var desktop: DesktopOptions?
 }
 
 @MainActor
 final class DesktopNoteManager: NSObject, NSWindowDelegate {
     private unowned let controller: AppController
     private(set) var panels: [UUID: DesktopNotePanel] = [:]
-    private let drag = DockDrag()
-    private(set) var tabs: [UUID: PinDockTab] = [:]
+    private var shelf: PinShelf { controller.captureTools.pins }
+    private var closed: [UUID: DesktopNoteState] = [:]
     private var pendingSave: Task<Void, Never>?
     private var url: URL { controller.store.directory.appendingPathComponent("desktop-notes.json") }
 
     init(controller: AppController) {
         self.controller = controller
         super.init()
-        NotificationCenter.default.addObserver(self, selector: #selector(refit),
-            name: NSApplication.didChangeScreenParametersNotification, object: nil)
+    }
+
+    var latestClosed: PinShelf.Reopen? {
+        let notes = controller.store.records.filter { $0.kind == .note && $0.deletedAt == nil }
+        guard let note = notes.filter({ closed[$0.id] != nil }).max(by: {
+            (closed[$0.id]?.desktop?.closedAt ?? .distantPast) < (closed[$1.id]?.desktop?.closedAt ?? .distantPast)
+        }), let date = closed[note.id]?.desktop?.closedAt else { return nil }
+        return (date, { [weak controller] in controller?.showDesktopNote(note) })
     }
 
     func restore() {
@@ -56,10 +63,12 @@ final class DesktopNoteManager: NSObject, NSWindowDelegate {
                 guard let record = controller.store.records.first(where: {
                     $0.id == state.id && $0.kind == .note && $0.deletedAt == nil
                 }) else { continue }
+                if state.desktop?.closedAt != nil {
+                    closed[state.id] = state
+                    continue
+                }
                 let panel = create(record, state: state)
-                if let edge = state.dockEdge, let screen = panel.screen ?? NSScreen.main,
-                   dock(panel, edge: edge, screen: screen) { continue }
-                panel.setDockEdge(nil)
+                if shelf.tabs[state.id] != nil { continue }
                 panel.orderFrontRegardless()
                 panel.clearAutomaticFocus()
             }
@@ -71,8 +80,8 @@ final class DesktopNoteManager: NSObject, NSWindowDelegate {
         let panel: DesktopNotePanel
         if let existing = panels[record.id] {
             panel = existing
-            if let tab = tabs[record.id], tab.isVisible { expand(record.id) }
-            if panel.state.collapsed { panel.toggleCollapse() }
+        } else if let state = closed.removeValue(forKey: record.id) {
+            panel = create(record, state: state)
         } else {
             let point = NSEvent.mouseLocation
             let area = NSScreen.screens.first { $0.visibleFrame.contains(point) }?.visibleFrame ?? NSScreen.main?.visibleFrame ?? .zero
@@ -82,98 +91,49 @@ final class DesktopNoteManager: NSObject, NSWindowDelegate {
             save()
         }
         NSApp.activate()
-        panel.makeKeyAndOrderFront(nil)
+        shelf.reveal(panel)
         panel.clearAutomaticFocus()
     }
 
     private func create(_ record: LibraryRecord, state: DesktopNoteState) -> DesktopNotePanel {
         let panel = DesktopNotePanel(record: record, controller: controller, state: state)
         panels[state.id] = panel
+        panel.pinID = state.id
+        panel.commit = { [weak panel] in panel?.inputHost.finishEditing() == true }
+        panel.expandContent = { [weak panel] in
+            if panel?.state.collapsed == true { panel?.toggleCollapse() }
+        }
+        panel.contentActions = { [weak controller, weak panel] menu in
+            menu.desktopAction(uiText("复制", "Copy")) { [weak controller] in controller?.copyRecordContents(record, origin: .manager) }
+            let colors = NSMenu()
+            for tint in DesktopNoteState.Tint.allCases {
+                let item = colors.desktopAction(tint.title) { [weak panel] in panel?.setTint(tint) }
+                item.state = panel?.state.tint == tint ? .on : .off
+            }
+            menu.addItem(withTitle: uiText("便签颜色", "Note Color"), action: nil, keyEquivalent: "").submenu = colors
+            menu.desktopAction(uiText("独立编辑", "Open in Editor")) { [weak panel, weak controller] in
+                guard let panel, panel.finishDesktopEditing() else { return }
+                panel.close()
+                controller?.openNoteEditor(record)
+            }
+            menu.desktopAction(uiText("在内容库中查看", "Show in Library")) { [weak controller] in
+                controller?.revealInLibrary(record)
+            }
+        }
+        shelf.register(panel, options: state.desktop ?? DesktopOptions(edge: state.dockEdge))
         panel.delegate = self
         panel.changed = { [weak self] in self?.scheduleSave() }
+        panel.onChange = { [weak panel, weak self] in
+            panel?.rememberFrame()
+            self?.scheduleSave()
+        }
+        panel.rememberFrame()
         return panel
     }
 
-    func beginDrag(_ panel: DesktopNotePanel) {
-        drag.begin(panel.state.id, frame: panel.frame) { [weak self] in self?.finishDrag() }
-    }
-
-    func finishDrag() {
-        guard let id = drag.id, let panel = panels[id], panel.frame.origin != drag.origin else {
-            drag.cancel()
-            return
-        }
-        let target = drag.candidate(panel, current: tabs[id])
-        drag.cancel()
-        if let (edge, screen, _) = target, dock(panel, edge: edge, screen: screen) { return }
-        undock(panel)
-    }
-
-    private func discardTab(_ id: UUID) {
-        tabs.removeValue(forKey: id)?.retire()
-    }
-
-    func undock(_ panel: DesktopNotePanel) {
-        discardTab(panel.state.id)
-        panel.setDockEdge(nil)
-        panel.rememberFrame()
-        scheduleSave()
-    }
-
-    private func dock(_ panel: DesktopNotePanel, edge: PinDockEdge, screen: NSScreen) -> Bool {
-        let id = panel.state.id
-        guard panel.attachedSheet == nil, panel.inputHost.finishEditing(),
-              let position = edge.placement(panel.frame, on: screen, excluding: tabs[id]) else { return false }
-        discardTab(id)
-        panel.setDockEdge(edge)
-        panel.setFrame(position.window, display: false)
-        panel.rememberFrame()
-        let tab = PinDockTab(edge: edge, frame: position.tab, title: uiText("展开桌面便签", "Expand Desktop Note"))
-        tab.onExpand = { [weak self] in self?.expand(id) }
-        tabs[id] = tab
-        panel.orderOut(nil)
-        tab.orderFrontRegardless()
-        scheduleSave()
-        return true
-    }
-
-    func expand(_ id: UUID) {
-        guard let panel = panels[id], let tab = tabs[id], tab.isVisible else { return }
-        tab.orderOut(nil)
-        panel.orderFrontRegardless()
-        panel.clearAutomaticFocus()
-        tab.watchExit(of: panel) { [weak self, weak panel] in
-            self?.drag.id == id || (panel?.isKeyWindow == true && panel?.firstResponder is NSTextView)
-        } retract: { [weak self, weak panel, weak tab] in
-            guard let self, let panel, let tab else { return }
-            if let screen = panel.screen, dock(panel, edge: tab.edge, screen: screen) { return }
-            undock(panel)
-        }
-    }
-
-    @objc private func refit() {
-        drag.cancel()
-        for panel in panels.values {
-            panel.fit()
-            guard let edge = panel.state.dockEdge else { continue }
-            if let screen = panel.screen, !panel.isVisible, dock(panel, edge: edge, screen: screen) { continue }
-            undock(panel)
-            panel.orderFrontRegardless()
-        }
-    }
-
-    func windowDidMove(_ notification: Notification) { moved(notification) }
-    func windowDidResize(_ notification: Notification) { moved(notification) }
-
-    private func moved(_ notification: Notification) {
-        guard let panel = notification.object as? DesktopNotePanel else { return }
-        if drag.id == panel.state.id {
-            drag.showHint(drag.candidate(panel, current: tabs[panel.state.id]))
-            return
-        }
-        panel.rememberFrame()
-        scheduleSave()
-    }
+    func windowDidMove(_ notification: Notification) { shelf.windowDidMove(notification) }
+    func windowDidResize(_ notification: Notification) { shelf.windowDidResize(notification) }
+    func windowWillMove(_ notification: Notification) { shelf.windowWillMove(notification) }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         (sender as? DesktopNotePanel)?.inputHost.finishEditing() ?? false
@@ -181,8 +141,10 @@ final class DesktopNoteManager: NSObject, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         guard let panel = notification.object as? DesktopNotePanel else { return }
-        if drag.id == panel.state.id { drag.cancel() }
-        discardTab(panel.state.id)
+        var state = panel.state
+        state.desktop = shelf.closedOptions(for: panel)
+        closed[state.id] = state
+        shelf.unregister(panel)
         panel.changed = nil
         panel.contentView = nil
         panels.removeValue(forKey: panel.state.id)
@@ -200,15 +162,14 @@ final class DesktopNoteManager: NSObject, NSWindowDelegate {
     private func save() {
         pendingSave?.cancel()
         do {
-            try JSONEncoder().encode(panels.values.map(\.state)).write(to: url, options: .atomic)
+            try JSONEncoder().encode(panels.values.map(\.state) + closed.values).write(to: url, options: .atomic)
         } catch { controller.store.notify(uiText("桌面便签布局保存失败：\(error.localizedDescription)", "Couldn’t save desktop note layout: \(error.localizedDescription)")) }
     }
 
     func stop() {
-        drag.cancel()
-        for id in Array(tabs.keys) { discardTab(id) }
         if !panels.isEmpty { save() }
         for panel in panels.values {
+            shelf.unregister(panel)
             panel.delegate = nil
             panel.changed = nil
             panel.close()
@@ -219,7 +180,7 @@ final class DesktopNoteManager: NSObject, NSWindowDelegate {
 }
 
 @MainActor @Observable
-final class DesktopNotePanel: NSPanel {
+final class DesktopNotePanel: DesktopPanel {
     static let headerHeight: CGFloat = 40
     let inputHost: NoteWindowHost
     private(set) var state: DesktopNoteState
@@ -263,9 +224,9 @@ final class DesktopNotePanel: NSPanel {
         close()
     }
 
-    func setDockEdge(_ edge: PinDockEdge?) { state.dockEdge = edge }
-
     func rememberFrame() {
+        state.desktop = options
+        state.dockEdge = options.edge
         if state.collapsed {
             state.frame.origin = CGPoint(x: frame.minX, y: frame.maxY - state.frame.height)
             state.frame.size.width = frame.width
@@ -336,15 +297,11 @@ private struct DesktopNoteView: View {
         return VStack(spacing: 0) {
             HStack(spacing: 9) {
                 Text(collapsed ? record.displayTitle : uiText("便签", "Note"))
-                    .font(.headline).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                    .font(.headline).lineLimit(1).frame(minWidth: 28, maxWidth: .infinity, alignment: .leading)
                     .frame(height: DesktopNotePanel.headerHeight)
                     .overlay(NoteDragArea())
-                HStack(spacing: 9) {
-                    if panel.state.dockEdge != nil {
-                        Button { controller.desktopNotes.undock(panel) } label: { FoldIcon("window.undock") }
-                            .help(uiText("解除边缘停靠", "Undock")).accessibilityLabel(uiText("解除边缘停靠", "Undock"))
-                    }
-                    NoteTools(editor: editor, compact: true).disabled(collapsed)
+                HStack(spacing: 7) {
+                    if !collapsed { NoteTools(editor: editor, compact: true) }
                     Menu {
                         Picker(uiText("便签颜色", "Note Color"), selection: Binding(get: { tint }, set: { panel.setTint($0) })) {
                             ForEach(DesktopNoteState.Tint.allCases, id: \.self) { color in
@@ -354,6 +311,8 @@ private struct DesktopNoteView: View {
                     } label: { FoldIcon("paintpalette") }
                     .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                     .help(uiText("便签颜色", "Note Color")).accessibilityLabel(uiText("便签颜色", "Note Color"))
+                    Button { panel.showDesktopMenu() } label: { FoldIcon("ellipsis") }
+                        .help(uiText("更多", "More")).accessibilityLabel(uiText("更多", "More"))
                     Button { panel.togglePin() } label: {
                         FoldIcon(pinned ? "pin.fill" : "pin")
                     }.help(pinned ? uiText("取消置顶", "Unpin") : uiText("置顶", "Pin")).accessibilityLabel(pinned ? uiText("取消置顶", "Unpin") : uiText("置顶", "Pin"))
@@ -401,7 +360,8 @@ private struct NoteDragArea: NSViewRepresentable {
             guard let panel = window as? DesktopNotePanel else { return }
             if event.clickCount == 2 { panel.toggleCollapse() }
             else {
-                (panel.delegate as? DesktopNoteManager)?.beginDrag(panel)
+                guard !panel.locked else { return }
+                panel.shelf?.beginDrag(panel)
                 panel.performDrag(with: event)
             }
         }

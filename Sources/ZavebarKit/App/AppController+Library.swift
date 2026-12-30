@@ -158,9 +158,12 @@ extension AppController {
             case .text: content = .text(record.body)
             case .image: content = .image(try store.imageData(for: record))
             case .files: content = .files(try store.readableFiles(for: record))
-            case .note, .todo: throw AppActionError.invalidRequest
+            case .todo:
+                todoWindows.show(record.id)
+                return
+            case .note: throw AppActionError.invalidRequest
             }
-            try captureTools.pins.open(content)
+            try captureTools.pins.open(content, sourceID: record.id)
         } catch let error as AppActionError { throw error }
         catch { store.report(error, record: record) }
     }

@@ -26,12 +26,12 @@ enum PinLayout {
         return area.contains(result) ? result : frame
     }
 
-    static func grid(count: Int, in area: CGRect) -> [CGRect] {
+    static func grid(count: Int, in area: CGRect, minWidth: CGFloat = 120, minHeight: CGFloat = 72) -> [CGRect] {
         guard count > 0 else { return [] }
         let gap: CGFloat = 8
         let columns = (1...count).filter { columns in
-            area.width >= CGFloat(columns) * (120 + gap) + gap &&
-            area.height >= CGFloat((count + columns - 1) / columns) * (72 + gap) + gap
+            area.width >= CGFloat(columns) * (minWidth + gap) + gap &&
+            area.height >= CGFloat((count + columns - 1) / columns) * (minHeight + gap) + gap
         }.min { a, b in
             func cost(_ cols: Int) -> CGFloat {
                 let rows = (count + cols - 1) / cols

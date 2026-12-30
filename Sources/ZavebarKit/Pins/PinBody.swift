@@ -9,12 +9,32 @@ final class PinBody: NSView {
         return theme.frameBorderWidth
     }
 
-    private var header: CGFloat { showsChrome ? 49 + border : 0 }
+    private var overlaysImage: Bool { body is CaptureCanvas && tools == nil && !collapsed }
+    private var header: CGFloat { showsChrome && !overlaysImage ? 49 + border : 0 }
+    private var hoverArea: NSTrackingArea?
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let hoverArea { removeTrackingArea(hoverArea) }
+        guard body is CaptureCanvas else { hoverArea = nil; return }
+        let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                                  owner: self, userInfo: nil)
+        addTrackingArea(area)
+        hoverArea = area
+    }
+
+    override func mouseEntered(with event: NSEvent) { chrome?.alphaValue = 1 }
+
+    override func mouseExited(with event: NSEvent) {
+        if overlaysImage && !NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast {
+            chrome?.alphaValue = 0
+        }
+    }
 
     func canDragWindow(at point: CGPoint) -> Bool {
         // Keep the resize edges and native close button under AppKit's control.
         guard bounds.insetBy(dx: 8, dy: 8).contains(point) else { return false }
-        if showsChrome && point.y >= bounds.maxY - header {
+        if showsChrome && point.y >= bounds.maxY - 49 - border {
             if let chrome = chrome as? PinChromeView,
                chrome.interceptsMouse(at: chrome.convert(point, from: self)) { return false }
             return point.x > 58 && point.x < bounds.maxX - 8
@@ -25,10 +45,16 @@ final class PinBody: NSView {
 
     weak var body: NSView? { didSet { needsLayout = true } }
     weak var tools: CaptureToolbar?
+    var collapsed = false {
+        didSet {
+            body?.isHidden = collapsed
+            needsLayout = true
+        }
+    }
     var imageSize: CGSize?
     weak var chrome: NSView?
     var showsChrome: Bool {
-        bounds.width >= 305 && bounds.height >= 210 + (tools?.preferredHeight ?? 0)
+        collapsed || bounds.width >= 305 && bounds.height >= 210 + (tools?.preferredHeight ?? 0)
     }
 
     override func layout() {
@@ -38,6 +64,10 @@ final class PinBody: NSView {
         let showChrome = showsChrome
         chrome?.isHidden = !showChrome
         chrome?.frame = content
+        if overlaysImage, let window, !NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast {
+            chrome?.alphaValue = bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil)) ? 1 : 0
+        } else { chrome?.alphaValue = 1 }
+        if collapsed { return }
         let available = CGRect(x: border, y: toolbarHeight + border, width: content.width - 2 * border,
                                height: max(1, content.height - toolbarHeight - header - border))
         if let imageSize {

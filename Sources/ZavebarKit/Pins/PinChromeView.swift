@@ -4,6 +4,14 @@ import AppKit
 @MainActor
 final class PinChromeView: NSView {
     var onMenu: (() -> Void)?
+    var onMarkup: (() -> Void)? { didSet { needsLayout = true } }
+    private let markupButton = PinChromeButton()
+    var onPin: (() -> Void)?
+    var onCollapse: (() -> Void)?
+    private let pinButton = PinChromeButton()
+    private let collapseButton = PinChromeButton()
+    private var pinned = true
+    private var collapsed = false
     var onClose: (() -> Void)?
     var theme: WorkspaceTheme = .native {
         didSet { if theme != oldValue { applyTheme() } }
@@ -46,14 +54,27 @@ final class PinChromeView: NSView {
         addSubview(headingLabel)
         addSubview(sourceIcon)
         addSubview(sourceLabel)
+        markupButton.isHidden = true
+        addSubview(markupButton)
         addSubview(menuButton)
+        addSubview(pinButton)
+        addSubview(collapseButton)
         addSubview(closeButton)
         applyTheme()
     }
 
     required init?(coder: NSCoder) { nil }
 
+    func setState(pinned: Bool, collapsed: Bool) {
+        self.pinned = pinned
+        self.collapsed = collapsed
+        pinButton.configure(symbol: pinned ? "pin.fill" : "pin", label: pinned ? uiText("取消置顶", "Unpin") : uiText("置顶", "Pin")) { [weak self] in self?.onPin?() }
+        collapseButton.configure(symbol: collapsed ? "chevron.down" : "chevron.up", label: collapsed ? uiText("展开", "Expand") : uiText("折叠", "Collapse")) { [weak self] in self?.onCollapse?() }
+    }
+
     func refreshLanguage() {
+        setState(pinned: pinned, collapsed: collapsed)
+        markupButton.configure(symbol: "pencil", label: uiText("标注", "Markup")) { [weak self] in self?.onMarkup?() }
         menuButton.configure(symbol: "ellipsis", label: uiText("贴图菜单", "Pin Menu")) { [weak self] in self?.onMenu?() }
         closeButton.configure(symbol: "xmark", label: uiText("关闭", "Close")) { [weak self] in self?.onClose?() }
         updateContent()
@@ -76,7 +97,10 @@ final class PinChromeView: NSView {
 
     func interceptsMouse(at point: CGPoint) -> Bool {
         guard !isHidden else { return false }
-        return (!menuButton.isHidden && menuButton.frame.contains(point))
+        return (!markupButton.isHidden && markupButton.frame.contains(point))
+            || (!menuButton.isHidden && menuButton.frame.contains(point))
+            || (!pinButton.isHidden && pinButton.frame.contains(point))
+            || (!collapseButton.isHidden && collapseButton.frame.contains(point))
             || (!closeButton.isHidden && closeButton.frame.contains(point))
     }
 
@@ -94,7 +118,10 @@ final class PinChromeView: NSView {
         sourceLabel.font = .systemFont(ofSize: 12, weight: .medium)
         sourceLabel.textColor = theme.nsChromeInk
         headingIcon.contentTintColor = theme.nsChromeInk
+        markupButton.workspaceTheme = theme
         menuButton.workspaceTheme = theme
+        pinButton.workspaceTheme = theme
+        collapseButton.workspaceTheme = theme
         closeButton.workspaceTheme = theme
         needsLayout = true
         needsDisplay = true
@@ -117,6 +144,8 @@ final class PinChromeView: NSView {
         sourceIcon.isHidden = !showsSource || sourceIcon.image == nil
         sourceIcon.toolTip = showsSource ? tip : nil
         menuButton.isHidden = passesMouse
+        pinButton.isHidden = passesMouse || live
+        collapseButton.isHidden = passesMouse || live
         closeButton.isHidden = passesMouse || live
         needsLayout = true
         needsDisplay = true
@@ -129,22 +158,25 @@ final class PinChromeView: NSView {
         guard header.height > 0, header.width > 0 else { return }
         let buttonY = header.minY + (header.height - 32) / 2
         let right = bounds.width - border - 13
-        if live || passesMouse {
-            closeButton.frame = .zero
-        } else {
-            closeButton.frame = CGRect(x: right - 32, y: buttonY, width: 32, height: 32)
-        }
+        if live || passesMouse { closeButton.frame = .zero }
         if passesMouse {
             menuButton.frame = .zero
         } else if live {
             menuButton.frame = CGRect(x: right - 32, y: buttonY, width: 32, height: 32)
         } else {
-            menuButton.frame = CGRect(x: closeButton.frame.minX - 11 - 32, y: buttonY, width: 32, height: 32)
+            let step = min(38, (bounds.width - 8) / 4)
+            for (index, button) in [closeButton, collapseButton, pinButton, menuButton].enumerated() {
+                button.frame = CGRect(x: bounds.width - 4 - CGFloat(index + 1) * step, y: buttonY, width: min(step, 32), height: 32)
+            }
         }
-        let rightLimit = passesMouse ? bounds.width - 13 : menuButton.frame.minX - 8
+        markupButton.isHidden = onMarkup == nil || passesMouse || collapsed || bounds.width < 305
+        markupButton.frame = menuButton.frame.offsetBy(dx: -38, dy: 0)
+        let leftmost = markupButton.isHidden ? menuButton : markupButton
+        let rightLimit = passesMouse ? bounds.width - 13 : leftmost.frame.minX - 8
         let textHeight: CGFloat = 20
         let textY = header.minY + (header.height - textHeight) / 2
         var cursor: CGFloat = 59
+        headingIcon.isHidden = live || rightLimit < cursor + 24
         if !headingLabel.isHidden {
             if !headingIcon.isHidden {
                 headingIcon.frame = CGRect(x: cursor, y: header.minY + (header.height - 16) / 2, width: 16, height: 16)

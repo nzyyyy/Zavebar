@@ -16,6 +16,10 @@ struct PinRecord: Codable, Identifiable {
     var passesMouse = false
     var marks: [CaptureMark] = []
     var closedAt: Date?
+    var sourceID: UUID?
+    var pinned: Bool?
+    var expandedHeight: CGFloat?
+    var opacity: CGFloat?
     var imageEffect: CaptureImageEffect? = nil
 }
 

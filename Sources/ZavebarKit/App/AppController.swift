@@ -155,6 +155,18 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
         captureTools = CaptureTools(store: store, clipboard: clipboard, pasteboard: pasteboard)
         translation = TranslationController(settings: settings, clipboard: clipboard)
         super.init()
+        captureTools.pins.latestExternal = { [weak self] in
+            guard let self else { return nil }
+            return [desktopNotes.latestClosed, todoWindows.latestClosed].compactMap { $0 }.max { $0.date < $1.date }
+        }
+        captureTools.pins.addTextActions = { [weak self] menu, text in
+            menu.desktopAction(uiText("转为便签", "Convert to Note")) { [weak self] in
+                guard let self, let note = store.newNote() else { return }
+                store.updateNote(note, body: text)
+                showDesktopNote(note)
+            }
+            menu.desktopAction(uiText("添加到待办…", "Add to Tasks…")) { [weak self] in self?.todoWindows.add(text: text) }
+        }
         store.onPermanentDeletion = { [weak temporaryContent] ids in temporaryContent?.purge(ids) }
         store.currentSurface = { [weak self] in
             guard let self, let window = NSApp?.keyWindow else { return .library }
@@ -246,6 +258,7 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
         guard quickHost?.finishEditing() != false,
               windows.libraryHost?.finishEditing() != false,
               windows.finishNoteEditorEditing(),
+              todoWindows.finishEditing(),
               desktopNotes.panels.values.allSatisfy({ $0.inputHost.finishEditing() }) else { return false }
         return store.flush()
     }
@@ -271,6 +284,7 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
         NotificationCenter.default.removeObserver(self, name: NSTextView.didChangeSelectionNotification, object: nil)
         NSWorkspace.shared.notificationCenter.removeObserver(self,
             name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+        captureTools.pins.prepareForShutdown()
         todoWindows.stop()
         desktopNotes.stop()
         store.imageOCR.cancelAll()
@@ -408,9 +422,6 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
         windows.settingsHost?.window.title = uiText("设置", "Settings")
         refreshStatusIcon()
         translation.refreshLanguage()
-        for tab in desktopNotes.tabs.values {
-            tab.setStack(index: 0, count: 1, title: uiText("展开桌面便签", "Expand Desktop Note"))
-        }
         floatingBall?.refreshLanguage()
         captureTools.refreshLanguage()
         onLanguageChange?()
@@ -697,6 +708,17 @@ final class AppController: NSResponder, NSWindowDelegate, @preconcurrency QLPrev
             guard finishLibraryDraft(), store.flush() else { return }
             mainSelection = record.id
         }
+    }
+
+    func revealInLibrary(_ record: LibraryRecord) {
+        guard finishLibraryDraft(), closeQuickPanel(returnFocus: false) else { return }
+        let section: LibrarySection = record.kind == .note ? .notes : .todos
+        if let host = windows.libraryHost as? NativeLibraryController, !host.setFilter(section) { return }
+        mainFilter = section
+        mainOptions = .init(todoStatus: .all)
+        mainQuery = ""
+        mainSelection = record.id
+        windows.showManager()
     }
 
     func showDesktopNote(_ record: LibraryRecord) {

@@ -539,8 +539,8 @@ struct NativeSettingsView: View {
             }
             formRow(uiText("开始截图", "Take Screenshot"), last: false) { shortcutControl(.screenshot) }
             formRow(uiText("将剪贴板内容贴到桌面", "Pin Clipboard to Desktop"), last: false) { shortcutControl(.pinClipboard) }
-            formRow(uiText("恢复最近贴图", "Restore Last Pin"), last: false) { shortcutControl(.restorePin) }
-            formRow(uiText("按住显示全部贴图", "Hold to Show All Pins"), last: false) { shortcutControl(.peekPins) }
+            formRow(uiText("恢复最近关闭的桌面窗口", "Restore Last Desktop Window"), last: false) { shortcutControl(.restorePin) }
+            formRow(uiText("按住显示全部桌面窗口", "Hold to Show All Desktop Windows"), last: false) { shortcutControl(.peekPins) }
             destinationRow(uiText("截图标注设置", "Screenshot Markup"), hint: nil, last: false) {
                 model.navigate(.annotation)
             }

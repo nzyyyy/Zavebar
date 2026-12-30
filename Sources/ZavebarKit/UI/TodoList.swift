@@ -32,6 +32,7 @@ struct TodoList: View {
     var library = false
     var desktop = false
     var scope: UUID?
+    weak var desktopPanel: TodoPanel?
     var detail = false
     @Environment(\.workspaceTheme) private var theme
     @State private var collapsed = Set<UUID>()
@@ -134,7 +135,21 @@ struct TodoList: View {
             pendingOpen = nil
             if (!library || detail), let item = store.todoTree.byID[id] { open(item) }
         }
-        .onDisappear { endDrag(); pendingOpen = nil; save() }
+        .onAppear {
+            desktopPanel?.commit = { save() && store.flush() }
+            desktopPanel?.addChild = { begin(TodoDraft(parent: scope)) }
+            if desktopPanel?.pendingChild == true {
+                desktopPanel?.pendingChild = false
+                begin(TodoDraft(parent: scope))
+            }
+        }
+        .onDisappear {
+            desktopPanel?.commit = nil
+            desktopPanel?.addChild = nil
+            endDrag()
+            pendingOpen = nil
+            save()
+        }
         .alert(controller.pendingDeletion?.title ?? "", isPresented: Binding(
             get: { desktopDelete != nil && controller.pendingDeletion?.id == desktopDelete },
             set: { if !$0, let desktopDelete, controller.pendingDeletion?.id == desktopDelete { controller.pendingDeletion = nil } }
@@ -534,7 +549,7 @@ struct TodoList: View {
         Button(item.isFavorite ? uiText("取消收藏", "Unfavorite") : uiText("收藏", "Favorite")) {
             store.setFlag(.favorite, ids: [item.id], value: !item.isFavorite)
         }
-        Button(uiText("放到桌面", "Show on Desktop")) { controller.todoWindows.show(item.id) }
+        Button(uiText("贴到桌面", "Pin to Desktop")) { controller.todoWindows.show(item.id) }
         Divider()
         Button(item.deletionTitle, role: .destructive) {
             controller.requestDeletion(of: [item], origin: desktop ? .background : library ? .manager : .quickPanel)

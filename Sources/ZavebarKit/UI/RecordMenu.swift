@@ -69,7 +69,7 @@ final class RecordMenu: NSObject {
         func add(_ title: String, _ command: Command) {
             let item = menu.addItem(withTitle: title, action: #selector(choose(_:)), keyEquivalent: "")
             if command == .pinToTop { item.image = FoldIcon.image("pin", size: 16) }
-            if command == .pin { item.image = FoldIcon.image("desktop.pin", size: 16) }
+            if command == .pin || command == .desktop { item.image = FoldIcon.image("desktop.pin", size: 16) }
             item.target = self
             item.representedObject = command.rawValue
         }
@@ -96,7 +96,9 @@ final class RecordMenu: NSObject {
         }
         if record.kind == .text || record.kind == .note { add(uiText("添加到待办…", "Add to Tasks…"), .newTodo) }
         switch record.kind {
-        case .todo: add(uiText("复制", "Copy"), .copy)
+        case .todo:
+            add(uiText("复制", "Copy"), .copy)
+            add(uiText("贴到桌面", "Pin to Desktop"), .pin)
         case .text:
             add(uiText("加入粘贴队列", "Add to Paste Queue"), .enqueue)
             add(uiText("转为便签", "Convert to Note"), .convert)
@@ -111,7 +113,7 @@ final class RecordMenu: NSObject {
             add(uiText("复制正文", "Copy Body"), .copy)
             menu.items.last?.isEnabled = !record.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             add(uiText("编辑便签", "Edit Note"), .edit)
-            add(uiText("放到桌面", "Show on Desktop"), .desktop)
+            add(uiText("贴到桌面", "Pin to Desktop"), .desktop)
         }
         menu.addItem(.separator())
         add(record.pinnedAt == nil ? uiText("置顶", "Pin to Top") : uiText("取消置顶", "Unpin"), .pinToTop)

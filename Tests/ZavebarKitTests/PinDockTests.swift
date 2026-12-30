@@ -13,6 +13,9 @@ struct PinDockTests {
             PinDockEdge.candidate(frame, in: area, display: display, neighbors: [neighbor], current: current)
         }
         #expect(candidate(pin) == nil)
+        // A short window can cross 80% while the remaining strip sits behind the Dock.
+        let strip = CGRect(x: display.minX - 80, y: 120, width: 100, height: 80)
+        #expect(candidate(strip) == .left)
         #expect(candidate(pin.offsetBy(dx: 0, dy: -390)) == .right)
         let left = PinDockEdge.left.snapped(pin, in: area)
         #expect(candidate(left.offsetBy(dx: 16, dy: 0)) == .left)

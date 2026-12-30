@@ -261,22 +261,28 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         addShortcut(.screenshot, to: menu)
         addShortcut(.pinClipboard, to: menu)
 
-        let management = NSMenu(title: uiText("贴图管理", "Manage Pins"))
+        let management = NSMenu(title: uiText("桌面管理", "Manage Desktop"))
         if pins.canRestoreLast { addShortcut(.restorePin, to: management) }
         let tile = pins.canTileMultiple
         let restore = pins.canRestoreLayout
         if tile || restore {
             if management.numberOfItems > 0 { management.addItem(.separator()) }
-            if tile { add(uiText("平铺贴图", "Tile Pins"), #selector(tilePins), to: management) }
+            if tile { add(uiText("平铺桌面窗口", "Tile Desktop Windows"), #selector(tilePins), to: management) }
             if restore { add(uiText("恢复上次排列", "Restore Last Layout"), #selector(restorePinLayout), to: management) }
         }
         let visibility = pins.pinVisibility
         let passThrough = pins.hasPassThrough
         if visibility.hidden || visibility.visible || passThrough {
             if management.numberOfItems > 0 { management.addItem(.separator()) }
-            if visibility.hidden { add(uiText("显示全部贴图", "Show All Pins"), #selector(showPins), to: management) }
-            if visibility.visible { add(uiText("隐藏全部贴图", "Hide All Pins"), #selector(hidePins), to: management) }
-            if passThrough { add(uiText("解除所有贴图的鼠标穿透", "Disable Click-Through for All Pins"), #selector(disablePinPassThrough), to: management) }
+            if visibility.hidden { add(uiText("显示全部桌面窗口", "Show All Desktop Windows"), #selector(showPins), to: management) }
+            if visibility.visible { add(uiText("隐藏全部桌面窗口", "Hide All Desktop Windows"), #selector(hidePins), to: management) }
+            if passThrough { add(uiText("解除所有鼠标穿透", "Disable Click-Through for All Desktop Windows"), #selector(disablePinPassThrough), to: management) }
+        }
+        if visibility.visible || visibility.hidden {
+            add(pins.isPeeking ? uiText("结束临时查看", "End Peek") : uiText("临时展开查看", "Peek at Desktop Windows"), #selector(toggleDesktopPeek), to: management)
+            if pins.hasLocked { add(uiText("解锁全部窗口", "Unlock All Windows"), #selector(unlockDesktop), to: management) }
+            management.addItem(.separator())
+            add(uiText("关闭全部桌面窗口", "Close All Desktop Windows"), #selector(closeDesktop), to: management)
         }
         attach(management)
         add(uiText("窗口画中画…", "Window Picture in Picture…"), #selector(chooseWindowPin))
@@ -306,11 +312,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         add(uiText("窗口画中画…", "Window Picture in Picture…"), #selector(chooseWindowPin))
         add(uiText("恢复画中画窗口", "Restore Picture-in-Picture Window"), #selector(restorePreview))
         add(uiText("桌面悬浮球", "Floating Button"), #selector(toggleDesktopFloatingBall))
-        add(uiText("平铺贴图", "Tile Pins"), #selector(tilePins))
+        add(uiText("平铺桌面窗口", "Tile Desktop Windows"), #selector(tilePins))
         add(uiText("恢复上次排列", "Restore Last Layout"), #selector(restorePinLayout))
-        add(uiText("显示全部贴图", "Show All Pins"), #selector(showPins))
-        add(uiText("隐藏全部贴图", "Hide All Pins"), #selector(hidePins))
-        add(uiText("解除所有贴图的鼠标穿透", "Disable Click-Through for All Pins"), #selector(disablePinPassThrough))
+        add(uiText("显示全部桌面窗口", "Show All Desktop Windows"), #selector(showPins))
+        add(uiText("隐藏全部桌面窗口", "Hide All Desktop Windows"), #selector(hidePins))
+        add(uiText("解除所有鼠标穿透", "Disable Click-Through for All Desktop Windows"), #selector(disablePinPassThrough))
         app.addItem(.separator())
         app.addItem(.sectionHeader(title: uiText("翻译", "Translate")))
         for action in HotKeyAction.translationActions { addShortcut(action, to: app) }
@@ -446,6 +452,12 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     @objc private func restorePinLayout() { controller?.captureTools.restorePinLayout() }
     @objc private func showPins() { controller?.captureTools.setPinsVisible(true) }
     @objc private func hidePins() { controller?.captureTools.setPinsVisible(false) }
+    @objc private func toggleDesktopPeek() {
+        guard let pins = controller?.captureTools.pins else { return }
+        if pins.isPeeking { pins.endPeek() } else { pins.beginPeek() }
+    }
+    @objc private func unlockDesktop() { controller?.captureTools.pins.unlockAll() }
+    @objc private func closeDesktop() { controller?.captureTools.pins.closeAll() }
     @objc private func disablePinPassThrough() { controller?.captureTools.disablePinPassThrough() }
     func restartForPermissions() {
         guard !restartingForPermissions else { return }

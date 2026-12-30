@@ -17,7 +17,7 @@ enum PinDockEdge: String, Codable, CaseIterable {
     // Use the usable area for placement, but the physical display boundary for shared edges.
     static func candidate(_ frame: CGRect, in area: CGRect, display: CGRect, neighbors: [CGRect],
                           current: Self? = nil) -> Self? {
-        guard area.intersects(frame) else { return nil }
+        guard display.intersects(frame) else { return nil }
         return allCases.filter { edge in
             let gap = edge.distance(frame, in: area)
             return gap <= (edge == current ? 32 : 16)
@@ -308,7 +308,7 @@ final class DockDrag {
 
     func candidate(_ window: NSWindow, current: PinDockTab?) -> (PinDockEdge, NSScreen, CGRect)? {
         guard window.frame.origin != origin,
-              let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? window.screen,
+              let screen = window.screen ?? NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }),
               let edge = PinDockEdge.candidate(window.frame, in: screen.visibleFrame, display: screen.frame,
                   neighbors: NSScreen.screens.filter { $0 != screen }.map(\.frame), current: current?.edge),
               let position = edge.placement(window.frame, on: screen, excluding: current) else { return nil }

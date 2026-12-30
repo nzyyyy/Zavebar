@@ -54,22 +54,25 @@ struct PinManagementTests {
         #expect(app.items.map(\.keyEquivalent) == ["n", "o"])
         func actions() -> [String] {
             delegate.withStatusMenu(in: app, pins: shelf) { menu in
-                let submenu = menu.item(withTitle: uiText("贴图管理", "Manage Pins"))?.submenu
+                let submenu = menu.item(withTitle: uiText("桌面管理", "Manage Desktop"))?.submenu
                 return submenu?.items.map { $0.isSeparatorItem ? "-" : $0.title } ?? []
             }
         }
+        let peek = uiText("临时展开查看", "Peek at Desktop Windows")
+        let close = uiText("关闭全部桌面窗口", "Close All Desktop Windows")
+        let tail = [peek, "-", close]
         let frame = CGRect(x: 120, y: 120, width: 300, height: 200)
         let first = try panel(shelf, frame: frame)
-        #expect(actions() == [uiText("隐藏全部贴图", "Hide All Pins")])
+        #expect(actions() == [uiText("隐藏全部桌面窗口", "Hide All Desktop Windows")] + tail)
         shelf.setPinsVisible(false)
-        #expect(actions() == [uiText("显示全部贴图", "Show All Pins")])
+        #expect(actions() == [uiText("显示全部桌面窗口", "Show All Desktop Windows")] + tail)
         shelf.beginPeek()
-        #expect(actions() == [uiText("显示全部贴图", "Show All Pins")])
+        #expect(actions() == [uiText("显示全部桌面窗口", "Show All Desktop Windows")] + [uiText("结束临时查看", "End Peek"), "-", close])
         shelf.endPeek()
         let second = try panel(shelf, frame: frame)
-        #expect(actions() == [uiText("平铺贴图", "Tile Pins"), "-", uiText("显示全部贴图", "Show All Pins"), uiText("隐藏全部贴图", "Hide All Pins")])
+        #expect(actions() == [uiText("平铺桌面窗口", "Tile Desktop Windows"), "-", uiText("显示全部桌面窗口", "Show All Desktop Windows"), uiText("隐藏全部桌面窗口", "Hide All Desktop Windows")] + tail)
         shelf.tile()
-        #expect(actions() == [uiText("平铺贴图", "Tile Pins"), uiText("恢复上次排列", "Restore Last Layout"), "-", uiText("隐藏全部贴图", "Hide All Pins")])
+        #expect(actions() == [uiText("平铺桌面窗口", "Tile Desktop Windows"), uiText("恢复上次排列", "Restore Last Layout"), "-", uiText("隐藏全部桌面窗口", "Hide All Desktop Windows")] + tail)
         shelf.restoreLayout()
         let context = try #require(second.contentView?.menu)
         context.delegate?.menuNeedsUpdate?(context)
@@ -77,12 +80,12 @@ struct PinManagementTests {
             let item = try #require(context.item(withTitle: title))
             context.performActionForItem(at: context.index(of: item))
         }
-        #expect(actions() == [uiText("显示全部贴图", "Show All Pins"), uiText("隐藏全部贴图", "Hide All Pins"), uiText("解除所有贴图的鼠标穿透", "Disable Click-Through for All Pins")])
+        #expect(actions() == [uiText("显示全部桌面窗口", "Show All Desktop Windows"), uiText("隐藏全部桌面窗口", "Hide All Desktop Windows"), uiText("解除所有鼠标穿透", "Disable Click-Through for All Desktop Windows")] + [peek, uiText("解锁全部窗口", "Unlock All Windows"), "-", close])
         shelf.disablePassThrough()
         second.close()
-        #expect(actions() == [uiText("恢复最近贴图", "Restore Last Pin"), "-", uiText("显示全部贴图", "Show All Pins")])
+        #expect(actions() == [uiText("恢复最近关闭的桌面窗口", "Restore Last Desktop Window"), "-", uiText("显示全部桌面窗口", "Show All Desktop Windows")] + tail)
         first.close()
-        #expect(actions() == [uiText("恢复最近贴图", "Restore Last Pin")])
+        #expect(actions() == [uiText("恢复最近关闭的桌面窗口", "Restore Last Desktop Window")])
     }
 
     @Test func stackWheelTileUndoPeekAndReopen() throws {
@@ -183,22 +186,25 @@ struct PinManagementTests {
         let (frame, docked) = try positions()
         let note = try #require(environment.store.newNote())
         let manager = environment.controller.desktopNotes
+        let shelf = environment.controller.captureTools.pins
         manager.show(note)
         let window = try #require(manager.panels[note.id])
-        manager.beginDrag(window)
+        shelf.beginDrag(window)
         window.setFrame(docked, display: true)
-        manager.finishDrag()
-        #expect(manager.tabs[note.id]?.isVisible == true && !window.isVisible)
+        shelf.finishDrag()
+        #expect(shelf.tabs[note.id] == nil && window.isVisible)
+        try #require(shelf.stash(note.id))
+        #expect(shelf.tabs[note.id]?.isVisible == true && !window.isVisible)
         manager.stop()
         manager.restore()
         let restored = try #require(manager.panels[note.id])
-        #expect(manager.tabs[note.id]?.isVisible == true && !restored.isVisible)
+        #expect(shelf.tabs[note.id]?.isVisible == true && !restored.isVisible)
         manager.show(note)
-        #expect(restored.isVisible && manager.tabs[note.id]?.isVisible == false)
-        manager.beginDrag(restored)
+        #expect(restored.isVisible && shelf.tabs[note.id] != nil)
+        shelf.beginDrag(restored)
         restored.setFrame(frame, display: true)
-        manager.finishDrag()
-        #expect(manager.tabs.isEmpty && restored.state.dockEdge == nil)
+        shelf.finishDrag()
+        #expect(shelf.tabs.isEmpty && restored.state.dockEdge == nil)
         restored.performClose(nil)
         #expect(note.deletedAt == nil && manager.panels.isEmpty)
     }
@@ -223,5 +229,123 @@ struct PinManagementTests {
             try #require(SendEventToEventTarget(event, GetApplicationEventTarget()) == noErr)
         }
         #expect(actions == ["press-8", "release-8"])
+    }
+}
+
+extension PinManagementTests {
+    @Test func libraryPinsReuseTheirWindowWhileDirectPinsAndDuplicatesStayIndependent() throws {
+        let env = try TestEnvironment()
+        defer { env.cleanUp() }
+        let c = env.controller
+        let shelf = c.captureTools.pins
+        let record = try env.store.capture(.text("Desktop reference"))
+        func panels() -> [DesktopPanel] {
+            NSApp.windows.compactMap { $0 as? DesktopPanel }.filter { $0.shelf === shelf && $0.isVisible }
+        }
+        try c.pinRecord(record)
+        let panel = try #require(panels().first)
+        let original = panel.frame
+        let menu = try #require(panel.contentView?.menu)
+        panel.menuNeedsUpdate(menu)
+        let opacity = try #require(menu.item(withTitle: uiText("透明度", "Opacity"))?.submenu)
+        opacity.performActionForItem(at: try #require(opacity.items.firstIndex { $0.title == "70%" }))
+        panel.toggleLock()
+        panel.setPassThrough(true)
+        shelf.setPinsVisible(false)
+        try c.pinRecord(record)
+        #expect(panels() == [panel] && !panel.ignoresMouseEvents && panel.locked)
+        panel.close()
+        try c.pinRecord(record)
+        let restored = try #require(panels().first)
+        #expect(restored.frame == original && restored.locked)
+        #expect(abs(restored.alphaValue - 0.7) < 0.01)
+        shelf.duplicate(restored.pinID)
+        try shelf.open(.text(record.body))
+        #expect(panels().count == 3)
+        shelf.closeAll()
+        #expect(panels().isEmpty)
+    }
+
+    @Test func notesAndTasksShareManagementAndRespectFailedEdits() throws {
+        let env = try TestEnvironment()
+        defer { env.cleanUp() }
+        let c = env.controller
+        let shelf = c.captureTools.pins
+        let note = try #require(env.store.newNote())
+        let task = try #require(env.store.newTodo("Work"))
+        c.showDesktopNote(note)
+        c.todoWindows.show(task.id)
+        let first = try #require(c.desktopNotes.panels[note.id])
+        let second = try #require(NSApp.windows.compactMap { $0 as? TodoPanel }.first { $0.pinID == task.id })
+        c.todoWindows.collapse(task.id)
+        second.setPassThrough(true)
+        c.todoWindows.show(task.id)
+        #expect(!second.collapsed && !second.ignoresMouseEvents && second.frame.height > 46)
+        first.toggleLock()
+        #expect(!shelf.canTileMultiple)
+        shelf.unlockAll()
+        #expect(shelf.canTileMultiple)
+        let original = first.frame
+        shelf.tile()
+        #expect(!first.frame.intersects(second.frame))
+        shelf.restoreLayout()
+        #expect(first.frame == original)
+        try #require(shelf.stash(task.id))
+        shelf.setPinsVisible(false)
+        shelf.beginPeek()
+        #expect(first.isVisible && second.isVisible)
+        shelf.endPeek()
+        #expect(!first.isVisible && !second.isVisible)
+        shelf.setPinsVisible(true)
+        #expect(first.isVisible && shelf.tabs[task.id]?.isVisible == true)
+        first.commit = { false }
+        shelf.closeAll()
+        #expect(first.isVisible && shelf.tabs[task.id] == nil)
+        shelf.restoreLast()
+        #expect(shelf.tabs[task.id] != nil)
+        first.commit = { true }
+        first.close()
+        shelf.restoreLast()
+        #expect(c.desktopNotes.panels[note.id]?.isVisible == true)
+        #expect(note.deletedAt == nil && task.deletedAt == nil)
+    }
+}
+
+extension PinManagementTests {
+    @Test func mixedStackSurvivesShutdownAndReopeningAClosedMember() throws {
+        let env = try TestEnvironment()
+        defer { env.cleanUp() }
+        let next = env.controller
+        let note = try #require(env.store.newNote())
+        let task = try #require(env.store.newTodo("Stack"))
+        let id: UUID
+        do {
+            let c = AppController(store: env.store, settings: next.settings, pasteboard: env.pasteboard)
+            c.clipboard.stop()
+            defer { c.stop() }
+            let shelf = c.captureTools.pins
+            c.showDesktopNote(note)
+            c.todoWindows.show(task.id)
+            try shelf.open(.text("Reference"))
+            let archive = PinArchive(directory: env.root.appendingPathComponent("Pins"))
+            id = try #require(archive.load().first?.id)
+            for member in [note.id, task.id, id] { try #require(shelf.stash(member)) }
+            let target = try #require(shelf.tabs[note.id])
+            let center = CGPoint(x: target.frame.midX, y: target.frame.midY)
+            for member in [task.id, id] { shelf.tabs[member]?.onDrag?(center, true) }
+            try #require(shelf.tabs[task.id] === target && shelf.tabs[id] === target)
+        }
+
+        next.desktopNotes.restore()
+        next.todoWindows.restore()
+        next.captureTools.restoreOpenPins()
+        let manager = next.captureTools.pins
+        let tab = try #require(manager.tabs[id])
+        #expect(manager.tabs[note.id] === tab && manager.tabs[task.id] === tab)
+        #expect(tab.selected == id)
+        next.todoWindows.close(task.id)
+        #expect(manager.tabs[task.id] == nil)
+        manager.restoreLast()
+        #expect(manager.tabs[task.id] === tab && tab.selected == task.id)
     }
 }

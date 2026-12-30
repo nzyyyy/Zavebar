@@ -17,11 +17,11 @@ enum HotKeyAction: UInt32, CaseIterable, Identifiable {
         case .quickPanel: uiText("快捷面板", "Quick Panel")
         case .screenshot: uiText("开始截图", "Take Screenshot")
         case .pinClipboard: uiText("将剪贴板内容贴到桌面", "Pin Clipboard to Desktop")
-        case .restorePin: uiText("恢复最近贴图", "Restore Last Pin")
+        case .restorePin: uiText("恢复最近关闭的桌面窗口", "Restore Last Desktop Window")
         case .translateInput: uiText("输入翻译", "Translate Text")
         case .translateClipboard: uiText("剪贴板翻译", "Translate Clipboard")
         case .translateSelection: uiText("划词翻译", "Translate Selection")
-        case .peekPins: uiText("按住显示全部贴图", "Hold to Show All Pins")
+        case .peekPins: uiText("按住显示全部桌面窗口", "Hold to Show All Desktop Windows")
         }
     }
 

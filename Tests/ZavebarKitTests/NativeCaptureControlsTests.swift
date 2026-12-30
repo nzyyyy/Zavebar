@@ -565,7 +565,20 @@ struct NativeCaptureControlsTests {
             await Task.yield()
             let chrome = try #require(descendants(panel.contentView).compactMap { $0 as? PinChromeView }.first)
             let buttons = chrome.subviews.compactMap { $0 as? NSButton }
-            #expect(!chrome.isHidden && buttons.count == 2)
+            #expect(!chrome.isHidden && buttons.filter { !$0.isHidden }.count == 5)
+            let body = try #require(panel.contentView as? PinBody)
+            let canvas = try #require(body.body)
+            let original = canvas.frame
+            for type in [NSEvent.EventType.mouseEntered, .mouseExited] {
+                let event = try #require(NSEvent.enterExitEvent(with: type, location: .zero, modifierFlags: [],
+                    timestamp: 0, windowNumber: panel.windowNumber, context: nil, eventNumber: 0, trackingNumber: 0, userData: nil))
+                if type == .mouseEntered { body.mouseEntered(with: event) }
+                else { body.mouseExited(with: event) }
+                #expect(canvas.frame == original)
+                if !NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast {
+                    #expect(chrome.alphaValue == (type == .mouseEntered ? 1 : 0))
+                }
+            }
             #expect(!buttons.contains { $0 === panel.firstResponder })
             let menu = try #require(buttons.first { $0.accessibilityLabel() == uiText("贴图菜单", "Pin Menu") })
             if menu.acceptsFirstResponder {
@@ -603,8 +616,16 @@ struct NativeCaptureControlsTests {
         #expect(!menu.isHidden && !close.isHidden)
         #expect(menu.frame.size == CGSize(width: 32, height: 32))
         #expect(close.frame.size == CGSize(width: 32, height: 32))
-        #expect(abs(close.frame.maxX - (body.bounds.width - 14)) < 0.5)
-        #expect(abs(menu.frame.maxX + 11 - close.frame.minX) < 0.5)
+        let pin = try #require(chromeButtons.first { $0.accessibilityLabel() == uiText("取消置顶", "Unpin") })
+        let fold = try #require(chromeButtons.first { $0.accessibilityLabel() == uiText("折叠", "Collapse") })
+        #expect(menu.frame.maxX <= pin.frame.minX && pin.frame.maxX <= fold.frame.minX && fold.frame.maxX <= close.frame.minX)
+        pin.sendAction(pin.action, to: pin.target)
+        #expect(window.level == .normal)
+        let original = window.frame
+        fold.sendAction(fold.action, to: fold.target)
+        #expect(window.frame.height < original.height && window.frame.maxY == original.maxY)
+        fold.sendAction(fold.action, to: fold.target)
+        #expect(window.frame == original)
         #expect(body.canDragWindow(at: CGPoint(x: 200, y: body.bounds.height - 25)))
         #expect(!body.canDragWindow(at: CGPoint(x: menu.frame.midX, y: menu.frame.midY)))
         #expect(!body.canDragWindow(at: CGPoint(x: close.frame.midX, y: close.frame.midY)))
@@ -804,7 +825,7 @@ struct NativeCaptureControlsTests {
         let copy = try #require(row.arrangedSubviews.last as? NSButton)
         let labels = row.arrangedSubviews.compactMap { $0.accessibilityLabel() }
         #expect(labels.suffix(7) == [uiText("撤销 (⌘Z)", "Undo (⌘Z)"), uiText("更多操作", "More Actions"),
-                                     uiText("识别文字 (⇧C)", "Recognize Text (⇧C)"), uiText("贴图 (⌘T)", "Pin (⌘T)"),
+                                     uiText("识别文字 (⇧C)", "Recognize Text (⇧C)"), uiText("贴到桌面 (⌘T)", "Pin to Desktop (⌘T)"),
                                      uiText("保存到本地 (⌘S)", "Save As (⌘S)"), uiText("退出截图 (Esc)", "Exit Capture (Esc)"),
                                      uiText("复制 (⌘C)", "Copy (⌘C)")])
         for theme in WorkspaceTheme.allCases {

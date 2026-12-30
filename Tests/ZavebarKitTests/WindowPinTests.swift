@@ -46,7 +46,7 @@ struct WindowPinTests {
         let app = NSMenu()
         delegate.withStatusMenu(in: app, pins: shelf) { menu in
             #expect(menu.item(withTitle: uiText("恢复画中画窗口", "Restore Picture-in-Picture Window")) != nil)
-            #expect(menu.item(withTitle: uiText("贴图管理", "Manage Pins")) == nil)
+            #expect(menu.item(withTitle: uiText("桌面管理", "Manage Desktop")) == nil)
         }
         let still = try #require((panel.dockTile.contentView as? NSImageView)?.image)
         #expect(still.size == CGSize(width: 256, height: 160))

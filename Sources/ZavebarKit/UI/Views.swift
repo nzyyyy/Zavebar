@@ -47,10 +47,11 @@ struct RecordDetailView: View {
                         Button { controller.setFlag(.pinned, ids: [record.id], value: record.pinnedAt == nil, origin: origin) } label: {
                             FoldIcon(record.pinnedAt == nil ? "pin" : "pin.fill")
                         }.accessibilityLabel(uiText("置顶", "Pin"))
-                    } else if origin == .quickPanel, let host = controller.quickHost as? NativeQuickPanelController {
+                    }
+                    if origin == .quickPanel, let host = controller.quickHost as? NativeQuickPanelController {
                         if record.kind == .note {
-                            Button { host.perform(.desktop, id: record.id) } label: { FoldIcon("macwindow") }
-                                .help(uiText("放到桌面", "Show on Desktop")).accessibilityLabel(uiText("放到桌面", "Show on Desktop"))
+                            Button { host.perform(.desktop, id: record.id) } label: { FoldIcon("desktop.pin") }
+                                .help(uiText("贴到桌面", "Pin to Desktop")).accessibilityLabel(uiText("贴到桌面", "Pin to Desktop"))
                             Button { host.perform(.edit, id: record.id) } label: { FoldIcon("square.and.pencil") }
                                 .help(uiText("独立编辑", "Open in Editor")).accessibilityLabel(uiText("独立编辑", "Open in Editor"))
                         } else {
@@ -58,8 +59,8 @@ struct RecordDetailView: View {
                                 .help(uiText("贴到桌面", "Pin to Desktop")).accessibilityLabel(uiText("贴到桌面", "Pin to Desktop"))
                         }
                     } else if record.kind == .note {
-                        Button { controller.showDesktopNote(record) } label: { FoldIcon("macwindow") }
-                            .help(uiText("放到桌面", "Show on Desktop")).accessibilityLabel(uiText("放到桌面", "Show on Desktop"))
+                        Button { controller.showDesktopNote(record) } label: { FoldIcon("desktop.pin") }
+                            .help(uiText("贴到桌面", "Pin to Desktop")).accessibilityLabel(uiText("贴到桌面", "Pin to Desktop"))
                         Button { controller.openNoteEditor(record) } label: { FoldIcon("square.and.pencil") }
                             .help(uiText("独立编辑", "Open in Editor")).accessibilityLabel(uiText("独立编辑", "Open in Editor"))
                     } else {

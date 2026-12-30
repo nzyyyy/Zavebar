@@ -425,7 +425,7 @@ final class CaptureToolbar: NSView, NSWindowDelegate {
         guard !embedded else { return }
         addDivider(to: mainRow)
         mainRow.addArrangedSubview(commandButton(uiText("识别文字 (⇧C)", "Recognize Text (⇧C)"), symbol: "text.viewfinder", command: .ocr))
-        mainRow.addArrangedSubview(commandButton(uiText("贴图 (⌘T)", "Pin (⌘T)"), symbol: "desktop.pin", command: .pin))
+        mainRow.addArrangedSubview(commandButton(uiText("贴到桌面 (⌘T)", "Pin to Desktop (⌘T)"), symbol: "desktop.pin", command: .pin))
         mainRow.addArrangedSubview(commandButton(uiText("保存到本地 (⌘S)", "Save As (⌘S)"), symbol: "arrow.down.to.line", command: .save))
         mainRow.addArrangedSubview(CaptureToolbarButton(uiText("退出截图 (Esc)", "Exit Capture (Esc)"), symbol: "xmark", iconSize: 21) { [weak self] _ in
             self?.onCancel?()

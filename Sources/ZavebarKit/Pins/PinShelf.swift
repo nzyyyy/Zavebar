@@ -5,7 +5,7 @@ final class PinShelf: NSObject, NSWindowDelegate {
     private let archive: PinArchive
     private var records: [PinRecord] = []
     private var loaded = false
-    private var windows: [UUID: PinPanel] = [:]
+    private var windows: [UUID: DesktopPanel] = [:]
     private(set) var tabs: [UUID: PinDockTab] = [:]
     private let drag = DockDrag()
     private var minimizedPreviews: [UUID] = []
@@ -15,7 +15,7 @@ final class PinShelf: NSObject, NSWindowDelegate {
     var onCommand: ((CaptureCommand, CaptureCanvas, NSWindow) -> Void)?
     var report: ((Error) -> Void)?
     var workspaceTheme: WorkspaceTheme = .native {
-        didSet { for panel in windows.values { panel.applyWorkspaceTheme(workspaceTheme) } }
+        didSet { for panel in windows.values { (panel as? PinPanel)?.applyWorkspaceTheme(workspaceTheme) } }
     }
 
     init(directory: URL) {
@@ -30,14 +30,92 @@ final class PinShelf: NSObject, NSWindowDelegate {
 
     func refreshLanguage() {
         for (id, panel) in windows {
-            panel.refreshLanguage()
+            (panel as? PinPanel)?.refreshLanguage()
             if let tab = tabs[id], tab.selected == id { configure(tab, selected: id) }
+        }
+    }
+
+    typealias Reopen = (date: Date, show: () -> Void)
+    var latestExternal: (() -> Reopen?)?
+    var addTextActions: ((NSMenu, String) -> Void)?
+    private var externalIDs: [UUID] = []
+    private var orderedIDs: [UUID] { records.map(\.id) + externalIDs }
+    private var restoredStacks: [UUID: PinDockTab] = [:]
+
+    func register(_ panel: DesktopPanel, options: DesktopOptions) {
+        let id = panel.pinID
+        panel.shelf = self
+        panel.restoreOptions(options)
+        windows[id] = panel
+        externalIDs.append(id)
+        if options.closedAt != nil, let neighbor = options.stack, let tab = tabs[neighbor] {
+            join(id, to: tab, select: true)
+        } else if let group = options.stack, let tab = restoredStacks[group], tabs.values.contains(where: { $0 === tab }) {
+            join(id, to: tab, select: group == id)
+        } else if let edge = options.edge, let screen = panel.screen ?? NSScreen.main,
+                  dock(id, edge: edge, on: screen), let group = options.stack {
+            restoredStacks[group] = tabs[id]
+        }
+    }
+
+    private var shuttingDown = false
+
+    func prepareForShutdown() {
+        endPeek()
+        // Each store must see the original stack until all layouts have been saved.
+        shuttingDown = true
+    }
+
+    func unregister(_ panel: DesktopPanel) {
+        let id = panel.pinID
+        guard windows[id] === panel else { return }
+        if drag.id == id { drag.cancel() }
+        previousLayout[id] = nil
+        if !shuttingDown { clearDock(id) }
+        windows[id] = nil
+        externalIDs.removeAll { $0 == id }
+        panel.shelf = nil
+    }
+
+    func reveal(_ panel: DesktopPanel) {
+        endPeek()
+        let id = panel.pinID
+        if let tab = tabs[id] {
+            if let old = tab.selected, old != id {
+                guard windows[old]?.finishDesktopEditing() != false else { return }
+                windows[old]?.orderOut(nil)
+                configure(tab, selected: id)
+            }
+            tab.cancelRetraction()
+        }
+        panel.setPassThrough(false)
+        panel.expandContent?()
+        if let tab = tabs[id] {
+            tab.orderFrontRegardless()
+            expand(id, refresh: true)
+        }
+        if let pin = panel as? PinPanel { pin.present(key: true) }
+        else { panel.makeKeyAndOrderFront(nil) }
+        update(panel)
+    }
+
+    var hasLocked: Bool { windows.values.contains { !$0.isPreview && $0.locked } }
+
+    func unlockAll() {
+        for panel in windows.values where !panel.isPreview && panel.locked { panel.toggleLock() }
+    }
+
+    func closeAll() {
+        endPeek()
+        for panel in Array(windows.values) where !panel.isPreview && panel.finishDesktopEditing() {
+            panel.close()
         }
     }
 
     func restoreOpen() {
         guard load() else { return }
-        var groups: [UUID: PinDockTab] = [:]
+        var groups = restoredStacks
+        restoredStacks.removeAll()
         for record in records where record.closedAt == nil && windows[record.id] == nil {
             do {
                 try present(record, key: false, stack: record.stackSelection.flatMap { groups[$0] })
@@ -47,12 +125,39 @@ final class PinShelf: NSObject, NSWindowDelegate {
     }
 
     func restoreLast() {
-        guard load(), let index = records.indices.filter({ records[$0].closedAt != nil })
+        let loadedPins = load()
+        if let external = latestExternal?(), external.date >= (records.compactMap(\.closedAt).max() ?? .distantPast) {
+            external.show()
+            return
+        }
+        guard loadedPins, let index = records.indices.filter({ records[$0].closedAt != nil })
             .max(by: { records[$0].closedAt! < records[$1].closedAt! }) else { return }
         do {
-            try present(records[index], key: true)
-            records[index].closedAt = nil
-            persist()
+            try reopen(index)
+        } catch { report?(error) }
+    }
+
+    private func reopen(_ index: Int) throws {
+        var record = records[index]
+        record.closedAt = nil
+        record.passesMouse = false
+        let stack = record.stackSelection.flatMap { tabs[$0] }
+        record.stackSelection = stack == nil ? nil : record.id
+        try present(record, key: false, stack: stack)
+        records[index] = record
+        if let panel = windows[record.id] { reveal(panel) }
+        persist()
+    }
+
+    func duplicate(_ id: UUID) {
+        guard let record = records.first(where: { $0.id == id }) else { return }
+        var frame = record.frame.offsetBy(dx: 24, dy: -24)
+        if let height = record.expandedHeight { frame.size.height = height }
+        do {
+            var png: Data?
+            if case .image = record.content { png = try Data(contentsOf: archive.imageURL(id)) }
+            try add(PinRecord(id: UUID(), content: record.content, frame: frame,
+                              marks: record.marks, imageEffect: record.imageEffect), png: png)
         } catch { report?(error) }
     }
 
@@ -60,6 +165,7 @@ final class PinShelf: NSObject, NSWindowDelegate {
         let scale = min(1, 460 / preview.size.width, 340 / preview.size.height)
         let size = CGSize(width: max(240, preview.size.width * scale), height: preview.size.height * scale + 52)
         let panel = PinPanel(frame: Self.visibleFrame(Self.defaultFrame(size: size)), miniaturizable: true)
+        panel.shelf = self
         panel.delegate = self
         panel.showPreview(preview)
         panel.applyWorkspaceTheme(workspaceTheme)
@@ -80,28 +186,41 @@ final class PinShelf: NSObject, NSWindowDelegate {
         return true
     }
 
-    func openImage(_ image: CGImage, marks: [CaptureMark], near frame: CGRect?, effect: CaptureImageEffect? = nil) throws {
+    func openImage(_ image: CGImage, marks: [CaptureMark], near frame: CGRect?, effect: CaptureImageEffect? = nil, sourceID: UUID? = nil) throws {
         let id = UUID()
         let size = CGSize(width: image.width, height: image.height)
         let scale = min(1, 620 / max(size.width, size.height))
         let suggested = frame ?? Self.defaultFrame(size: CGSize(width: max(120, size.width * scale), height: max(85, size.height * scale)))
-        try add(PinRecord(id: id, content: .image, frame: suggested, marks: marks, imageEffect: effect),
+        try add(PinRecord(id: id, content: .image, frame: suggested, marks: marks, sourceID: sourceID, imageEffect: effect),
                 png: MarkupDocument.png(image))
     }
 
     @discardableResult
-    func open(_ payload: ClipboardPayload) throws -> Bool {
+    func open(_ payload: ClipboardPayload, sourceID: UUID? = nil) throws -> Bool {
         guard load() else { return false }
+        func reuse(path: String? = nil) throws -> Bool {
+            guard let sourceID, let index = records.firstIndex(where: { record in
+                guard record.sourceID == sourceID else { return false }
+                if case .file(let file) = record.content { return file.path == path }
+                return path == nil
+            }) else { return false }
+            if let panel = windows[records[index].id] { reveal(panel) }
+            else { try reopen(index) }
+            return true
+        }
         switch payload {
         case .image(let bytes):
-            try openImage(MarkupDocument.decode(bytes), marks: [], near: nil)
+            if try reuse() { return true }
+            try openImage(MarkupDocument.decode(bytes), marks: [], near: nil, sourceID: sourceID)
         case .text(let text):
-            try add(PinRecord(id: UUID(), content: .text(text), frame: Self.defaultFrame(size: CGSize(width: 380, height: 230))))
+            if try reuse() { return true }
+            try add(PinRecord(id: UUID(), content: .text(text), frame: Self.defaultFrame(size: CGSize(width: 380, height: 230)), sourceID: sourceID))
         case .files(let files):
             let references = try files.map { try FileReference(url: $0) }
             for (index, reference) in references.enumerated() {
+                if try reuse(path: reference.path) { continue }
                 let frame = Self.defaultFrame(size: CGSize(width: 350, height: 215)).offsetBy(dx: CGFloat(index % 8) * 16, dy: -CGFloat(index % 8) * 16)
-                try add(PinRecord(id: UUID(), content: .file(reference), frame: frame))
+                try add(PinRecord(id: UUID(), content: .file(reference), frame: frame, sourceID: sourceID))
             }
         }
         return true
@@ -136,10 +255,10 @@ final class PinShelf: NSObject, NSWindowDelegate {
         let panel = PinPanel(frame: Self.visibleFrame(record.frame), id: record.id, locked: record.locked,
                              passesMouse: record.passesMouse)
         panel.applyWorkspaceTheme(workspaceTheme)
-        panel.delegate = self
+        panel.shelf = self
         panel.onReport = { [weak self] in self?.report?($0) }
         panel.onChange = { [weak self, weak panel] in
-            guard let self, let panel else { return }
+            guard let self, let panel, windows[panel.pinID] === panel else { return }
             update(panel)
         }
         panel.onCaptureCommand = { [weak self, weak panel] command, canvas in
@@ -155,6 +274,14 @@ final class PinShelf: NSObject, NSWindowDelegate {
         case .file(let reference):
             panel.showFile(reference)
         }
+        panel.level = record.pinned == false ? .normal : .floating
+        panel.alphaValue = max(0.25, min(1, record.opacity ?? 1))
+        if let height = record.expandedHeight {
+            panel.toggleCollapse()
+            panel.expandedHeight = height
+        }
+        panel.updateChrome()
+        panel.delegate = self
         windows[record.id] = panel
         if let stack {
             join(record.id, to: stack, select: record.stackSelection == record.id)
@@ -184,7 +311,7 @@ final class PinShelf: NSObject, NSWindowDelegate {
 
     private func snapshot() -> [UUID: Position] {
         var result: [UUID: Position] = [:]
-        for (id, panel) in windows where panel.preview == nil {
+        for (id, panel) in windows where !panel.isPreview {
             let tab = tabs[id]
             result[id] = Position(frame: panel.frame, edge: tab?.edge, group: tab?.selected,
                                   visible: panel.isVisible, tabVisible: tab?.isVisible == true)
@@ -193,26 +320,28 @@ final class PinShelf: NSObject, NSWindowDelegate {
     }
 
     private func grid(for ids: Set<UUID>, onlyOverlapping: Bool = false) -> [UUID: CGRect] {
-        let panels = records.compactMap { ids.contains($0.id) ? windows[$0.id] : nil }
+        let panels = orderedIDs.compactMap { ids.contains($0) ? windows[$0] : nil }
         var result: [UUID: CGRect] = [:]
         for screen in NSScreen.screens {
             let group = panels.filter { ($0.screen ?? NSScreen.main) == screen }
             if onlyOverlapping && !group.contains(where: { panel in
                 group.contains { $0 !== panel && $0.frame.intersects(panel.frame) }
             }) { continue }
-            let frames = PinLayout.grid(count: group.count, in: screen.visibleFrame)
+            let minWidth = group.map { $0.minSize.width }.max() ?? 120
+            let minHeight = group.map { $0.minSize.height }.max() ?? 72
+            let frames = PinLayout.grid(count: group.count, in: screen.visibleFrame, minWidth: minWidth, minHeight: minHeight)
             for (panel, frame) in zip(group, frames) { result[panel.pinID] = frame }
         }
         return result
     }
 
-    var canRestoreLast: Bool { records.contains { $0.closedAt != nil } }
+    var canRestoreLast: Bool { records.contains { $0.closedAt != nil } || latestExternal?() != nil }
     var hasPassThrough: Bool { windows.values.contains { $0.passesMouse } }
 
     var pinVisibility: (visible: Bool, hidden: Bool) {
         var visible = false
         var hidden = false
-        for (id, panel) in windows where panel.preview == nil {
+        for (id, panel) in windows where !panel.isPreview {
             let shown: Bool
             if let saved = peek?[id] {
                 shown = saved.visible || saved.tabVisible
@@ -225,7 +354,7 @@ final class PinShelf: NSObject, NSWindowDelegate {
     }
 
     private func canTile(_ id: UUID) -> Bool {
-        guard let panel = windows[id], panel.preview == nil, !panel.locked, !panel.busy else { return false }
+        guard let panel = windows[id], !panel.isPreview, !panel.locked, !panel.busy else { return false }
         guard let tab = tabs[id] else { return true }
         return !members(of: tab).contains { windows[$0]?.locked == true || windows[$0]?.busy == true }
     }
@@ -241,7 +370,7 @@ final class PinShelf: NSObject, NSWindowDelegate {
         guard !targets.isEmpty else { return }
         let grid = grid(for: Set(targets.keys))
         guard grid.count == targets.count else {
-            report?(NSError(domain: "Zavebar.PinLayout", code: 1, userInfo: [NSLocalizedDescriptionKey: uiText("屏幕空间不足，请减少贴图数量后重试。", "Not enough screen space. Reduce the number of pins and retry.")]))
+            report?(NSError(domain: "Zavebar.PinLayout", code: 1, userInfo: [NSLocalizedDescriptionKey: uiText("屏幕空间不足，请减少桌面窗口数量后重试。", "Not enough screen space. Reduce the number of windows and retry.")]))
             return
         }
         guard targets.contains(where: { id, state in
@@ -268,10 +397,9 @@ final class PinShelf: NSObject, NSWindowDelegate {
     private func applyLayout(_ saved: [UUID: Position]) {
         for id in saved.keys { clearDock(id) }
         var groups: [UUID: PinDockTab] = [:]
-        for record in records {
-            let id = record.id
+        for id in orderedIDs {
             guard let state = saved[id], let panel = windows[id] else { continue }
-            panel.setFrame(Self.visibleFrame(state.frame), display: false)
+            panel.setFrame(Self.visibleFrame(state.frame, minimumHeight: panel.minSize.height), display: false)
             if let edge = state.edge, let screen = panel.screen ?? NSScreen.main {
                 if let key = state.group, let tab = groups[key] {
                     join(id, to: tab, select: key == id)
@@ -292,6 +420,8 @@ final class PinShelf: NSObject, NSWindowDelegate {
         }
     }
 
+    var isPeeking: Bool { peek != nil }
+
     func beginPeek() {
         guard peek == nil, drag.id == nil else { return }
         let saved = snapshot()
@@ -303,7 +433,7 @@ final class PinShelf: NSObject, NSWindowDelegate {
             panel.ignoresMouseEvents = true
             panel.orderFrontRegardless()
         }
-        let movable = saved.keys.filter { windows[$0]?.locked == false && windows[$0]?.busy == false }
+        let movable = saved.keys.filter { canTile($0) }
         for (id, frame) in grid(for: Set(movable), onlyOverlapping: true) {
             windows[id]?.setFrame(frame, display: true)
         }
@@ -323,8 +453,15 @@ final class PinShelf: NSObject, NSWindowDelegate {
         peek = nil
     }
 
+    func closedOptions(for panel: DesktopPanel) -> DesktopOptions {
+        var state = panel.options
+        state.closedAt = .now
+        state.stack = tabs[panel.pinID].flatMap { tab in members(of: tab).first { $0 != panel.pinID } }
+        return state
+    }
+
     private func members(of tab: PinDockTab) -> [UUID] {
-        records.map(\.id).filter { tabs[$0] === tab }
+        orderedIDs.filter { tabs[$0] === tab }
     }
 
     private func configure(_ tab: PinDockTab, selected: UUID) {
@@ -341,6 +478,7 @@ final class PinShelf: NSObject, NSWindowDelegate {
         if ids.count > 1 {
             tab.onStep = { [weak self] direction in self?.step(selected, by: direction) }
         }
+        for id in ids where !(windows[id] is PinPanel) { windows[id]?.onChange?() }
         for i in records.indices where tabs[records[i].id] === tab {
             records[i].stackSelection = ids.count > 1 ? selected : nil
         }
@@ -361,7 +499,7 @@ final class PinShelf: NSObject, NSWindowDelegate {
         update(panel)
     }
 
-    private func alignToTab(_ panel: PinPanel, _ tab: PinDockTab) {
+    private func alignToTab(_ panel: DesktopPanel, _ tab: PinDockTab) {
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(CGPoint(x: tab.frame.midX, y: tab.frame.midY)) }) else { return }
         var frame = panel.frame
         switch tab.edge {
@@ -418,7 +556,7 @@ final class PinShelf: NSObject, NSWindowDelegate {
 
     @discardableResult
     func stash(_ id: UUID) -> Bool {
-        guard let panel = windows[id], !panel.locked, panel.preview == nil,
+        guard let panel = windows[id], !panel.locked, !panel.isPreview, panel.canDock, panel.finishDesktopEditing(),
               let screen = panel.screen ?? NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) else { return false }
         let area = screen.visibleFrame
         let edges = PinDockEdge.allCases.sorted {
@@ -428,7 +566,7 @@ final class PinShelf: NSObject, NSWindowDelegate {
     }
 
     private func dock(_ id: UUID, edge: PinDockEdge, on screen: NSScreen) -> Bool {
-        guard let panel = windows[id], panel.preview == nil,
+        guard let panel = windows[id], !panel.isPreview,
               let position = edge.placement(panel.frame, on: screen, excluding: tabs[panel.pinID]) else { return false }
         clearDock(id)
         let tab = PinDockTab(edge: edge, frame: position.tab, title: uiText("展开", "Expand ") + panel.dockTitle)
@@ -461,9 +599,9 @@ final class PinShelf: NSObject, NSWindowDelegate {
         update(panel)
     }
 
-    func expand(_ id: UUID) {
+    func expand(_ id: UUID, refresh: Bool = false) {
         guard peek == nil, let panel = windows[id], let tab = tabs[id], tab.selected == id,
-              tab.isVisible, !panel.isVisible else { return }
+              tab.isVisible, refresh || !panel.isVisible else { return }
         if tab.onStep != nil { alignToTab(panel, tab) }
         panel.orderFrontRegardless()
         tab.watchExit(of: panel) { [weak self, weak panel] in
@@ -492,11 +630,12 @@ final class PinShelf: NSObject, NSWindowDelegate {
     func setPinsVisible(_ visible: Bool) {
         endPeek()
         drag.cancel()
-        for (id, panel) in windows where panel.preview == nil {
+        for (id, panel) in windows where !panel.isPreview {
             if !visible {
+                guard panel.finishDesktopEditing() else { continue }
                 tabs[id]?.cancelRetraction()
-                panel.canvas?.finishTextEditing()
-                panel.bodyView.tools?.closeOptions()
+                (panel as? PinPanel)?.canvas?.finishTextEditing()
+                (panel as? PinPanel)?.bodyView.tools?.closeOptions()
                 panel.orderOut(nil)
                 tabs[id]?.orderOut(nil)
             } else if let tab = tabs[id], !panel.isVisible {
@@ -519,7 +658,7 @@ final class PinShelf: NSObject, NSWindowDelegate {
     }
 
     func beginDrag(_ window: NSWindow) {
-        guard peek == nil, let panel = window as? PinPanel, panel.preview == nil, !panel.locked,
+        guard peek == nil, let panel = window as? DesktopPanel, panel.shelf === self, !panel.isPreview, !panel.locked,
               !panel.inLiveResize, drag.id != panel.pinID else { return }
         drag.begin(panel.pinID, frame: panel.frame) { [weak self] in self?.finishDrag() }
     }
@@ -529,17 +668,26 @@ final class PinShelf: NSObject, NSWindowDelegate {
             drag.cancel()
             return
         }
+        let target = dragTarget(panel)
         drag.cancel()
         clearDock(id)
-        if !panel.busy, PinLayout.shouldDock(panel.frame, displays: NSScreen.screens.map(\.frame)), stash(id) { return }
+        if let (edge, screen, _) = target, panel.finishDesktopEditing(), dock(id, edge: edge, on: screen) { return }
+        align(panel)
+        update(panel)
+    }
+
+    private func align(_ panel: DesktopPanel) {
         if let screen = panel.screen, screen.visibleFrame.contains(panel.frame), !NSEvent.modifierFlags.contains(.option) {
             let others = windows.values.filter {
-                $0 !== panel && $0.isVisible && $0.preview == nil && $0.screen == screen
+                $0 !== panel && $0.isVisible && !$0.isPreview && $0.screen == screen
             }.map(\.frame)
             let aligned = PinLayout.aligned(panel.frame, to: others, in: screen.visibleFrame)
-            if aligned != panel.frame { panel.setFrame(aligned, display: true) }
+            if aligned != panel.frame {
+                aligning = true
+                panel.setFrame(aligned, display: true)
+                aligning = false
+            }
         }
-        update(panel)
     }
 
     func disablePassThrough() {
@@ -555,9 +703,9 @@ final class PinShelf: NSObject, NSWindowDelegate {
         NotificationCenter.default.removeObserver(self)
         drag.cancel()
         for panel in windows.values {
-            panel.preview?.stop()
-            panel.canvas?.finishTextEditing()
-            panel.closeMarkupOptions()
+            (panel as? PinPanel)?.preview?.stop()
+            (panel as? PinPanel)?.canvas?.finishTextEditing()
+            (panel as? PinPanel)?.closeMarkupOptions()
             panel.orderOut(nil)
         }
         // Releasing windows at shutdown must not dissolve the archived stacks.
@@ -592,22 +740,30 @@ final class PinShelf: NSObject, NSWindowDelegate {
         panel.preview?.setVisible(panel.occlusionState.contains(.visible))
     }
 
+    private var aligning = false
+
+    private func dragTarget(_ panel: DesktopPanel) -> (PinDockEdge, NSScreen, CGRect)? {
+        guard !NSEvent.modifierFlags.contains(.option), panel.canDock,
+              PinLayout.shouldDock(panel.frame, displays: NSScreen.screens.map(\.frame)) else { return nil }
+        return drag.candidate(panel, current: nil)
+    }
+
     func windowDidMove(_ notification: Notification) {
-        guard let panel = notification.object as? PinPanel else { return }
-        if drag.id == panel.pinID {
-            if panel.frame.origin != drag.origin, tabs[panel.pinID] != nil {
-                clearDock(panel.pinID)
-                update(panel)
-            }
-        } else { update(panel) }
+        guard let panel = notification.object as? DesktopPanel, !aligning else { return }
+        guard drag.id == panel.pinID else { update(panel); return }
+        if panel.frame.origin != drag.origin, tabs[panel.pinID] != nil { clearDock(panel.pinID) }
+        drag.showHint(dragTarget(panel))
+        align(panel)
     }
 
     func windowDidResize(_ notification: Notification) {
-        if let panel = notification.object as? PinPanel { update(panel) }
+        if let panel = notification.object as? DesktopPanel { update(panel) }
     }
 
     func windowWillClose(_ notification: Notification) {
         guard let panel = notification.object as? PinPanel else { return }
+        update(panel)
+        let closed = closedOptions(for: panel)
         previousLayout[panel.pinID] = nil
         if drag.id == panel.pinID { drag.cancel() }
         clearDock(panel.pinID)
@@ -617,22 +773,29 @@ final class PinShelf: NSObject, NSWindowDelegate {
         guard let index = records.firstIndex(where: { $0.id == panel.pinID }) else { return }
         panel.canvas?.finishTextEditing()
         panel.closeMarkupOptions()
-        records[index].stackSelection = nil
-        records[index].dockEdge = nil
-        records[index].closedAt = .now
+        records[index].stackSelection = closed.stack
+        records[index].dockEdge = closed.edge
+        records[index].closedAt = closed.closedAt
         let removed = PinArchive.prune(&records)
         if persist() {
             for id in removed { try? FileManager.default.removeItem(at: archive.imageURL(id)) }
         }
     }
 
-    private func update(_ panel: PinPanel) {
+    private func update(_ window: DesktopPanel) {
+        guard let panel = window as? PinPanel else {
+            if peek == nil && windows[window.pinID] === window { window.onChange?() }
+            return
+        }
         guard let index = records.firstIndex(where: { $0.id == panel.pinID }) else { return }
         if peek?[panel.pinID] == nil {
             records[index].dockEdge = tabs[panel.pinID]?.edge
             if tabs[panel.pinID] == nil { records[index].stackSelection = nil }
             records[index].frame = panel.frame
         }
+        records[index].opacity = panel.alphaValue
+        records[index].pinned = panel.level == .floating
+        records[index].expandedHeight = panel.expandedHeight
         records[index].locked = panel.locked
         records[index].passesMouse = panel.passesMouse
         if let document = panel.canvas?.document {
@@ -678,22 +841,19 @@ final class PinShelf: NSObject, NSWindowDelegate {
 }
 
 @MainActor
-private final class PinPanel: NSPanel, NSMenuDelegate {
-    let pinID: UUID
-    var locked: Bool
-    private(set) var passesMouse: Bool
+private final class PinPanel: DesktopPanel {
     let bodyView = PinBody()
     var canvas: CaptureCanvas?
-    var onChange: (() -> Void)?
+    var expandedHeight: CGFloat?
     var onReport: ((Error) -> Void)?
     var onCaptureCommand: ((CaptureCommand, CaptureCanvas) -> Void)?
-    private var menuOpen = false
-    var busy: Bool {
-        inLiveResize || menuOpen || attachedSheet != nil || annotationTools != nil
-            || canvas?.editingText == true || childWindows?.contains(where: \.isVisible) == true
+    override var isPreview: Bool { preview != nil }
+    override var canDock: Bool { super.canDock && annotationTools == nil && preview == nil }
+    override var busy: Bool {
+        super.busy || annotationTools != nil || canvas?.editingText == true
     }
 
-    var dockTitle: String {
+    override var dockTitle: String {
         if let textView { return uiText("文本贴图 · ", "Text Pin · ") + String(textView.string.prefix(32)) }
         if let file { return uiText("文件贴图 · ", "File Pin · ") + file.name }
         return uiText("图片贴图", "Image Pin")
@@ -711,12 +871,12 @@ private final class PinPanel: NSPanel, NSMenuDelegate {
 
     init(frame: CGRect, id: UUID = UUID(), locked: Bool = false, passesMouse: Bool = false,
          miniaturizable: Bool = false) {
-        pinID = id
-        self.locked = locked
-        self.passesMouse = passesMouse
         var style: NSWindow.StyleMask = [.titled, .closable, .resizable, .nonactivatingPanel, .fullSizeContentView]
         if miniaturizable { style.insert(.miniaturizable) }
         super.init(contentRect: frame, styleMask: style, backing: .buffered, defer: false)
+        pinID = id
+        self.locked = locked
+        self.passesMouse = passesMouse
         animationBehavior = .none
         title = uiText("Zavebar 贴图", "Zavebar Pin")
         titleVisibility = .hidden
@@ -738,23 +898,25 @@ private final class PinPanel: NSPanel, NSMenuDelegate {
             guard let self else { return }
             bodyView.menu?.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
         }
+        chrome.onPin = { [weak self] in self?.togglePin() }
+        chrome.onCollapse = { [weak self] in self?.toggleCollapse() }
+        expandContent = { [weak self] in if self?.expandedHeight != nil { self?.toggleCollapse() } }
         chrome.onClose = { [weak self] in self?.closePin() }
         bodyView.addSubview(chrome, positioned: .below, relativeTo: nil)
         bodyView.chrome = chrome
         nativeChrome = chrome
         standardWindowButton(.zoomButton)?.isHidden = true
-        standardWindowButton(.miniaturizeButton)?.isHidden = !miniaturizable
         applyLock()
+        if let button = standardWindowButton(.miniaturizeButton) {
+            button.isHidden = !miniaturizable
+            button.isEnabled = miniaturizable
+        }
     }
 
     required init?(coder: NSCoder) { nil }
 
     func present(key: Bool) {
         bodyView.layoutSubtreeIfNeeded()
-        if bodyView.showsChrome, nativeChrome != nil {
-            alphaValue = 1
-            ignoresMouseEvents = passesMouse
-        }
         if key && !passesMouse {
             makeKeyAndOrderFront(nil)
             // Clear AppKit's automatic title-bar selection only on initial presentation.
@@ -806,7 +968,8 @@ private final class PinPanel: NSPanel, NSMenuDelegate {
         canvas.changed = { [weak self] in self?.onChange?() }
         acceptsMouseMovedEvents = true
         canvas.menu = bodyView.menu
-        bodyView.addSubview(canvas)
+        bodyView.addSubview(canvas, positioned: .below, relativeTo: nativeChrome)
+        nativeChrome?.onMarkup = { [weak self] in self?.toggleMarkup() }
         bodyView.imageSize = CGSize(width: document.image.width, height: document.image.height)
         bodyView.body = canvas
         self.canvas = canvas
@@ -841,10 +1004,7 @@ private final class PinPanel: NSPanel, NSMenuDelegate {
         bodyView.body = view
     }
 
-    func menuWillOpen(_ menu: NSMenu) { menuOpen = true }
-    func menuDidClose(_ menu: NSMenu) { menuOpen = false }
-
-    func menuNeedsUpdate(_ menu: NSMenu) {
+    override func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         func add(_ title: String, _ action: Selector) {
             let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
@@ -859,20 +1019,64 @@ private final class PinPanel: NSPanel, NSMenuDelegate {
             add(uiText("收藏图片", "Favorite Image"), #selector(favorite))
         }
         if file != nil { add(uiText("打开文件", "Open File"), #selector(openFile)) }
-        if !locked, let tab = (delegate as? PinShelf)?.tabs[pinID] {
-            if tab.onStep != nil {
-                add(uiText("上一张", "Previous"), #selector(previousPin))
-                add(uiText("下一张", "Next"), #selector(nextPin))
-                add(uiText("解散堆叠", "Unstack"), #selector(splitStack))
+        if preview == nil {
+            if let textView { shelf?.addTextActions?(menu, textView.string) }
+            if file != nil {
+                add(uiText("在 Finder 中显示", "Show in Finder"), #selector(revealFile))
+                add(uiText("复制路径", "Copy Path"), #selector(copyPath))
             }
-            add(uiText("解除边缘停靠", "Undock"), #selector(undock))
-        } else if !locked, preview == nil, annotationTools == nil {
-            add(uiText("收纳到边缘", "Dock to Edge"), #selector(stashPin))
+            menu.desktopAction(uiText("创建副本", "Duplicate")) { [weak self] in
+                guard let self else { return }
+                shelf?.duplicate(pinID)
+            }
+            menu.desktopAction(level == .floating ? uiText("取消置顶", "Unpin") : uiText("置顶", "Pin")) { [weak self] in self?.togglePin() }
+            menu.desktopAction(expandedHeight == nil ? uiText("折叠", "Collapse") : uiText("展开", "Expand")) { [weak self] in self?.toggleCollapse() }
         }
-        menu.addItem(.separator())
-        add(locked ? uiText("解锁", "Unlock") : uiText("锁定", "Lock"), #selector(toggleLock))
-        add(uiText("开启鼠标穿透", "Enable Click-Through"), #selector(passThrough))
-        add(uiText("关闭贴图", "Close Pin"), #selector(closePin))
+        addWindowActions(to: menu)
+    }
+
+    @objc private func revealFile() {
+        guard let file else { return }
+        do { NSWorkspace.shared.activateFileViewerSelecting([try file.resolved().url]) }
+        catch { onReport?(error) }
+    }
+
+    @objc private func copyPath() {
+        guard let file else { return }
+        do {
+            let path = try file.resolved().url.path
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(path, forType: .string)
+        } catch { onReport?(error) }
+    }
+
+    func togglePin() {
+        level = level == .floating ? .normal : .floating
+        updateChrome()
+        onChange?()
+    }
+
+    func toggleCollapse() {
+        guard preview == nil else { return }
+        var rect = frame
+        let top = rect.maxY
+        if let height = expandedHeight {
+            expandedHeight = nil
+            maxSize.height = 10000
+            minSize.height = 72
+            rect.size.height = height
+        } else {
+            if annotationTools != nil { toggleMarkup() }
+            expandedHeight = rect.height
+            minSize.height = 51
+            maxSize.height = 51
+            rect.size.height = 51
+        }
+        bodyView.collapsed = expandedHeight != nil
+        rect.origin.y = top - rect.height
+        setFrame(rect, display: true)
+        updateChrome()
+        onChange?()
     }
 
     override func sendEvent(_ event: NSEvent) {
@@ -890,6 +1094,7 @@ private final class PinPanel: NSPanel, NSMenuDelegate {
             super.sendEvent(event)
             return
         }
+        if expandedHeight != nil { super.sendEvent(event); return }
         if let canvas, event.type == .keyDown {
             if event.keyCode == 49, event.modifierFlags.intersection([.shift, .command, .option, .control]).isEmpty {
                 toggleMarkup()
@@ -930,22 +1135,15 @@ private final class PinPanel: NSPanel, NSMenuDelegate {
     @objc private func recognize() { if let canvas { onCaptureCommand?(.ocr, canvas) } }
     @objc private func savePNG() { if let canvas { onCaptureCommand?(.save, canvas) } }
     @objc private func favorite() { if let canvas { onCaptureCommand?(.favorite, canvas) } }
-    @objc private func toggleLock() { locked.toggle(); applyLock(); onChange?() }
-    @objc private func passThrough() { setPassThrough(true); onChange?() }
-    @objc private func previousPin() { (delegate as? PinShelf)?.step(pinID, by: -1) }
-    @objc private func nextPin() { (delegate as? PinShelf)?.step(pinID, by: 1) }
-    @objc private func splitStack() { (delegate as? PinShelf)?.splitStack(pinID) }
-    @objc private func stashPin() { (delegate as? PinShelf)?.stash(pinID) }
-    @objc private func undock() { (delegate as? PinShelf)?.undock(pinID) }
     @objc private func closePin() { close() }
 
-    func setPassThrough(_ passes: Bool) {
-        passesMouse = passes
-        if alphaValue > 0 { ignoresMouseEvents = passes }
+    override func setPassThrough(_ passes: Bool) {
+        super.setPassThrough(passes)
         updateChrome()
     }
 
-    private func updateChrome() {
+    func updateChrome() {
+        nativeChrome?.setState(pinned: level == .floating, collapsed: expandedHeight != nil)
         nativeChrome?.update(theme: workspaceTheme, passesMouse: passesMouse,
                              live: preview != nil, appName: preview?.appName ?? "",
                              sourceTitle: preview?.sourceTitle ?? "", iconPNG: preview?.iconPNG ?? "")
@@ -957,11 +1155,6 @@ private final class PinPanel: NSPanel, NSMenuDelegate {
         catch { onReport?(error) }
     }
 
-    private func applyLock() {
-        isMovable = !locked
-        if locked { styleMask.remove(.resizable) } else { styleMask.insert(.resizable) }
-    }
-
     func closeMarkupOptions() {
         annotationTools?.closeOptions()
         canvas?.cancelPrivacyRecognition()
@@ -969,6 +1162,7 @@ private final class PinPanel: NSPanel, NSMenuDelegate {
 
     @objc private func toggleMarkup() {
         guard let canvas else { return }
+        if expandedHeight != nil { toggleCollapse() }
         if let tools = annotationTools {
             tools.closeOptions()
             tools.removeFromSuperview()
